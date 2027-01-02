@@ -2,6 +2,180 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2027-01-01 — Dungeons are 3 to 15 floors deep and a surge brings 24, run time is a share of the floors, and nothing adds or takes floors
+
+**SAID FIRST.** No Unreal test has run on it yet, and nobody has played it. The C++ was read by the compiler without being linked, and the Python tests ran. Every figure about winning below is the campaign
+simulation's, which has no enemies, no gear and no player.
+
+**The owner, 2027-01-01.** "Maybe we need to change the number of floors in dungeons. For instance, dungeons on the layer closest to the center can get up to 15 floors, the next layer up to 10, and the next up to 5. Then
+we'd change all the passives that remove floors, keep the runtime ones up to however many get you to the 50% cap, change anything that relies on a large amount of floors, and then we'd spawn more dungeons per surge to
+counter that. I think this would serve several purposes: 1. it would keep playing from becoming bored while running long dungeons. 2. It would be easier for us to balance that passive tree. And 3. It would let us apply
+more pressure on the empire map so players would have to actually choose between crafting/quests/saving a city. I'd like to hear your thoughts on it though, if you disagree let me know why." The coordinating session agreed
+with four additions: what adds floors goes too, 24 dungeons a surge that each hit their city 30% softer, run time in percent that is exactly 50% together with a clock that keeps parts of a day, and a third more experience
+and loot a floor. The owner: "Yes, build it". **The parts of a day are withdrawn, the same evening.** The owner, to a map that was to read "Day 12.5": "What do you mean the map now says day 12.5? We've already discussed this,
+days are whole numbers".
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| Floors of an ordinary dungeon | Outpost 3 to 5, Bulwark 6 to 10, Sanctuary 11 to 15 (5 to 10, 15 to 25, 25 to 40 before) | the owner's 5, 10 and 15; the low ends are the coordinating session's |
+| What adds or takes floors | Nothing. The effect kinds, the two city upgrades' code, Tactical Entry's halving and the rule that a dungeon keeps half its floors are gone. This replaces "Leave it" of 2026-12-31 on added floors | the owner |
+| Quest dungeons | Rift and Hollow 4 as before, War's siege 8, Death's horde 20 to 24, 22 to 28 and 26 to 30 waves by ring | coordinating session |
+| A Fallen City | As deep as what it absorbed, at least 8, 12 and 16 floors and at most 10, 15 and 20, with at most five of the absorbed bosses | coordinating session |
+| A Horde | Two waves are one floor in the walk, the timer, the strength and the pay; an ordinary one has 6 to 10, 12 to 20 and 22 to 30 waves | coordinating session |
+| Surges | 24 at the start, 24 every 90 days, 12 when a city falls, 12 more on an empty map; the growth and its cap tripled, 1.5 a surge and 42 | coordinating session |
+| The most one surge may bring | 30 new dungeons, and nothing hits harder for what is cut off | coordinating session |
+| An ordinary dungeon's hit | 0.7 of what it was, defence and people. The timer stays 10 days and 1.6 a floor | coordinating session |
+| Run time | Pacing 1% a point, Rapid Descent 2% a point, Fleet Footed 10%, The Delver 10%, added up: exactly half, which is the most. Imperial Roads 2% a point for a Fallen City, inside the half. The Last Stand as before | the owner's 50%; the shares are the coordinating session's |
+| Days | Whole numbers everywhere: the walk, each floor of it, the clock, the map and every countdown. A walk is rounded to the nearest whole day, an exact half goes to the player, and it never goes below half the floors, rounded up | the owner; where an exact half goes is the coordinating session's |
+| What is paid for a shorter walk | Efficiency Premium 1% loot quantity for each 1% the nodes take off, Speed Runner 0.2% a point for each 1%, counted before the walk is rounded, so that every point pays; One-Day Specialist when the walk takes half its floors in days, rounded up | coordinating session |
+| A kill's pay | Experience, the chance of gear, materials and gems, and gold are four thirds of what they were; gold grows 10% a floor in place of 4%. What a boss is sure to drop, empire points and the last boss's contributions stay | coordinating session |
+| What counts floors cleared | Manifest Wealth 3% a floor, Salvage Rights 150 gold a floor, the enchantment "Armor +1-2% per floor cleared" 2.5 times | coordinating session |
+
+**DAYS ARE WHOLE NUMBERS, AND THE PLAN OF THIS CHANGE BROKE THAT RULE OF THE OWNER'S.** They had said it on 2026-12-21, "you can't have .x of a day. It's either a day or it isn't. ... it needs to round to the nearest whole
+number", and they said it again on 2027-01-01. The coordinating session's plan named "parts of a day" without saying that this broke the rule, so "Yes, build it" was no answer to that. No build the owner played ever held
+them.
+
+**What whole days cost on short dungeons.** On the 3 to 15 floors of an ordinary dungeon the first 3% change no walk; a tenth takes one day off 5 to 14 floors and two off 15; half takes 3 floors to 2 days, 5 to 3, 10 to 5 and
+15 to 8. So the first three points of Pacing shorten nothing on their own. They still pay, through Efficiency Premium and Speed Runner, which count the percent and not the days.
+
+**Two waves are a floor: measured.** In the owner's logs 175 Horde waves took 48 seconds each (the middle one) and 335 ordinary floors 102 seconds: 0.47 of a floor.
+
+**What the simulation says.** 600 campaigns in each cell, play strategy `triage`, the finished rules; the standard error of a share is about 2 points. "New" has no empire tree, "half" has half the run time removed. Each
+cell is campaigns won / cities lost / share of days on which the player could not save everything. **The game makes a surge as large at tier 8 as at tier 1; the model makes it larger with each active Cataclysm**, so both are given.
+
+| | new, tier 1 | tier 2 | tier 4 | tier 8 | half, tier 1 | tier 2 | tier 4 | tier 8 |
+| :-- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| The game's surges, before | 45% / 6.6 / 52% | 32 / 8.6 / 54 | 18 / 8.5 / 55 | 1 / 8.2 / 55 | 55 / 2.1 / 38 | 39 / 2.3 / 36 | 25 / 2.3 / 35 | 5 / 2.8 / 36 |
+| **The game's surges, now** | 57% / 4.6 / 56% | 38 / 7.0 / 60 | 25 / 7.2 / 61 | 2 / 10.4 / 62 | 55 / 1.5 / 46 | 44 / 2.6 / 47 | 31 / 2.7 / 46 | 10 / 4.8 / 49 |
+| The model's surges, before | 40% / 6.3 / 52% | 28 / 10.0 / 64 | 11 / 15.3 / 77 | 2 / 16.3 / 80 | 52 / 2.7 / 36 | 38 / 4.6 / 46 | 28 / 6.4 / 54 | 4 / 10.8 / 69 |
+| The model's surges, now | 52% / 4.7 / 56% | 37 / 10.0 / 65 | 17 / 13.0 / 67 | 2 / 13.7 / 63 | 58 / 1.5 / 46 | 40 / 3.0 / 50 | 31 / 4.2 / 52 | 9 / 6.4 / 50 |
+| Floors walked in a campaign, the game's surges, before and now | 196, 140 | 247, 161 | 276, 181 | 311, 186 | 249, 144 | 323, 175 | 373, 193 | 433, 239 |
+
+So the player has to choose more often, which is the owner's third purpose, most of all the one with a grown tree (from about 36 days in 100 to about 47), and it does not cost them more campaigns.
+
+**How each rule works**, where the order left it open:
+
+- **A modifier that counts floors reaches on the last floor of the new ring's usual dungeon what it reached on the old ring's.** Starvation and Dehydration take 3% a floor; the Starvation Curse, Chaos Touched and the Pact of
+  Temptation gain two stacks a floor, one for a Horde's wave; Nothing Is Forgotten gains 2.5 times as much a kill; a chasm of Those in the Dark skips 2 floors. Every cap stays. Mortal Decay, March of Progress, Infernal
+  Beacons, Blood Debt and Pestilent Empowerment stay as they were.
+- **An Edict of an Ascendant dungeon is 25% stronger for each floor below the first** (10% before), and the four Edicts and every cap stay. What it reaches on the last floors: outer ring 1.5 to 2.0 times its base (before 1.4 to
+  1.9), middle 2.25 to 3.25 (2.4 to 3.4), inner 3.5 to 4.5 (3.4 to 4.9).
+- **Void stacks follow the thirds of the new ranges.**
+- **A dungeon of a running save** that is not being walked gets the depth of the new range at its old place in the range, and its timer keeps the share it had left. One that is being walked stays as it is until it ends; a death in it hits its city as the dungeon of today's depth. An old
+  Horde keeps one wave a floor. The run record's version stays 23; `bShortDepth` of a dungeon is new, with a default.
+- **The climb to level 100** is 376 dungeons and 263 hours instead of 208 and 347, and the levels at the end of each tier's campaign move by one at most.
+
+**A Siege's slack**, which the play strategies read (`sim/cataclysm_sim/policies.py`): a fresh Siege empties a whole city's defence in 25, 39 and 55 days. Against a median walk of 4 / 8 / 13 days to an Outpost, a Bulwark and a Sanctuary, the slack is twenty-one, thirty-one and forty-two days.
+
+**KNOWN LIMITS.**
+
+- **The game's surges do not grow with the number of active Cataclysms, and its chance of a Quest dungeon is a flat 12%.** The model multiplies both. Nobody ruled which is right; this change leaves both as they were.
+- **The first dungeon of a new character** still gives three levels at 4 or 5 floors; at 3 floors, the least, about half of
+  them end at level 3.
+- **A whole campaign pays less than before in the game's own case**: 0.60 of the floors at four thirds is about 0.80 of the pay. By the model's surges it was about 0.76 of the floors and about the same pay when walks still kept
+  parts of a day; that was not measured again.
+- **The workbook keeps the old counts** of the Enemy Drops and Gold Drops sheets, and its texts of the modifiers; `tools/generate_datatables.py` holds the new figures (`SHORT_DUNGEON_PAY`, `SHORT_DUNGEON_CELLS`) until the workbook is next edited.
+- **A dungeon's strength on the map is read on floor 1 of 12**, as before, so a shallow dungeon is shown slightly weaker than it was.
+- **An ordinary Siege alone no longer empties a city that was whole**; about half its defence is left when the Siege's timer runs out. The model's play strategies still count such a Siege as fatal.
+- **Level 100 still assumes that every floor is cleared**, as the design document says.
+
+**Tests changed because the rule changed.** Both halves' tables of floors, hits and surge sizes (`test_surge_port.py`, `CataclysmSurgeTests.cpp`); what a hit is sized by, which no longer sets natural floors apart; the tests of the half-floors rule
+and of natural floors, which are removed with the rule; the empire tree's walk, loot and gold tests; the modifiers' figures; the drop sheet, compared through the share. `Cataclysm.WholeDayWalk.` asks for a share's whole days, and
+`Cataclysm.ShortDungeons.` is new.
+
+**Files deleted:** `sim/analyse_architectural_insight_cap.py`, `sim/analyse_explorer_rate.py`, `sim/analyse_explorer_shape.py`,
+`sim/tests/test_a_cow_level_keeps_its_floors.py`, `sim/tests/test_a_dungeon_keeps_half_its_floors.py`,
+`sim/tests/test_a_hit_is_sized_by_natural_floors.py`, `sim/tests/test_explorer_rate.py`, `sim/tests/test_explorer_shape.py`,
+`sim/tests/test_a_city_falls_surge_is_four.py` (now `test_a_city_falls_surge_has_its_own_size.py`),
+`tools/tests/test_a_dungeon_keeps_half_its_floors_in_the_game.py`, `tools/tests/test_explorer_walk_time_shape_ruling.py`,
+`tools/tests/test_the_cheap_explorer_preset_matches_its_own_description.py`.
+
+---
+
+## 2027-01-01 — Fourteen passives of the empire tree and three city upgrades change what a dungeon is like, in place of floors and stashes
+
+**SAID FIRST.** No Unreal test has run on it yet, and nobody has played it. The C++ was read by the compiler without being linked, and the Python tests ran. The pictures of the marks on the map, of the lines on
+the screen and of an enemy getting up again are still to be taken, and so is the frame rate with half again as many enemies.
+
+**The owner, 2027-01-01.** To shorter dungeons and no passive that adds or takes floors: "Yes, build it". To what comes in their places: "for the passive tree nodes that need to be replaced, consider adding things like
+increasing the number of enemies on a floor, increasing dungeon power score which would in turn increase the average enemy score and the loot they drop, things like that. Let's be a bit creative here so the passive
+tree isn't just super repetitive". And: "oh, and I guess that means we need to replace those keystones that add stashes to dungeons as well". And: "Maybe one of those keystones in like t3 or something can always show
+where the stairs are or something like that. It is in the explorer tree after all".
+
+**Every id, place, number of points and tier stays**, so a saved tree keeps its points and nothing is refunded. The floors themselves, the surges and the clock are another entry of this day.
+
+| Node | Before | Now |
+| :-- | :-- | :-- |
+| Deep Boring, 10 points, tier 1 | +1 floor a point | **Crowded Halls**: +2% enemies on every floor per point. The Hollow's waves and the last boss stay as they are. |
+| Architectural Insight, 10, tier 1 | +1 floor for every 10 points in the Architect branch | **Architectural Insight**: Dungeons on a city give +1% Loot Quantity per point for each finished upgrade of that city. |
+| Opportunist, 5, tier 1 | A dungeon that is the only one on its city costs 1 day less a point | **Opportunist**: When you clear a dungeon, every other dungeon on that city waits 1 day longer per point. |
+| Tactical Entry, tier 1 | Dungeons of 50 floors or more are halved | **Double Time**: Every floor you leave within 90 seconds gives +10% Loot Quantity for the rest of that dungeon (cap 100%). |
+| Field Depot I, tier 1 | A Stash every 30 floors | **Marked Prey**: On every floor one Legendary enemy is marked on your map. It drops 2 more items. |
+| Exclusionary Mapping, 10, tier 2 | +5% experience a point for every floor added | **Lessons of War**: Enemies give +3% experience per point for each modifier they carry. |
+| Quality over Quantity, tier 2 | +2% magic find for every floor added | **Quality over Quantity**: 25% fewer enemies on every floor. Each gives 60% more experience and loot. The Hollow's waves and the last boss stay as they are. |
+| Field Depot II, tier 2 | A Stash every 15 floors | **Clean Sweep**: When 80% of a floor's enemies are dead, your map shows the rest. Kill them all and the floor drops a bonus item of Superb quality or better. In a Horde the last wave counts. |
+| The Collector's Decree, an option, tier 2 | +10 floors | **The Collector's Decree**: Every dungeon has one more modifier, and its last boss drops twice as many items. |
+| Architect of Greed, 20, tier 3 | +1 floor a point | **Architect of Greed**: Every dungeon is 2% of a tier stronger per point: higher power score, stronger enemies, more experience. Its enemies drop 3% more loot per point. |
+| The High Roller, tier 3 | 5% for every 10 floors added: one more Legendary item from a boss | **The High Roller**: One boss in three drops nothing. The other two drop twice as much. |
+| Field Depot III, tier 3 | A Stash every 5 floors | **Surveyor's Map**: The stairs of every floor are on your map from the start. |
+| Collapsed Passages, 25, tier 4 | -1 floor a point | **Lords of the Deep**: Every floor has a 2% chance per point to end with a boss. Not in Quest dungeons or Hordes. |
+| Infinite Depths, 10, tier 4 | +2 floors a point for each active Cataclysm | **Endless Ranks**: An enemy you kill has a 0.5% chance per point, for each active Cataclysm type, to rise again once, one rank higher (cap 30%). |
+| City upgrade | Dungeons here take 4, 8 or 12 less days to beat | Dungeons here wait 3, 6 or 9 days longer before they hit. |
+| City upgrade | Dungeons here have 5, 10 or 15 more floors | Dungeons here have 10, 20 or 30% more enemies. |
+| City upgrade | Dungeons here have 5, 10 or 15 fewer floors | Enemies in dungeons here have 5, 10 or 15% less health. |
+
+**How each works**, where its text leaves it open. The owner gave the direction and the stairs on the map; every line below and EVERY NUMBER of the table is a judgement of the coordinating session.
+
+| Question | Ruling |
+| :-- | :-- |
+| More and fewer enemies | Crowded Halls and the city are one sum, and Quality over Quantity takes its quarter off the result: with 10 points of the one and the other bought, (1 + 0.20) x 0.75 = 0.90. A floor and a Horde's wave have at least half and at most one and a half times what they would. An outdoor floor takes what it has room for, and the log says by how much it fell short |
+| A stronger dungeon | The share of the tier's width (`UCataclysmEnemyScore::TierWidth`) is added as points to every rank's score, so the shown score, the strength and the experience rise from one figure |
+| Loot | Everything an enemy leaves: gear, materials, gems and gold. Shares of one kind add up: Quality over Quantity's 60% and Architect of Greed's 60% are 120% more |
+| Experience of an enemy | Quality over Quantity's 60% and Lessons of War's 3% a point and modifier are one sum |
+| Marked Prey | A Legendary of the floor's own, drawn from its seed. With none, one Elite becomes Legendary when the floor is laid, or a Common when there is no Elite. None in the arena of a boss or a Horde |
+| Clean Sweep | 80% of those the floor began with. Its item lies where the last one fell. Once a floor, a loaded floor included. In a Horde it is the last wave |
+| Double Time | Not called Forced March, because a dungeon modifier of War is. The floor's own clock, which stands while the game is paused. No arena counts, a fall into a chasm does. Each floor is said on the screen |
+| Lords of the Deep | Drawn for each floor but the last from the dungeon's seed. Not in Quest dungeons, Hordes and the Cataclysm boss dungeon. The boss drops what an Elite dungeon's floor boss drops |
+| The High Roller | Every enemy of the rank Boss, its guaranteed items and its gold included, drawn once as it dies and said on the screen. The Cataclysm Boss is a rank above it, and its piece always drops, as the owner ruled |
+| The Collector's Decree | The last boss's items, guaranteed ones included, twice; its gold once. The modifier is drawn from the dungeon's own seed, for a standing dungeon too |
+| Endless Ranks | Killed by the player or a minion of theirs. It lies for 1.5 seconds, gets up in 0.9 and is an enemy of the next rank at full health, with that rank's modifiers and pay. Never a boss, a summoned one or one that a rule raised. A Herald stays a Herald. While it lies, Vengeful Wraiths, Undying Will, Haunting, Dead Rising, the Lich, Divine Resurgence and Carrion Feast pass it over and it leaves no remains; they have it when it falls the second time. Every other rule takes the first death as a death. It counts as standing for the floor's clear, for a Horde's wave, for Lightforged Walls and for the dark floor |
+| Architectural Insight | An upgrade counts once whatever its level. A city has three slots, two in Heretic, and up to five with Imperial Command, so it needs no cap: 50% at the most |
+| Opportunist | Once at each clear, every other dungeon on that city whose clock runs, and the screen says how many |
+| The three upgrades | From the day they are finished, for every dungeon that stands there |
+
+**What the research settles, and what not.** Read 2027-01-01 on https://poe2db.tw/us/Atlas_passive_skill, Path of Exile 2's atlas passives, the same kind of tree: more rare monsters and larger packs; rare monsters
+with one more modifier, each of which raises their loot; a chance that a monster is replaced by a map's boss; a chance of one more boss; monsters that are revived at a higher rank; more modifiers on a map. So more enemies,
+loot and experience by modifiers, a boss by chance and rising one rank higher are shapes that players know. Not found there: a marked monster, a reward for killing all, and the exit shown. The first two are ours and the
+third is the owner's.
+
+**Affects:** `UCataclysmEmpireTree`, `Dungeon/CataclysmTreeOnTheFloor.cpp` (new: what these nodes do on a floor), `FCataclysmFloorBrief`, `FCataclysmFloorPopulator::Populate`, `UCataclysmEnemyScore`,
+`ACataclysmEnemyCharacter::HandleDeath`, `UCataclysmFloorMap`, `UCataclysmEmpireRun::ModifiersCarriedBy` and the clear, the city upgrades' mapping; `docs/Empire_Development_Tree_Final.json`, `game/Data/EmpireTreeNodes.csv`,
+`EmpireTreeEffects.csv` and `CityUpgrades.csv`; the GDD's sections on the tree, the city upgrades, the map and the stash.
+
+**Gone:** the nodes' old effects and their kinds in the effects table, the screen's line about a Cow Level's floors, `UCataclysmDropSpawner`'s one more Legendary item for a boss. AND THE STASH ON EVERY DUNGEON'S
+MIDDLE FLOOR, which the GDD promised and nobody had built, is taken out of it: the owner had the stash keystones replaced on this day, and a dungeon of 5 to 15 floors needs none (the coordinating session's ruling).
+
+**Saved, each with a default, so no record's version is raised:** the floors left in time in this dungeon; which enemy is the marked prey; which has risen once; whether the floor's Clean Sweep is paid; how many chances of Endless
+Ranks were drawn.
+
+**KNOWN LIMITS.**
+
+- An enemy that lies and waits to rise when the game is saved does not rise after the load: it is dead there.
+- How many bosses The High Roller has drawn on this floor is not saved, so after a load on a floor with two of them the second may be drawn as the first was.
+- One line shows on the screen at a time. When two come in one moment, the later is read.
+- The waves at a Hollow's seals have fixed numbers and are not more or fewer.
+- The workbook `docs/All_Things_Cataclysm.xlsx` is changed when this is merged and not in this branch.
+
+**Tests changed because the rule changed:**
+
+- Gone: `Cataclysm.EmpireTreeDrops.ABossAtChanceOneDropsOneMoreItemOfLegendaryOrRarer`, `Cataclysm.EmpireTreeWalk.ArchitecturalInsightCountsArchitectStepsAndStopsAtItsCap`, the two of the tree's screen about a Cow Level's note and
+  the timers a respec leaves, and the one about a loaded run's dungeons following floor nodes: none of it exists.
+- Renamed with their subject: in `Cataclysm.EmpireTree.`, `LessonsOfWarOpensFromBountyWithoutTheArchitectRoute`; in `Cataclysm.RarityByTier.`, `AnItemOfALowestRarityIsThatOrRarerAtEveryTier`; and four of the tree's drops, loot and walk
+  groups that counted a node which does something else now.
+- New: `Cataclysm.NewPassives.`, one test for each effect, and `tools/tests/test_the_new_passives.py`, which finds the code's figures in the texts.
+
+---
+
 ## 2027-01-01 — Every minion picks its own enemy, and only as many go for one enemy as it takes (amends the minion threat entries of 2026-12-09 and 2026-12-18)
 
 **SAID FIRST.** Nobody has played it. In the engine on 2027-01-01, at 1abcf24a9: the whole suite, 10,071 of 10,071 tests, and the game's own test fight, in which 43% of the minions that struck at once struck one and the same enemy, on average. The build before had 82%
@@ -49,6 +223,128 @@ from it may turn to it for one pass of its brain, a quarter of a second, before 
 
 - `Cataclysm.MinionRetaliation.OneAttackerAtATimeAndTheLatestTakesOverWhenItGoesQuietOrDies` is now `AMinionKeepsTheAttackerItHasAndTakesTheOtherWhenThatOneGoesQuietOrDies`: there is no one attacker for all any more.
 - `Cataclysm.MinionChoice.AtRestAMinionTakesTheEnemyAheadOfTheWalkAndNotTowardTheCursor`: its second monster stood within the 10 metres ahead and nearer to the Imp, which takes it now. It stands outside them.
+
+---
+
+## 2027-01-01 — The Siege Commander fights with orders on a field of his own, the last floor of War's Quest dungeon
+
+**SAID FIRST.** Nobody has played it and no engine has run it: it was read by the compiler only. What a run finds is added here. **The fight lasts as
+long as any floor boss's.** In the simulation the reference character needs, hitting without a pause, 112 seconds at tier 1, 283 at tier 4 and 431 at tier 8 for the row every floor's boss
+has (health 5.0, `player_damage.damage_per_second` against `enemy_stats.strength_on_floor("Boss", tier, "Quest", "Siege", 8, kind="Gatekeeper")`). It is the same for every
+boss with that row, the Abyssal Warden's own row would give 97, 244 and 380, and the walk to him and his soldiers come on top.
+
+**HIS HEALTH STAYS AT THAT ROW**, the coordinating session's word of 2027-01-01 when it saw these figures: two bosses of the same rung must not differ for a reason no player
+can see. Until then the order's aim was about a minute. Because the fight is long, its limits are that the line walks at most every 15 seconds, a squad comes at most every 40 and
+the great weapon fires at most every 20. They hold: in a fight of 280 seconds, worked out from his clocks with every order given the moment it may be, the line walks 12 times and
+never sooner than 20.6 seconds after the last, 7 squads are called at most, and the great weapon fires 5 times in the second half, at least 27 seconds apart, because it and the line
+wait for each other. He signals 22 times and fires his pistol 52 times.
+
+**EVERYTHING HE ORDERS IS DEALT IN HIS NAME**, the shells, the line and the great weapon too, so that a minion of the player's, which goes only after a body that struck its
+master (the owner's rule of 2027-01-01), goes after him.
+
+**WHAT WAS APPROVED** on 2026-12-23 ("Yes, all six") is in `docs/Cataclysm_GDD_v2.md`, "The Siege Commander": his orders, their warnings and numbers, his squads and the
+great weapon. This entry holds what that page left open.
+
+**RULED by the coordinating session, 2027-01-01:**
+- The field is War's battlefield without a trench inside, 52 by 36 metres, its strips along the way the player comes. Nothing but the flags stands in the strips.
+- The line walks 3 metres a second, pushes at most once a second, and a dead shield leaves a gap a body of 66 cm passes.
+- No new line while more than three soldiers of the last one are alive, and never more than 24 called soldiers alive at once, squads and lines together. Otherwise a slow
+  fight fills the field with shields.
+- Who is called, and who is killed by the great weapon, pays nothing. After his death no order goes on, and his soldiers stay.
+
+- The line and the great weapon never come at the same time. Two strips struck at once left open whether there is always a way out.
+- His pistol's lane and shot are 14 metres long wherever the player stands in it.
+- A shield that would come to stand in the player, whom nothing pushes or who has soldiers behind them, leaves the line there. The outermost shields walk 90 cm inside the strip,
+  so that nobody beside the marked twelve metres is touched.
+- **A modifier whose things find no place on his field is not on that floor.** Twenty-six rows (`RowsTheCommandersFieldNeverHas`): twenty-three put theirs at least 20 metres from
+  the entrance, and of this field only the three columns beside the entrance are free; Siege Lines needs a trench with ways; the pillars of Heaven's Quake and the pits of Cryptquake
+  come up where the player stands. Blood Gates, Infernal Seals, the tithe, the pact and the Divine Gate hold a way DOWN and do nothing on any dungeon's last floor, as before.
+
+**JUDGED by the session that built it:**
+- **Supply Lines' wagon is not struck by the line or the great weapon.** It waits at the near end while he lives and cannot leave a strip, so a long fight would have cost the
+  player the cart whatever they did.
+- **The shells lie 5 metres apart**, so they overlap by a metre and nobody stands between two. Who runs on along the line is caught by the third; who steps aside is hit by none.
+- **The first line walks after 6 seconds of fight at the earliest**, so the player has read the signal shot and the pistol before it.
+- **A line already marked sets out though he is stunned**; his pistol and his kick do not go on. A stunned shield is carried along by the line: only a dead one leaves a gap.
+- **Its eight appear at the far end as the strip is marked** and end 2.5 metres before the near edge, so who was pushed there is not pinned between line and field's edge.
+- **With two squads standing at a 40 second mark nobody comes**, and the next mark is 40 seconds later. What comes is the kind that is missing.
+- **The great weapon never strikes him.** It strikes only what stands in a strip when that strip's turn comes, and a strip's marking goes with its strike.
+- **His kick pushes 6 metres.** Then he walks to his place behind the nearest squad. With no squad left he stays where he is, which is when he is weak.
+- **No modifier's object stands on this field**, and Siege Lines draws no trench on it: a strip that may have to be left in 2 seconds holds nothing one can run into.
+- **After a load every clock starts again** and a line that was walking is eight ordinary soldiers. The rule of "the last line" then counts none of them; the limit of 24 does.
+
+**HIS ARMOUR.** The owner saw three on 2027-01-01 and chose "Armor 1": the pack's `Murdock_Wasteland_GDC`, rusty iron with a bone-coloured skull mask. It stays as they saw it: no other
+colours, no glow; only the body's own guns are hidden. Brown iron among 20 to 30 soldiers on brown mud could be lost, so what is ours makes him easy to find without light (the
+coordinating session's ruling): a black coat from a high collar to the calf, open before, with nothing of it before the mask, and two of War's standards at the far end of the field where he commands
+from. The steel collar, shoulder piece and breastplate made for him before the choice are gone: they would have covered what was chosen.
+
+**A RULE THAT RAISES EVERY ENEMY'S DAMAGE raises each of his orders once**, the shells, the line and the great weapon too: they are all percentages of his own attack damage, which such a rule
+writes.
+
+**EACH ORDER SHOWS ITS OWN EFFECT AND NO GENERAL ONE BESIDE IT.** His shells, his line and his strips strike outside his brain's attacks, so each says itself that its blow is drawn, and his three
+orders have no flare of a cast at his hand (`bDrawsNoCastFlare`): the pistol raised, the arm thrown forward and the torn map say it. Every other creature keeps its flare. What his orders raise is
+loaded as he comes into the world, and rime, ash, rot and the flash of a hit lie on his coat as on him.
+
+**HOW THE GAME KNOWS HIM.** He is a Gunner at the Boss rung on the last floor of a Quest dungeon of War whose place is the battlefield, so a save needs no new field. A Gunner
+at any other rung, or at that rung anywhere else, is a Gunner.
+
+---
+
+## 2027-01-01 — War's Quest dungeon is a siege of eight floors: its army, then its weapons
+
+**Affects:** `docs/Cataclysm_GDD_v2.md`, World War; `UCataclysmSurgeScheduler`, `FCataclysmSiege`, `ACataclysmSiegeWeaponCharacter`, `ACataclysmSiegeShot`;
+`sim/cataclysm_sim/siege.py`.
+
+**SAID FIRST.** Nobody has played it, and when this was written no build and no test of it had run in the engine. Floor 8 is its
+commander's own field, in the entry above. How each weapon fires and bursts to look at is a second step.
+
+**The owner's words** of 2026-12-22 are its shape: an army first, then "on like the next 4 floors you have to go around and find 4 siege weapons on each floor", then the
+commander. The table in the design document was approved on 2026-12-23 ("Yes, all six").
+
+**Eight floors whatever anybody invested**, as a Rift and a Hollow have four, and the timer of eight floors.
+
+| Campaigns won of 150, same seeds, policy `triage` | before | now |
+|:--|--:|--:|
+| War alone, tier 1 | 14 | 94 |
+| War alone, tier 4 | 84 | 91 |
+| War alone, tier 8 | 81 | 94 |
+| War, Demonic, Death and the Void, tier 1 | 6 | 25 |
+| the four, tier 4 | 14 | 39 |
+| the four, tier 8 | 39 | 53 |
+
+Against the four, 150, 90 and 26 campaigns reached a Last Stand before, and 122, 4 and 1 do now; against War alone 149, 4 and 1, and none now.
+
+**Is War now easier than the others? No.** Each Cataclysm alone, 150 campaigns, the share won:
+
+| Tier | War | Demonic | Death | Void |
+|:--|--:|--:|--:|--:|
+| 1 | 63% | 53% | 63% | 59% |
+| 4 | 61% | 58% | 61% | 65% |
+| 8 | 63% | 63% | 73% | 68% |
+
+So nothing else was changed for it: War's 20 to 70 floors were the outlier. The coordinating session's ruling.
+
+**JUDGEMENTS, not derived:**
+
+- **One who is gone counts as fallen**, whether he died, left the floor or fights for the player now. Otherwise a floor could stay shut for ever.
+- **A weapon lasts as long at every tier**: 8 to 10 s of the tier's reference character, 8.8 to 9.4 s by the model. Its health is a share of the floor boss's that falls with
+  the tier and with the floor.
+- **One shot at a time, in turn.** A player whom one shot in four catches loses at most 0.46% of his life a second by the model; 1% was the limit.
+- **The catapult's three circles touch and do not overlap**, across the player's way, so that nobody is struck twice and one leaves them forward or back.
+- **A weapon does not fire at a player in its own pit**: who got there has won that ground. What is in the air already still lands.
+- **Shots strike the player and whoever fights for him**, not War's own.
+- **The bombard and the catapult turn toward the player and the trebuchet does not**: its pit has no room for that, and its bale goes high.
+- **A saved walk in an old Quest dungeon of War goes on at the matching floor of the eight, and never at the commander's**: floor 6 of 30 becomes floor 2. What lay on
+  the saved floor lies at the entrance. A Hollow's treatment of 2026-12-23.
+- **The trebuchet is drawn at 0.85 of its size in a siege**, whole and broken, in the middle of its pit, and faces the gap. At its full size it left 20 cm beside its
+  bank, where a player needs 84, and the stairs stayed shut for everybody with a short weapon. Now 90 cm are free at both ends. The coordinating session's ruling.
+- **Morale Break is never drawn for a siege**, because the owner approved "80% of them dead" and its soldiers flee. The campaigns above were counted before that.
+- **A weapon is reached at its edge and not at its middle**, by the player and by whoever fights for him: it is up to eight metres long. A walk to it, a leap at it and a
+  step beside it end before that edge, and a thrust, a dash or a shot that touches it strikes it.
+- **The weapon itself deals its shot**, so that the player's minions turn on what has struck him, and a rule that raises every enemy's damage raises the shot's. A shot
+  still in the air when its weapon is destroyed is the floor's.
+- **Minions leave the player for no weapon far from him**: one whose edge is farther from him than the leash's resume distance (10 m) is no target for them, whatever it has
+  done to him. Nearer than that it is one like any enemy. The coordinating session's ruling.
 
 ---
 
@@ -184,6 +480,91 @@ the rule reads, area of effect included.
 - **One new form, the page**: no form there was could turn a piece of the real floor over. It is gone after 0.75 s.
 
 **LEFT OUT:** a Crush cast by a trap that a thrown body sets off is seen at once with one of these enchantments and not as that body lands.
+
+---
+
+## 2027-01-01 — The Cursed Abomination fights its own two fights: in Death's lairs, and in the graveyard as Death's last boss
+
+**SAID FIRST.** Nobody has played it, and no Unreal test has run on it yet: the C++ was checked by the compiler alone. Its own body, its
+26 movements and its sixteen effects come in with this change; where a file of them is missing it stands in the Gatekeeper's body, and a test names
+every file that is missing.
+
+**Affects:** `docs/Cataclysm_GDD_v2.md` ("The Cursed Abomination", "Who the bosses are"), `docs/Proposal_Death_Cataclysm_Boss.md` (rows 1, 2, 3, 6, 7, 8 and 9 of the
+attack table), `docs/Enemy_Looks.md`, `CataclysmAbominationMoves`, `CataclysmAbominationBody`, `CataclysmAbominationCharacter`, `CataclysmGraveGatekeeperCharacter`.
+
+**RULED by the project owner.** 2026-12-24: "By the way, the death boss is that abomination thing, and it should also be the boss that comes out during the death horde
+quest dungeons. Kinda feeds into the idea that for each one you kill the next gets stronger", and "Yeah the abomination should replace the gatekeeper in that fight.
+You can change the fight itself to make more sense if needed". The attacks of the lair are the table approved on 2026-12-23 ("Yes, all six"). The coordinating
+session's two pages of 2027-01-01 turned the graveyard's fight into the Abomination's.
+
+**WHAT CHANGED IN THE GRAVEYARD.** The Sweep in place of Dread Cleave, warned 1.5 s and not 1.1 s. The Throw in place of Soulfall, and only from 70% of its health on, as it
+throws only on its feet. It runs to the bier and to the steps, where the Gatekeeper hovered 1.2 s; it falls with its body, and then it lies. It walks 2.5 m a
+second, where the Gatekeeper walked 3. Its health, its Souls, the headstones, the Risen and every other figure stay.
+
+**THE SWEEP LANDS EVERY 3 S, COUNTED FROM BLOW TO BLOW.** The brain counts an attack interval from a blow to the next warning, so the Gatekeeper's "every 2.5 s"
+was a blow every 3.6 s. Counted that way, 3 s would have been a blow every 4.5 s, and the boss would have offered 10.2% less damage a second than before.
+Counted from blow to blow it offers 3.0% more: 1.18 of its ordinary hits a second against 1.15. That is arithmetic over fights of 170 to 230 s with a player who stays
+in reach and is hit by everything, without the ground that burns; it is no measurement. The fight's length of about 190 s does not move, because nothing
+it is made of moved.
+
+**JUDGEMENTS of the session that built it, for tuning in play.**
+
+- **Its model grows and the creature does not.** What a blow finds and the way it needs stay 0.48 m from its middle, so it goes through every door it went through.
+  5% for each fallen city and each Abomination killed, at most 25%; in the graveyard always 25%.
+- **Feed looks within 15 m, begins 20 s into the fight, and begins again 20 s after the last one began.** Who is eaten pays nothing, as nobody the player did not kill pays.
+- **At most six thrown dead are alive in a lair**, and they are worth nothing, so the Throw is no source of loot.
+- **The Fall, and the arm in the ground, hold it until it is up again**; the Sweep and the Throw do not.
+- **A rise or a roar that falls due during an attack comes right after it**, and the 90% less and the headstones it makes active begin with that movement: one window, and it is the one the player sees. Two thresholds reached before it can begin are one movement. Until now the Gatekeeper's was not seen at all then.
+- **A loaded fight does not change phase again.** The boss stands as the phase its health had put it in.
+- **A run is 9 m a second and never shorter than 1.2 s**, the time the hover took, so nobody is warned for less than before. A Reaping of four blows begun on
+  the bier now takes 18.0 s of the 20 s from one to the next; one of five blows takes 20.7 s, so the next is due as it ends.
+- **A face goes dark when a Soul is lost**, and so not after each blow of the Reaping: a blow that strikes the player costs no Soul.
+
+**WHAT IT SHOWS** is in `docs/Enemy_Looks.md` ("Death's boss and its graveyard"), made by `tools/generate_enemy_effects.py` (sixteen effects `NS_Abomination_*`) and played by
+`FCataclysmAbominationLooks`. `tools/abomination_film.py` films each attack and both whole fights.
+
+- **Grave Grasp's hand on a chain is gone.** Something runs on under the floor and dead hands break out along the lane as it passes them; what it strikes and when is as before.
+- **The Siphon's line is a pale thread to the hole in its chest**, the same thread Feed has, and ends the moment the player leaves the cone.
+- **A corpse it throws leaves its shoulder before the blow and comes down with it.** A throw broken off lets the corpse fall, and nobody gets up from it.
+- **Its body lies 1.2 s longer than its death's movement**, while single corpses fall off it and its light goes out.
+- **Not built:** the black burial cloth round it at a change of phase, and the faces that fly to the graves that will open.
+
+**OLD SAVES LOAD.** It keeps the Gatekeeper's row, so a saved Gatekeeper at the Boss rung on a lair's last floor comes back as the Abomination. No save number is raised.
+
+---
+
+## 2027-01-01 — A worn piece looks as good as its item is, and the iron set is real steel with plated arms
+
+**Affects:** how all 42 armor bases look when worn (no document names the looks one by one), `CataclysmPlayerFigure` (`ConditionFor`), `tools/gear_wear.py`,
+`tools/models/gear_look_iron.py`, `player_iron_real.py`, `player_armour_arms.py`. It answers "Nothing sets the number yet" of 2026-12-31, below.
+
+**THE OWNER, 2026-12-31:** "Could we "paint" items based on their quality? So like an everyday whatever could be beat up and rusty/chipped while a masterful could be
+pristine and shiny with minimal damage". And of the iron set: "too bright and shiny/cartoony", "heavy plate should probably cover the arms".
+
+**THE LADDER.** An item's quality sets the condition its worn piece is drawn at:
+
+| Quality | Everyday | Quality | Superb | Masterful | Legendary and above |
+|---|---|---|---|---|---|
+| Condition | 0 | 0.25 | 0.5 | 0.8 | 1 |
+
+- **It holds wherever the player's figure is dressed**: in the world, in the inventory, beside the list of characters, and on the copies of the figure. A piece whose quality
+  rises at the forge looks better at once.
+- **Nothing is saved for it.** The item holds its quality already. The linen of a player who wears nothing keeps its look.
+- **The small pictures of the bags stay one for each base.** The seven of the iron set are drawn at 0.8; the others were made before and stay as they are. A picture of each quality
+  would be five times as many.
+- **It costs no draw and no work in a frame**: the number lies on the mesh itself (the engine's custom primitive data), not in a material of its own for each piece.
+- **Known and left:** on four of the men (all but the thinnest) the collar is enlarged as a whole, and on three of them its rim stands up to 2.71 cm outside the
+  helm's lower edge; on the heavy and the strong man the lower of the helm's two neck plates also dips into it. `test_gear_fit.py` holds the first at 2.8 cm.
+- The numbers between 0 and 1 are a JUDGEMENT. The coordinating session ordered them (`iron_real.md`) and accepted the pictures on 2027-01-01.
+
+**THE IRON SET** keeps its shape: helm, crests, breastplate and shoulders. New are its surfaces, from photographs of steel, leather and wool, and modelled rings of mail.
+
+- **Gold is a narrow border and the crests.** Etched borders 14 to 18 mm wide, as on two field armors in the Metropolitan Museum (George Clifford's, 1586, 23939; Henry VIII's, 1527,
+  22741): dull flat gold, dark in every cut line, worn through to the dark iron under it. The breastplate bears about 15% gold, the least the rule of 2026-12-30 asks for.
+- **Three lames, an elbow's cup with a small wing and a lame below it cover the arm**; the forearm stays the gloves'. They belong to the chest piece.
+- **Above half condition the steel loses its stains and shines**, and its gold is brighter (`gear_wear.POLISHED`, named by this set alone): without it a pristine piece
+  looked like a worn one. Rust sits in the hollows and beside the rivets, and is seen from condition 0.5 down.
+- **Known fault, accepted:** with both hands on the weapon an arm's plate stands up to 4 cm in the breastplate, because the arm itself goes there in that movement.
 
 ---
 
@@ -325,8 +706,8 @@ quality? So like an everyday whatever could be beat up and rusty/chipped while a
 is painted once, clean, and a fourth picture (`Wear`) says how early each place is rubbed bare, dirty, or rusted and cracked; gold thread goes where it is
 rubbed through. So a quality costs no picture of its own, and the wear sits at the edges and folds of that piece.
 
-- **Nothing sets the number yet: everything stands at 0.6**, at which these two sets were judged. Which quality gets which number is still to be decided.
-- **The iron set and the linen have no such picture and look as they did**: the whole of it is switched off for them.
+- **Nothing sets the number yet: everything stands at 0.6**, at which these two sets were judged. Which quality gets which number is still to be decided. **Decided on 2027-01-01**, above.
+- **The iron set and the linen have no such picture and look as they did**: the whole of it is switched off for them. **The iron set has one since 2027-01-01**, above.
 
 ---
 

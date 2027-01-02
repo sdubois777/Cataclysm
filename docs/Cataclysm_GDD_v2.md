@@ -122,7 +122,7 @@ Self-Found and Heretic Solo Self-Found are both real combinations.
 | :-: | :-: | :-: | :-: | :-: |
 | Standard | 5 days | none | shown | — |
 | Hardcore | 10 days | each of the 18 equipped pieces drops with a 10% chance, so 1.8 on average | map overlay only | — |
-| Heretic | 15 days | each equipped piece drops with a 20% chance, and at least 2 always drop, so 3.7 on average | hidden | Surges spawn 25% more dungeons, rounded down: 15 where the opening Surge brings 12, and 10 where a later Surge brings 8. Cities have 2 upgrade slots instead of 3. |
+| Heretic | 15 days | each equipped piece drops with a 20% chance, and at least 2 always drop, so 3.7 on average | hidden | Surges spawn 25% more dungeons, rounded down: 30 where a Surge brings 24, which is also the most one Surge may bring. Cities have 2 upgrade slots instead of 3. |
 
 **Solo Self-Found. Optional. Combines with any lethality mode.**
 
@@ -399,13 +399,13 @@ This is the loop the run is built around: the threat chosen at run start decides
 
 ### **The Surge**
 
-A Surge is triggered at run start and recurs after a fixed number of days or when a city falls. The first Surge, at run start, brings 12 dungeons; before any escalation every later Surge brings 8 and the next comes 90 days after the last. From 2026-10-13 to 2026-10-16 every Surge brought 5, and until 2026-10-13 4 every 120 days. Every measured figure in this document that is dated before 2026-10-13 was taken under the old rules: a dungeon that resolved stayed on the map, a Quest dungeon's timer cost its city nothing, and a surge came every 120 days at the size each passage states; and a figure dated before 2026-10-16 was taken with waves of 5 and an ordinary dungeon's hit 1.43 times today's (today's is 0.7 of it). None of them was measured again. During a Surge, the Cataclysm releases a wave of dungeons that assault random player cities. Players must prioritize which dungeons to tackle before they resolve and which cities to sacrifice.
+A Surge is triggered at run start and recurs after a fixed number of days or when a city falls. Every Surge brings 24 dungeons, the first one at run start too, and the next comes 90 days after the last. **No Surge brings more than 30 new dungeons**, whatever asked for more, and nothing hits harder for what is cut off. The project owner set the 24 on 2027-01-01 together with the short dungeons ("Dungeon Basics" in section VIII): three times as many dungeons of about a third of the floors. From 2026-10-16 until then the first Surge brought 12 and every later one 8. From 2026-10-13 to 2026-10-16 every Surge brought 5, and until 2026-10-13 4 every 120 days. Every measured figure in this document that is dated before 2026-10-13 was taken under the old rules: a dungeon that resolved stayed on the map, a Quest dungeon's timer cost its city nothing, and a surge came every 120 days at the size each passage states; and a figure dated before 2026-10-16 was taken with waves of 5 and an ordinary dungeon's hit 2.04 times today's, one dated between then and 2027-01-01 with waves of 8, long dungeons and a hit 1.43 times today's (each of the two changes took 0.7 of the hit before it). None of them was measured again. During a Surge, the Cataclysm releases a wave of dungeons that assault random player cities. Players must prioritize which dungeons to tackle before they resolve and which cities to sacrifice.
 
-**A Surge also comes at once when no ordinary dungeon is left on the board**, and it brings 4 more dungeons than the scheduled one: 12 where the scheduled Surge brings 8, and 15 at Heretic. The scheduled Surge keeps its own clock, which restarts from the early one, so whichever comes first fires. Only an ordinary dungeon keeps the board from being empty: a Quest dungeon, the Cataclysm boss dungeon and a Fallen City dungeon do not, because none of them ever leaves the map on its own. No minimum gap holds the early Surge back: every Surge adds ordinary dungeons, so the board is not empty again until the player has cleared or lost all of them. The cap of 14 dungeons a Surge and the lethality mode's extra dungeons apply after the 4. The project owner ruled the rule on 2026-09-07, verbatim "Anytime there are no longer dungeons on the board, a surge happens"; on 2026-11-23 which dungeons count and that no gap applies, verbatim "yes, your rec"; and on 2026-11-24 the size, chosen option verbatim "Flat +4, no stacking". **Measured in the simulation on 2026-11-24**, provisionally because the gear drop rarity fix (issue #2853) was not yet in, over 2,000 campaigns in two disjoint blocks at difficulty tier 1, the `triage` policy, static surges of 8 every 90 days and resolve floor ratio 2.0: with no empire tree the board empties 7.24 times a campaign against 4.81 before, and 7.73 cities of 25 are lost against 3.51, with the win rate unchanged at 44%. A player in the Explorer tree almost never empties the board (0.13 times a campaign) and is not affected. Those figures were taken with a fall's Surge still held back by the 25-day gap the next paragraph removes. `docs/DECISIONS.md`, 2026-11-24, and issue [#2865](https://github.com/sdubois777/Cataclysm/issues/2865).
+**A Surge also comes at once when no ordinary dungeon is left on the board**, and it asks for 12 more dungeons than the scheduled one, which the limit of 30 new dungeons cuts to 30, at Heretic as well. The scheduled Surge keeps its own clock, which restarts from the early one, so whichever comes first fires. Only an ordinary dungeon keeps the board from being empty: a Quest dungeon, the Cataclysm boss dungeon and a Fallen City dungeon do not, because none of them ever leaves the map on its own. No minimum gap holds the early Surge back: every Surge adds ordinary dungeons, so the board is not empty again until the player has cleared or lost all of them. The cap the escalation grows to, 42, and the lethality mode's extra dungeons apply after the 12, and the limit of 30 last of all. (It was 4 more, 12 instead of 8, until 2027-01-01.) The project owner ruled the rule on 2026-09-07, verbatim "Anytime there are no longer dungeons on the board, a surge happens"; on 2026-11-23 which dungeons count and that no gap applies, verbatim "yes, your rec"; and on 2026-11-24 the size, chosen option verbatim "Flat +4, no stacking". **Measured in the simulation on 2026-11-24**, provisionally because the gear drop rarity fix (issue #2853) was not yet in, over 2,000 campaigns in two disjoint blocks at difficulty tier 1, the `triage` policy, static surges of 8 every 90 days and resolve floor ratio 2.0: with no empire tree the board empties 7.24 times a campaign against 4.81 before, and 7.73 cities of 25 are lost against 3.51, with the win rate unchanged at 44%. A player in the Explorer tree almost never empties the board (0.13 times a campaign) and is not affected. Those figures were taken with a fall's Surge still held back by the 25-day gap the next paragraph removes. `docs/DECISIONS.md`, 2026-11-24, and issue [#2865](https://github.com/sdubois777/Cataclysm/issues/2865).
 
 **Every Surge brings at least one Quest dungeon that still counts.** A Quest dungeon counts when the Cataclysm that sent it is still active and its objectives are not complete. When a Surge's own rolls give none, its last dungeon becomes one: of the Cataclysm that sent that dungeon when that one still needs it, otherwise of the one with the smallest share of its objectives done. This holds for the first Surge of a run, the scheduled one, the one of an empty board, the one of a city's fall and the one that a death in a Rift brings. The Surge gets no larger. When no active Cataclysm needs a Quest dungeon the rolls stand. A Surge that finds no city with room lands no dungeon at all, and then no Quest dungeon either. The project owner, 2026-12-27, verbatim: "Instead of making a guaranteed quest dungeon every 30 days, make it so at least one comes with every surge." `docs/DECISIONS.md`, 2026-12-30.
 
-**Every city that falls brings a Surge of its own at once**, whatever the gap since the last one: two cities falling on one day bring two Surges, and a city falling on the day of the scheduled Surge brings one more. Each brings 4 dungeons where the scheduled Surge brings 8, and 5 at Heretic, and each advances the escalation as the scheduled Surge does, so the next scheduled Surge comes 90 days after it. The 4 replaces the scheduled count before the escalation's growth, the cap of 14 and the lethality mode's extra dungeons, which apply to it as to any Surge. Until 2026-12-03 a fall's Surge was the scheduled size, 8: each fall's 8 hit more cities, which fell and brought 8 more, and the owner reported on 2026-12-02 that "the amount of dungeons standing seems to have gotten out of hand". The coordinating session ruled the 4 under the owner's delegation of numbers; that the growth, the cap and Heretic's multiplier apply to it are judgements of the same day, and only the static Surges at Standard were measured. `docs/DECISIONS.md`, 2026-12-03, has the measurement, and issue [#3018](https://github.com/sdubois777/Cataclysm/issues/3018). The project owner ruled it on 2026-11-24, verbatim "surges from cities falling should happen regardless". From 2026-09-14 in the simulation and 2026-10-12 in the game until then, a city that fell within 25 days of the last Surge brought none (issues #1432 and #2380, judgements made under the owner's delegation); the owner's case was an Outpost that fell at most 24 days after a Surge and brought nothing (issue #2866). **Measured in the simulation on 2026-11-24**, provisionally for the same reason and under the same conditions as the paragraph above, with the empty-board rule as it stands: at difficulty tier 1 with no empire tree a campaign's falls bring 10.58 Surges against 2.80 with the gap, 10.44 cities of 25 are lost against 7.73, and the win rate is 39.1% against 44.0%; with the Architect tree 0.87 cities are lost against 0.67 and the win rate does not move (48.9% against 48.4%); at difficulty tier 4 with no tree 23.80 cities are lost against 21.75, the win rate is 19.7% against 23.2%, and a campaign ends after 347 days against 473. `docs/DECISIONS.md`, 2026-11-24, and issue [#2865](https://github.com/sdubois777/Cataclysm/issues/2865).
+**Every city that falls brings a Surge of its own at once**, whatever the gap since the last one: two cities falling on one day bring two Surges, and a city falling on the day of the scheduled Surge brings one more. Each brings 12 dungeons where the scheduled Surge brings 24, and 15 at Heretic, and each advances the escalation as the scheduled Surge does, so the next scheduled Surge comes 90 days after it. The 12 replaces the scheduled count before the escalation's growth, the cap of 42, the lethality mode's extra dungeons and the limit of 30, which apply to it as to any Surge. It was 4 in place of 8 from 2026-12-03 to 2027-01-01. Until 2026-12-03 a fall's Surge was the scheduled size, 8: each fall's 8 hit more cities, which fell and brought 8 more, and the owner reported on 2026-12-02 that "the amount of dungeons standing seems to have gotten out of hand". The coordinating session ruled the 4 under the owner's delegation of numbers; that the growth, the cap and Heretic's multiplier apply to it are judgements of the same day, and only the static Surges at Standard were measured. `docs/DECISIONS.md`, 2026-12-03, has the measurement, and issue [#3018](https://github.com/sdubois777/Cataclysm/issues/3018). The project owner ruled it on 2026-11-24, verbatim "surges from cities falling should happen regardless". From 2026-09-14 in the simulation and 2026-10-12 in the game until then, a city that fell within 25 days of the last Surge brought none (issues #1432 and #2380, judgements made under the owner's delegation); the owner's case was an Outpost that fell at most 24 days after a Surge and brought nothing (issue #2866). **Measured in the simulation on 2026-11-24**, provisionally for the same reason and under the same conditions as the paragraph above, with the empty-board rule as it stands: at difficulty tier 1 with no empire tree a campaign's falls bring 10.58 Surges against 2.80 with the gap, 10.44 cities of 25 are lost against 7.73, and the win rate is 39.1% against 44.0%; with the Architect tree 0.87 cities are lost against 0.67 and the win rate does not move (48.9% against 48.4%); at difficulty tier 4 with no tree 23.80 cities are lost against 21.75, the win rate is 19.7% against 23.2%, and a campaign ends after 347 days against 473. `docs/DECISIONS.md`, 2026-11-24, and issue [#2865](https://github.com/sdubois777/Cataclysm/issues/2865).
 
   
 
@@ -2521,7 +2521,7 @@ Skills in Cataclysm are not learned independently. They are determined entirely 
 
   
 
-**IN THE FIRST DUNGEON A SKILL GAINS LITTLE, AND THAT IS THE GENRE'S PACE.** Measured over the first surge's Outpost dungeons of 5 to 8 floors, a character ends most of them at level 4 with its main skill at level 3, 11.7% more damage, while the floors' creatures' health rises about four times (`sim/analyse_opening.py`, section 7). The opening's damage growth comes from gear. Skill levels matter over tens of levels.
+**IN THE FIRST DUNGEON A SKILL GAINS LITTLE, AND THAT IS THE GENRE'S PACE.** Measured on 2026-11-19 over Outpost dungeons of 5 to 8 floors, a character ends most of them at level 4 with its main skill at level 3, 11.7% more damage, while the floors' creatures' health rises about four times (`sim/analyse_opening.py`, section 7). The opening's damage growth comes from gear. Skill levels matter over tens of levels.
 
   
 
@@ -3403,18 +3403,22 @@ procedural rarity ladder is colour and effects, and here so is the named tier.
 
 | Enemy rarity | Gear drops per kill | Material drops per kill | Magic find it adds |
 | :-- | --: | --: | --: |
-| Common | 0.08 | 0.04 | 0% |
-| Elite | 0.25 | 0.125 | 50% |
-| Legendary | 0.5 | 0.25 | 100% |
-| Herald | 1.0 | 0.5 | 150% |
-| Boss | 2.5 | 1.25 | 300% |
+| Common | 0.107 | 0.053 | 0% |
+| Elite | 0.333 | 0.167 | 50% |
+| Legendary | 0.667 | 0.333 | 100% |
+| Herald | 1.333 | 0.667 | 150% |
+| Boss | 3.333 | 1.667 | 300% |
 | Cataclysm Boss | 6.0 | 3.0 | 500% |
+
+  
+
+**Every count but a Cataclysm Boss's is four thirds of what it was, since 2027-01-01**, and so are the gem and gold columns and the experience of a kill: dungeons became 5, 10 and 15 floors deep, and a campaign walks fewer floors than it did. What a boss or a dungeon is sure to give did not change. The figures below that are dated before that day were taken at the counts of their own day.
 
   
 
 **The gear column was halved on 2026-11-24, every enemy rarity alike** (issue #2853). The project owner, choosing "Halve gear drops (Recommended)": a tier 1 floor of about 258 creatures dropped about 123 gear pieces and a short Outpost dungeon about 919, so a fresh character wore a whole tier's best drops after one dungeon and spent the floor picking things up. It now drops about 61 a floor. The column keeps its shape, so a rarer enemy is still rewarding in the same proportion; the material, gem and gold columns did not move. Path of Exile 2, Diablo IV's Season 4 and Last Epoch's 1.0 each cut how many items drop in favour of what each one is worth; none of them states a size, so the half is a judgement. Until then a Common kill dropped 0.16, Path of Exile's figure for a normal monster, which covers every kind of drop and not gear alone.
 
-**The drop count is an expected number, not a chance.** It is drawn from a Poisson distribution with the figure as its mean, so 0.08 means about one Common kill in thirteen drops an item and now and then one drops two, and 2.5 means a Boss drops two or three on average and occasionally none. A chance could not express a Cataclysm Boss dropping six things.
+**The drop count is an expected number, not a chance.** It is drawn from a Poisson distribution with the figure as its mean, so 0.107 means about one Common kill in nine drops an item and now and then one drops two, and 3.333 means a Boss drops three or four on average and occasionally none. A chance could not express a Cataclysm Boss dropping six things.
 
   
 
@@ -3534,24 +3538,24 @@ So an Extremely Rare material is one material drop in 341, and since five materi
 
   
 
-**A kill can drop gold too, as piles lying on the floor.** The project owner ruled on 2026-11-18 that gold comes from creature kills, "larger for rarer creatures and deeper floors, as gear and materials drop today" (issue #2742). How many piles a kill drops is an expected number, drawn as the drops above are, and it is the gear column as it stood when gold was ruled: 0.16 piles for a Common kill and 12 for a Cataclysm Boss. Since the gear column halved on 2026-11-24 (issue #2853) that is twice the gear column; the gold column did not move, as the drop supply proposal the owner adopted recommended. How much a pile holds depends on where the kill happened and not on what was killed: the difficulty tier being played and the floor. That is Diablo II's shape, in which a rarer monster drops more piles and a pile's value follows the level.
+**A kill can drop gold too, as piles lying on the floor.** The project owner ruled on 2026-11-18 that gold comes from creature kills, "larger for rarer creatures and deeper floors, as gear and materials drop today" (issue #2742). How many piles a kill drops is an expected number, drawn as the drops above are, and it is twice the gear column: 0.213 piles for a Common kill and 12 for a Cataclysm Boss. It was the gear column itself when gold was ruled, until that one halved on 2026-11-24 (issue #2853); the gold column did not move, as the drop supply proposal the owner adopted recommended. How much a pile holds depends on where the kill happened and not on what was killed: the difficulty tier being played and the floor. That is Diablo II's shape, in which a rarer monster drops more piles and a pile's value follows the level.
 
   
 
 | Difficulty tier | Gold per pile on floor 1 | More per floor deeper |
 | --: | --: | --: |
-| 1 | 10 | 4% |
-| 2 | 30 | 4% |
-| 3 | 60 | 4% |
-| 4 | 100 | 4% |
-| 5 | 140 | 4% |
-| 6 | 190 | 4% |
-| 7 | 240 | 4% |
-| 8 | 300 | 4% |
+| 1 | 10 | 10% |
+| 2 | 30 | 10% |
+| 3 | 60 | 10% |
+| 4 | 100 | 10% |
+| 5 | 140 | 10% |
+| 6 | 190 | 10% |
+| 7 | 240 | 10% |
+| 8 | 300 | 10% |
 
   
 
-**A pile on floor f holds the floor 1 figure plus 4% of it for each floor deeper**, so floor 26 holds twice floor 1, and then 0.8 to 1.2 times that at random, as a whole number of gold. So a deeper dungeon pays more gold: depth and reward are the same axis. The tier figures are the tier 1 pile times the middle of each tier's Power Score band over tier 1's, rounded: 1, 3, 6, 10, 14, 19, 24 and 30. Gold therefore grows with the game's own measure of a tier, about thirty times over the eight, which sits between Diablo IV's difficulty bonus to gold (about four times) and Diablo III's (about seventy).
+**A pile on floor f holds the floor 1 figure plus 10% of it for each floor deeper**, so floor 11 holds twice floor 1 (4% and floor 26 until 2027-01-01, when dungeons became short), and then 0.8 to 1.2 times that at random, as a whole number of gold. So a deeper dungeon pays more gold: depth and reward are the same axis. The tier figures are the tier 1 pile times the middle of each tier's Power Score band over tier 1's, rounded: 1, 3, 6, 10, 14, 19, 24 and 30. Gold therefore grows with the game's own measure of a tier, about thirty times over the eight, which sits between Diablo IV's difficulty bonus to gold (about four times) and Diablo III's (about seventy).
 
   
 
@@ -3658,7 +3662,7 @@ Seven tiers do nothing for progression unless something says which of them a dro
 | 4 | Ascendant | +4 | +6 | +8 | +8 |
 | 5 to 8 | Cataclysmic | +4 | +6 | +8 | +10 |
 
-Everyday, Quality, Superb and Masterful arrive at +0 at every tier, as they always did. Magic find moves a drop's chances and not its arrival level. A gem's rarity is rolled the same way as gear's, so every gem rarity can drop at every tier too; a gem has no upgrade level. The High Roller's extra item, which its node promises at Legendary or rarer, rolls from Legendary up at every tier. (Under the cap it was exactly Legendary at tiers 1 and 2, an exception the owner ruled on 2026-11-24 that went with the cap.)
+Everyday, Quality, Superb and Masterful arrive at +0 at every tier, as they always did. Magic find moves a drop's chances and not its arrival level. A gem's rarity is rolled the same way as gear's, so every gem rarity can drop at every tier too; a gem has no upgrade level. Clean Sweep's bonus item, which its node promises at Superb or better, rolls from Superb up at every tier.
 
 **A Cow Level rolls at the next tier's chances, and its drops arrive at the next tier's levels.** Since 2026-12-04 (#3153) a Cow Level rolls gear and gem rarity at the next difficulty tier's chances (the Cow Level row under Dungeon Sub-Types), and the arrival level is read at that same tier: a Legendary from a tier 1 Cow Level arrives at +4, where one from an ordinary tier 1 floor arrives at +0, and an Ascendant from a tier 3 Cow Level at +8 against +6. At tier 8, the last, it rolls at its own tier.
 
@@ -4616,7 +4620,7 @@ Gear has sockets that accept gems. Gems provide stat bonuses and have the same r
   - **Gems stack**, one stack per gem and rarity, in the inventory and the stash, for the reason crafting materials stack.
   - **Two gems of one kind and rarity combine into one of the next rarity**, with no day and no residue, as two upgrade stones combine, for the gold a stone combine of the same rung costs: 50 gold for two Everyday gems, doubled for each rarity above (issue #2830). There is no limit by difficulty tier (the owner, 2026-11-21: "I don't think I want to cap what players can level their stuff to").
   - **A gem in a potion slot gives its stat for the 3 seconds the potion's heal runs.** That is a judgement, to be looked at again before it is built.
-  - **How often gems drop is measured in the simulation, and falls with the difficulty tier.** A kill drops gems on a roll of its own, at the Enemy Drops sheet's Gem Drops column: 0.0140 gems for every gear drop at tier 8, the least that lets a full clear of tier 8's dungeons fill tier 8's reference character, rounded up (`sim/analyse_gem_drops.py`). It was 0.0136 from 2026-11-24 (0.0068 of the gear column before it halved) until 2026-12-02, when Boss-rung creatures stopped being rolled (issue #3047) and the need rose to 0.013917; the coordinating session ruled the rule applied again. **Each tier below 8 drops three quarters of the tier above's gems**: 13%, 18%, 24%, 32%, 42%, 56%, 75% and 100% of tier 8's rate at tiers 1 to 8, so tier 1 drops about one gem an Outpost dungeon and five or six in an average 50-floor dungeon. The project owner ruled on 2026-11-24 (issue #2853), choosing "Milder: tier 1 gets 1/8 (Recommended)": the rate scales by tier, less steeply than halving per tier, tier 1 getting about an eighth and tier 8 keeping its rate. Until then every tier dropped tier 8's rate, and a fresh character held seven gems after one Outpost dungeon, more than tier 1's whole reference character. Three quarters a step is a judgement: one plain step at every tier, and every tier still drops more than a full clear of it needs to fill its reference character, from 1.01 times at tier 8 to 41 times at tier 1.
+  - **How often gems drop is measured in the simulation, and falls with the difficulty tier.** A kill drops gems on a roll of its own, at the Enemy Drops sheet's Gem Drops column: 0.0140 gems for every gear drop at tier 8, the least that lets a full clear of tier 8's dungeons fill tier 8's reference character, rounded up (`sim/analyse_gem_drops.py`). It was 0.0136 from 2026-11-24 (0.0068 of the gear column before it halved) until 2026-12-02, when Boss-rung creatures stopped being rolled (issue #3047) and the need rose to 0.013917; the coordinating session ruled the rule applied again. **Each tier below 8 drops three quarters of the tier above's gems**: 13%, 18%, 24%, 32%, 42%, 56%, 75% and 100% of tier 8's rate at tiers 1 to 8, so tier 1 dropped about one gem an Outpost dungeon and five or six in an average 50-floor dungeon when that was ruled; the short dungeons of 2027-01-01 hold fewer floors, and each kill drops a third more. The project owner ruled on 2026-11-24 (issue #2853), choosing "Milder: tier 1 gets 1/8 (Recommended)": the rate scales by tier, less steeply than halving per tier, tier 1 getting about an eighth and tier 8 keeping its rate. Until then every tier dropped tier 8's rate, and a fresh character held seven gems after one Outpost dungeon, more than tier 1's whole reference character. Three quarters a step is a judgement: one plain step at every tier, and every tier still drops more than a full clear of it needs to fill its reference character, from 1.01 times at tier 8 to 41 times at tier 1.
 
   
 
@@ -4969,11 +4973,12 @@ Whether anyone is actually consumed is decided by the party rule in section VIII
   - Procedurally generated layouts. What a floor is spatially is under What a Floor Is below.
   - Each dungeon has: a time-to-clear estimate, a resolve timer, floor count, modifiers, and a dungeon score.
   - More floors = better rewards but more time cost.
+  - **A dungeon's floors follow the ring of its city:** 3 to 5 on an Outpost, 6 to 10 on a Bulwark, 11 to 15 on a Sanctuary. The project owner, 2027-01-01: "dungeons on the layer closest to the center can get up to 15 floors, the next layer up to 10, and the next up to 5 ... and then we'd spawn more dungeons per surge to counter that." A Quest dungeon has the depth of its kind: a Rift and a Hollow 4 floors, War's siege 8, Death's horde 20 to 24 waves on an Outpost, 22 to 28 on a Bulwark and 26 to 30 on a Sanctuary, two waves to a floor. Until then an Outpost's had 5 to 10 floors, a Bulwark's 15 to 25 and a Sanctuary's 25 to 40.
   - Every dungeon has a boss on the final floor. **A dungeon cut to one floor has its boss on that floor**, a Horde dungeon's one wave and a lair of the Cursed Abomination included (the project owner, 2026-12-27: "If you reduce the number of floors in a dungeon to 1, they stop spawning bosses. Even the abomination quests.").
   - If a dungeon resolves undefeated, its listed consequence occurs (usually city damage or population loss). An ordinary dungeon hits its city once and then leaves the map.
   - If a city falls, it becomes a Dungeon City — a staging ground with more floors and multiple boss fights, triggering a Surge.
-  - Dungeon Cities can be retaken. Floor count equals the number of dungeons that were in the city when it fell (minimum 20/40/60 for Outpost/Bulwark/Sanctuary). **It is retaken by walking it like any other dungeon:** a fallen city's box on the empire map is drawn dim and still opens its city screen, which lists its Dungeon City with a Walk button, and clearing it takes the city back. Until issue #2866 the box could not be pressed, so a fallen city could not be retaken from the map.
-  - A Dungeon City holds **one boss per dungeon that was standing on the city when it fell and was absorbed by it** (a Quest dungeon moves away instead and is not counted), which is the same count its floors are taken from. This is the one exception to "Every dungeon has a boss on the final floor" above; the final floor still carries one of them. Losing a heavily besieged city is therefore worse than losing a quiet one.
+  - Dungeon Cities can be retaken. Floor count equals the number of dungeons that were in the city when it fell, at least 8 and at most 10 for an Outpost, 12 and 15 for a Bulwark, 16 and 20 for a Sanctuary (at least 20, 40 and 60 with no most until 2027-01-01). **It is retaken by walking it like any other dungeon:** a fallen city's box on the empire map is drawn dim and still opens its city screen, which lists its Dungeon City with a Walk button, and clearing it takes the city back. Until issue #2866 the box could not be pressed, so a fallen city could not be retaken from the map.
+  - A Dungeon City holds **one boss per dungeon that was standing on the city when it fell and was absorbed by it** (a Quest dungeon moves away instead and is not counted), and **at most five**: with three times as many dungeons on the map a city can absorb more than a player can be asked to fight again. This is the one exception to "Every dungeon has a boss on the final floor" above; the final floor still carries one of them. Losing a heavily besieged city is therefore worse than losing a quiet one.
   - **A retaken city comes back with half its maximum Defense and half its maximum Population.** Its purchased upgrades survive the loss, and it can fall again -- retaking does not make a city permanently safe. The Tier 4 empire keystone that restores a reclaimed city to 75% instead of 50% is improving on this rule.
   - Dying costs 5 days (modified by difficulty setting) and respawns the player at the capital.
   - **Dying in an ordinary dungeon also resolves it at once**, however many days its resolve timer had left, and its consequence lands on its city: the dungeon's forces, emboldened by the death, attack the city while the player revives. The days above are still paid. **Dying in a Quest dungeon resolves it too, whichever Cataclysm sent it** (the project owner, 2026-12-23, verbatim: "also, dying causes the dungeon to resolve. You don't get progress points if you die"): it is exactly its timer running out. Its city takes the hit, its timer is full again, it stays or moves to a neighbouring city, and nothing the player did in it is kept, so the next walk begins on its first floor. Dying in a Dungeon City, which has no timer, costs the same days and resolves nothing: a judgement made on 2026-10-09 under the project owner's delegation, which held for Quest dungeons as well until 2026-12-23. A death in the Cataclysm's own dungeon or in the Last Stand ends the run. The rule for ordinary dungeons was ruled by the project owner on 2026-09-10; `docs/DECISIONS.md` has the reasoning for all of it.
@@ -4988,11 +4993,15 @@ Whether anyone is actually consumed is decided by the party rule in section VIII
 
 A floor is **one level of the dungeon**: a single connected space with one entrance and one stairwell down, themed by the dungeon's Cataclysm and by its type and sub-type. A floor should take an efficient player between two and five minutes, including finding the stairs. One floor costs one day of empire time to begin with, which is why a floor is a substantial space rather than a single room.
 
-**That is a starting rate and not an invariant.** A dungeon's time-to-clear is its own property beside its floor count, and city upgrades and the empire upgrade tree lower it while the floor count stays where it is. **A walk is a whole number of days**: what the reductions leave is rounded to the nearest day, a half rounded up, and each floor is charged whole days that add up to that figure, so some floors of a shortened walk cost none. A dungeon's resolve timer is rounded to a whole number of days where it is rolled. The owner, 2026-12-21: "you can't have .x of a day. It's either a day or it isn't." The shortest walk is half the dungeon's starting depth, rounded up, the owner's ruling of 2026-12-17, so an invested player can run a fifty floor dungeon in twenty-five days; only the empire tree's The Last Stand option goes below that, to one day in a city within 7 days of falling. A fifty floor dungeon made quicker to walk is still fifty floors deep, still worth what fifty floors are worth, and its resolve timer is unchanged, because that scales with depth and never with the time to walk it. **Making a dungeon shallower makes it poorer. Making it quicker to walk does not** — which is what makes the two upgrades that do those things different choices rather than one written twice. Neither changes what the dungeon takes from its city: the hit is sized by the floors the dungeon was rolled with, so an upgrade that adds floors to a city's dungeons does not make them hit harder and one that removes floors does not make them hit less.
+**That is a starting rate and not an invariant.** A dungeon's time-to-clear is its own property beside its floor count, and city upgrades and the empire upgrade tree lower it while the floor count stays where it is. **Run time is a share of the floors, and every reduction is added to the others**: Pacing takes 1% a point, Rapid Descent 2% a point, Fleet Footed 10% and The Delver 10%, exactly half together, which is the most they can take; Imperial Roads takes 2% a point in a Dungeon City, inside the same half. The project owner, 2027-01-01: "keep the runtime ones up to however many get you to the 50% cap"; that they are shares and are added up is the coordinating session's plan, which they approved ("Yes, build it"). **Days are whole numbers**: a walk is the nearest whole number of days, with an exact half going to the player, so a tenth off five floors is walked in 4 days, and it is never below half the floors, rounded up, so 7 floors at half their run time take 4. Each floor costs whole days that add up to that figure, some of them none, and the clock, the map and every countdown show whole days. The project owner, 2026-12-21: "you can't have .x of a day. It's either a day or it isn't."; and 2027-01-01: "days are whole numbers". What pays for each percent of run time removed counts the percent, before the walk is rounded. A dungeon's resolve timer is a whole number of days too. No walk is under one day, and only the empire tree's The Last Stand option goes below half, to one day in a city within 7 days of falling. A fifteen floor dungeon made quicker to walk is still fifteen floors deep, still worth what fifteen floors are worth, and its resolve timer is unchanged, because that scales with depth and never with the time to walk it. Nor does it change what the dungeon takes from its city, which is sized by its floors.
 
-**A dungeon never has fewer than half the floors it started with, rounded up.** The owner, 2026-12-30: "limiting how many floors you can reduce dungeons to". The starting floors are the ones the walk's minimum is counted from: the floors the dungeon rolled, halved first by Tactical Entry when it applies. Everything that removes floors obeys the limit together, the Explorer city upgrade and the empire tree's Collapsed Passages, so a fifty floor dungeon keeps 25 and a five floor dungeon keeps 3. Until then the limit was one floor, and a player with the whole tree from earlier runs walked tier 1 in 22 floors where a fresh character walked 86. A Cow Level, a Rift and a Hollow keep the floors they have, as before, and a dungeon that was on the map before the change keeps its floors.
+**Nothing adds floors to a dungeon or takes them away.** The project owner, 2027-01-01: "Then we'd change all the passives that remove floors", and, to the plan that those which add floors go as well, "Yes, build it". A dungeon has the floors it rolled. Until then six nodes of the empire tree and two city upgrades moved them, and a dungeon kept at least half of what it started with; what stands in their places is under the empire development tree, in section IX.
 
-**A dungeon on the map follows the upgrades.** When the empire tree is changed, or a city's floor or walk upgrade is finished, every dungeon already standing takes the floors and the walk it would be made with then, and its timer becomes as long as its new depth makes it, with the same share of it left. The tree cannot be changed during a walk, so the dungeon being walked is never changed under the player. A Rift, a Hollow and the Cataclysm boss dungeon have fixed floors. There is no upper limit on the floors the tree adds: the owner, 2026-12-31, "Leave it". `docs/DECISIONS.md`, 2026-12-31, has the rest.
+  
+
+**A dungeon on the map follows the upgrades.** When the empire tree is changed, the walk of every dungeon already standing becomes what the tree makes it then. The tree cannot be changed during a walk, so the dungeon being walked is never changed under the player. A dungeon that stood on the map before dungeons became short was given the depth of the new range at the same place in it, and its timer kept the share it had left; one that was being walked kept its floors until it was finished.
+
+  
 
 **Hunting Grounds makes a dungeon stronger instead of shorter.** It stands in the Explorer branch where Charted Shortcuts stood, which removed a floor a point. The owner, 2026-12-30: "So the player could "juice" their dungeons by ramping the number of stronger enemies". For each of its 20 points, 2.5% of a dungeon's ordinary enemies become Elites, Legendaries or Heralds instead, in the proportion those three already have; at 20 points that is half of them. It acts in every dungeon of the empire, on every enemy whose rank is rolled, and a creature placed with a set rank is not touched. Points spent in Charted Shortcuts come back free.
 
@@ -5094,8 +5103,7 @@ ordinary dungeon's hit takes from a city of its tier, whatever the Quest
 dungeon's own depth and whatever tier it was first placed on. If that hit fells
 the city, the Quest dungeon is not absorbed: like every Quest dungeon standing on
 a city that falls, for any reason, it moves at once to an adjacent city, keeping
-its floors, its timer, its sub-type and the quest progress it carries (what a
-city's own upgrades add or take off is the new city's from then on), and its
+its floors, its timer, its sub-type and the quest progress it carries, and its
 timer refreshes because it has just hit. Otherwise the timer
 refreshes to full and the dungeon **may move to an adjacent city** — adjacency as
 section IX defines it, the rim's perimeter links included. It may only move onto a
@@ -5151,7 +5159,7 @@ that moved the dungeon **37.6% to 38.7%**, measured over four disjoint blocks of
 1,000 simulated campaigns — 115,064 quest timers — at difficulty tier 1 with no
 empire tree, the triage policy, and static surges of five dungeons every 120
 days. Those are block ranges rather than an error bar: four blocks give a
-spread, and two would give only a difference. The simulation's default is an opening wave of 12 and then 8 every 90 days since 2026-10-16 (5 every 90 from 2026-10-13); these figures are at 5 every 120 and were not re-measured.
+spread, and two would give only a difference. The simulation's default is 24 every 90 days since 2027-01-01 (12 and then 8 every 90 from 2026-10-16, 5 every 90 from 2026-10-13); these figures are at 5 every 120 and were not re-measured.
 
   
 
@@ -5178,18 +5186,17 @@ dungeons, so a Quest dungeon carrying any other sub-type walks in freely.
 
 **A dungeon that moves is the same dungeon.** It keeps its **floor count**, its
 **resolve timer** and its **sub-type**. Nothing about it is rerolled by the move;
-only which city it is standing on changes. A player who has scouted a 44-floor
+only which city it is standing on changes. A player who has scouted an 8-floor
 Siege on their eastern Bulwark and finds it on the Outpost beside it the next
-morning is facing the same 44 floors, on the same clock, with the same rules.
+morning is facing the same 8 floors, on the same clock, with the same rules.
 
   
 
 **What its timer costs is set by the city it stands on.** When a Quest
 dungeon's timer runs out, its host pays what an ordinary dungeon of typical
 depth takes from a city of the host's tier, whatever the Quest dungeon's own
-floor count. An ordinary dungeon's hit scales by the floors it was rolled with
-against a typical dungeon of its kind **on the tier of city that spawned it**;
-floors a city upgrade added or removed are not counted. A dungeon that moves is
+floor count. An ordinary dungeon's hit scales by its floors
+against a typical dungeon of its kind **on the tier of city that spawned it**. A dungeon that moves is
 not re-measured: it is as deep as it always was.
 
   
@@ -5203,12 +5210,12 @@ Its timer follows its depth as an ordinary dungeon's does: a deeper Quest dungeo
 | Sub-Type | Description |
 | :-: | :-: |
 | Timed | Failing the time limit is treated as dying. Killing enemies adds time. Rewards scale with clear speed. |
-| Horde | Number of floors equals number of enemy waves. |
+| Horde | Two enemy waves for each floor. |
 | Sacrificial | Double modifiers. Player can sacrifice materials to remove the extra modifiers, or accept them for bonus rewards. |
 | Elite | Every floor ends with a boss fight. |
 | Siege | Deals 1% damage to city defenses and population per day while active. Increases in power by 2.5 points per day. Pauses city upgrades. Max 1 per city. A Quest dungeon does not roll a sub-type: its Cataclysm fixes it (below), and only War's are Sieges. A War Quest Siege does a quarter of this damage, its growth counts only the days it has stood on the city it stands on now, and a wave brings at most two (see World War). |
 | Volatile | Dungeon modifiers change every floor. |
-| Cow Level | Enemies drop twice the gear: every kill's rolled gear drops are rolled twice. Gear and gems roll rarity at the next difficulty tier's rates, and at the last tier at its own. Time to complete is doubled and cannot be reduced. Its floors cannot be reduced either: not by Tactical Entry, the empire tree or a city upgrade. Floors added still deepen it. (The project owner, 2026-12-27: "Cow levels aren't supposed to let you reduce the number of floors".) The upgrades and nodes that lower floors say so where they are bought. |
+| Cow Level | Enemies drop twice the gear: every kill's rolled gear drops are rolled twice. Gear and gems roll rarity at the next difficulty tier's rates, and at the last tier at its own. Time to complete is doubled and cannot be reduced. The nodes that lower run time do nothing in it. |
 
 Each Cataclysm's Quest dungeons are one sub-type, not rolled: War, Siege; Death (Dead Rising), Horde; Demonic (Hell on Earth), Sacrificial; Pestilence, Timed; Famine, Sacrificial; Chaos, Volatile; Celestial (Heaven's Wrath), Ascendant; Void (The Void), Hollow. Ascendant and Hollow are new sub-types, and an ordinary dungeon never rolls either. The Hollow's rule is under The Void. The Ascendant's rule is under Heaven's Wrath. The simulation stands in for it with one more average modifier a floor, down to four; it does not model the Edicts, their strength, the Core or the Edict left on a city. The owner, 2026-10-16, verbatim: "Oh I should be more clear. War quest dungeons WILL be sieges. Each cataclysm's quest dungeons will be one specific type." and "We probably need to come up with two more sub types. Also, I really thought you would have picked horde for dead rising... as the whole undead zombie swarm thing kinda makes sense there. I assumed hell on earth would be Elite." and "I kinda like Ascendant more. Any argument against?" Demonic's was Elite until the owner changed it, 2026-12-02, verbatim: "I know we just changed demonic rifts to always have 8 modifiers, but I think instead they should just be sacrificial dungeons. Same effect, less overwhelming on low tiers."
 
@@ -5239,7 +5246,7 @@ Each Cataclysm's Quest dungeons are one sub-type, not rolled: War, Siege; Death 
 
 ## **Horde Dungeons**
 
-**A Horde dungeon is one arena, and its floor count is its wave count.** A twenty-floor Horde dungeon is twenty waves fought in one open space. The floors are not twenty separate carves; the space is carved once and the waves come to the player in it. Nothing about this reduces the dungeon: it is still twenty floors deep, still worth what twenty floors are worth, and still costs what twenty floors cost to walk. This is what makes the sub-type table's sentence and the four rules below true at the same time.
+**A Horde dungeon is one arena, and it has two waves for each of its floors.** A Horde dungeon of five floors is ten waves fought in one open space: 6 to 10 on an Outpost, 12 to 20 on a Bulwark, 22 to 30 on a Sanctuary. The floors are not separate carves; the space is carved once and the waves come to the player in it. Two waves are one floor everywhere: in the walk, where a wave costs half of what a floor does, in the timer, in how strong the creatures are and in what they pay. In the owner's own play a wave took 48 seconds and a floor 102 (the middle of 175 waves and 335 floors, 2026-12-31), so two waves take about as long as a floor. Until 2027-01-01 a wave was a floor. This is what makes the sub-type table's sentence and the four rules below true at the same time.
 
   
 
@@ -5530,9 +5537,9 @@ of the geometry rather than a separate decision.
 | Ring | Tier | Count | Minimum floors if captured |
 | :-: | :-- | :-: | :-: |
 | 0 | **Pillar** | 1 | losing this ends the run |
-| 1 | **Sanctuary** | 4 | 60 |
-| 2 | **Bulwark** | 8 | 40 |
-| 3 | **Outpost** | 12 | 20 |
+| 1 | **Sanctuary** | 4 | 16, and at most 20 |
+| 2 | **Bulwark** | 8 | 12, and at most 15 |
+| 3 | **Outpost** | 12 | 8, and at most 10 |
 
 **At difficulty tier 1 a dungeon's creatures hit harder the further in its ring.** Their damage is multiplied by 0.05 in
 a dungeon rolled on an Outpost, 0.10 on a Bulwark and 0.12 on a Sanctuary. The Cataclysm boss dungeon, the only dungeon
@@ -5648,6 +5655,10 @@ Each city has upgrade slots (3 normally, 2 on Heretic difficulty). Upgrades affe
 
   
 
+**Three upgrades of the Explorer branch change the dungeons on their city**, since 2027-01-01 in the places of fewer days to beat, more floors and fewer floors: dungeons there wait 3, 6 or 9 days longer before they hit; have 10, 20 or 30% more enemies; and their enemies have 5, 10 or 15% less health. They act from the day they are finished on every dungeon standing there, and stop when the city falls.
+
+  
+
 **A bought upgrade can be raised to tier 2 and then tier 3, in its own slot.** A raise costs the next tier's gold from the City Upgrades sheet, at every difficulty tier (issue #3014), and takes that tier's build days, 12 or 24; the empire tree's build and price nodes, its credit and Rapid Funding's rush act on it as on any build, and it is the city's one build at a time. The upgrade keeps working at its old tier until the raise is finished and works at the new tier from that day. A one-time upgrade fires again at the new tier's full figure when its raise is finished. An upgrade that repairs every N days keeps a repair that was already due, or moves it sooner. A raised maximum replaces the old raise rather than adding to it, and a full city stays full. The cleanse has no tier 2 or 3 and cannot be raised. Ruled by the coordinating session on 2026-11-22 (issue #1265), after looking at how Darkest Dungeon, XCOM 2, Frostpunk and Total War raise a building's level in place.
 
 **Level 2 of an upgrade can be bought from difficulty tier 2, and level 3 from difficulty tier 3.** The city screen says "level" for what this section calls an upgrade's tier ("Raise to level 2", "Already at level 3."), so the word tier is left to the difficulty. The owner's yes of 2026-12-30, with the rule that what a player owns from earlier runs opens with each tier (Empire-Wide Upgrades). One-time upgrades alike. A level that is already built, or being built, keeps working in any tier. The prices stay. Where the price stood, the city screen says "Level 2 opens in tier 2." A run that was being played before that day has every level open until it enters its next tier.
@@ -5656,7 +5667,23 @@ Each city has upgrade slots (3 normally, 2 on Heretic difficulty). Upgrades affe
 
 ## **Empire-Wide Upgrades**
 
-Players accumulate empire upgrade points by defeating dungeons. These points are spent on a permanent empire-wide upgrade tree that persists through all runs — including failed ones. Empire upgrades provide lasting bonuses to city defenses, population, dungeon floor counts, and more. This is the primary meta-progression system.
+Players accumulate empire upgrade points by defeating dungeons. These points are spent on a permanent empire-wide upgrade tree that persists through all runs — including failed ones. Empire upgrades provide lasting bonuses to city defenses, population, dungeons, and more. This is the primary meta-progression system.
+
+**What the tree changes inside a dungeon, and on a city.** The owner, 2027-01-01, on fourteen nodes that added floors, took floors or put a stash in a dungeon: "consider adding things like increasing the number of enemies on a floor, increasing dungeon power score which would in turn increase the average enemy score and the loot they drop, things like that. Let's be a bit creative here so the passive tree isn't just super repetitive". Since then each of them changes something the player meets:
+
+- **How many enemies a floor holds.** Crowded Halls adds 2% a point and Quality over Quantity takes a quarter; a city's upgrade adds 10, 20 or 30%. Crowded Halls and the city are one sum, and the quarter comes off the result. A floor holds at least half and at most one and a half times what it would. The Hollow's waves and the last boss stay as they are. Horde waves count the same. An outdoor floor takes only what has room.
+- **How strong a dungeon is.** Architect of Greed adds 2% of the run's tier a point to the score of every rank, so the dungeon's shown power score, its enemies' strength and their experience rise together.
+- **What an enemy is worth.** Quality over Quantity makes each enemy worth 60% more experience and loot, Architect of Greed 3% more loot a point, Lessons of War 3% more experience a point for each modifier the enemy carries. Shares of one kind are added together. Loot is everything an enemy leaves, its gold too.
+- **Marked Prey.** One Legendary enemy of each floor is on the map from the start, a pale blue gunsight, and drops 2 more items. When the floor rolled no Legendary, one Elite becomes one, or a Common when there is no Elite. A boss's arena and a Horde have none.
+- **Clean Sweep.** When 80% of a floor's enemies are dead, the map shows the rest as small green squares. When none is left the floor drops one item of Superb quality or better, where the last one fell. In a Horde the last wave counts.
+- **Surveyor's Map.** The stairs are on the map from the first second. The owner's own idea: "always show where the stairs are or something like that. It is in the explorer tree after all".
+- **Double Time.** Each floor left within 90 seconds of arriving gives 10% loot quantity for the rest of the dungeon, to 100%. The arenas of bosses and Hordes do not count, and a break with the game paused does not either.
+- **Lords of the Deep.** Every floor but the last has 2% a point to end with a boss at its stairs, which drops what the boss of an Elite dungeon's floor drops. Not in Quest dungeons, Hordes or the Cataclysm boss dungeon.
+- **The High Roller.** Every boss is drawn once as it dies: one in three drops nothing, the others everything twice. The Cataclysm Boss's own piece always drops, and a line on the screen says which it was.
+- **The Collector's Decree.** Every dungeon carries one more modifier, and the boss its last floor ends with drops twice as many items.
+- **Endless Ranks.** An enemy the player or their minions kill has 0.5% a point for each active Cataclysm type, to 30%, to get up again where it fell, one rank higher and at full health, and then pays as that rank. Once only, never a boss, and never one that another rule raised. A Herald rises a Herald. The floor is not cleared while one is about to rise.
+- **Architectural Insight.** A dungeon gives 1% loot quantity a point for each finished upgrade of the city it stands on, whatever the upgrade's level.
+- **Opportunist.** Clearing a dungeon makes every other dungeon on that city wait 1 day a point longer.
 
 **The population the empire keeps alive scales what a defeated dungeon is
 worth.** Keeping cities alive means the population in them survives, and the
@@ -6030,20 +6057,8 @@ full inventory is a choice about what to leave behind: an item that will not fit
 stays on the floor, and the player decides what is worth its cells. That pressure is
 the point, and it is what makes depth cost something beyond time.
 
-**A Stash appears inside a dungeon at the entrance to its middle floor**, on
-every dungeon, with no empire upgrade needed. It is the same container the capital
-holds — the shared one, or the character's own if it is Solo Self-Found — and
-using it does not end the run. Without this a player with no Explorer investment
-would have no answer at all on a dungeon a hundred floors deep, which is a dead
-end rather than a difficulty choice.
-
-**The Explorer branch of the empire upgrade tree makes them more frequent.** Three
-ranked keystones, each replacing the one before: Field Depot I puts a Stash every
-30 floors, Field Depot II every 15 floors, and Field Depot III every 5 floors.
-They stack with the middle-floor default rather than replacing it. On a short dungeon only the
-default applies unless the player has Field Depot III, which is the right shape:
-240 cells is not under pressure over ten floors, and it is under real pressure over
-the 100 to 150 a Cataclysm dungeon spans.
+**No Stash stands in a dungeon**, and no node of the empire upgrade tree puts one
+there, since 2027-01-01. A dungeon has 5 to 15 floors and needs none.
 
 **Supply Caches is a different thing and is not an answer to a full inventory.**
 That basic node gives each floor a chance to contain a loot chest, which adds
@@ -8467,7 +8482,7 @@ it means.
 - **Where the altars stand**: "One per floor, spread (Recommended)": altar i on floor ceil(i x floors / 4), the spread
   ruled for a Fallen City's bosses on 2026-10-29; a Rift of fewer than four floors puts the rest on its last floor. At
   four floors that is one altar on each floor. The spread is kept for a Rift of any other depth -- one Demonic sent
-  before Rifts were made four floors deep, or one a city's floor upgrades deepened or shallowed -- at most one a floor,
+  before Rifts were made four floors deep -- at most one a floor,
   the rest on the last.
 - **An altar** "does not attack, has the floor boss's health, and seals its floor's stairs while it stands, as the
   Heavenly Core does". Its health is the floor boss's at Common, as the Core's is. "The Rift is sealed when the last
@@ -8491,7 +8506,7 @@ and the saved state (issue #51 slice B1); and the Rift on the empire map in the 
 depth, its modifiers, where it opens, the 5-day spawn, the surge on a death and the map's marks (slice B2).
 The two are built and run together in one window.
 
-**The Rift on the empire map, as the owner ruled it on 2026-11-24 (issue #51).** A Rift is a Demonic Quest dungeon ("Rift = Quest dungeon (Recommended)"), so sealing one is clearing it, one of Demonic's 10 objectives. It opens on any standing city except the Pillar, cities behind the front included, by the tier weights a surge uses ("Anywhere but the Pillar (Recommended)"). It is exactly four floors, one altar on each ("let's make them 4 floors?"), whatever a city's floor upgrades or the empire upgrade tree would add, with the ordinary Quest timer for four floors ("Keep the short timer for rifts. It's only fair, it has 4 floors. If you keep on top of them it wont matter."). It is a Sacrificial dungeon and carries double the modifiers, two a difficulty tier (the owner, 2026-12-02, issue #3028; until then it always carried eight), and they are the whole of its added difficulty: its floors are an ordinary four-floor dungeon's. A Rift saved before that change is Elite with eight modifiers and stays so until it is sealed. At difficulty tier 1 a Rift never draws the Demonic Guide; at tier 2 and above it may, as any modifier is drawn. The owner, 2026-11-25: "Make demonic guide not spawn on the Rifts. It would be really annoying if you're trying to destroy a pillar and you can't because that guy will kill you if you let him get out of range.", and a moment later, "at least not on t1" (a pillar is a Rift's altar). Every 5 days from the day it opened, not reset when it moves, an unsealed Rift sends an ordinary Basic Demonic dungeon, made as a surge makes one for that city, to an adjacent city a surge could target, and nothing when no neighbour qualifies; there is no limit on how many of its dungeons stand ("No limit"). Each death in a Rift brings an ordinary surge at once, with no least-interval brake ("Every death, no gap (Recommended)"). The capital map marks a city holding a Rift and gives each Rift's days until it next sends. Measured in the simulation before the game was written, with eight modifiers and not again since: at difficulty tier 1 with no empire tree a 4-floor Rift with no limit loses about 15 cities of 24 against 10.4 without Rifts, at about the same win rate (42% against 44%); the figures are in `docs/DECISIONS.md`, 2026-11-24. The drop rarity fix (issue #2853) cannot move them, since those campaigns do not model gear drops, so they stand as measured, as play-test points (the coordinating session's ruling of 2026-11-25).
+**The Rift on the empire map, as the owner ruled it on 2026-11-24 (issue #51).** A Rift is a Demonic Quest dungeon ("Rift = Quest dungeon (Recommended)"), so sealing one is clearing it, one of Demonic's 10 objectives. It opens on any standing city except the Pillar, cities behind the front included, by the tier weights a surge uses ("Anywhere but the Pillar (Recommended)"). It is exactly four floors, one altar on each ("let's make them 4 floors?"), with the ordinary Quest timer for four floors ("Keep the short timer for rifts. It's only fair, it has 4 floors. If you keep on top of them it wont matter."). It is a Sacrificial dungeon and carries double the modifiers, two a difficulty tier (the owner, 2026-12-02, issue #3028; until then it always carried eight), and they are the whole of its added difficulty: its floors are an ordinary four-floor dungeon's. A Rift saved before that change is Elite with eight modifiers and stays so until it is sealed. At difficulty tier 1 a Rift never draws the Demonic Guide; at tier 2 and above it may, as any modifier is drawn. The owner, 2026-11-25: "Make demonic guide not spawn on the Rifts. It would be really annoying if you're trying to destroy a pillar and you can't because that guy will kill you if you let him get out of range.", and a moment later, "at least not on t1" (a pillar is a Rift's altar). Every 5 days from the day it opened, not reset when it moves, an unsealed Rift sends an ordinary Basic Demonic dungeon, made as a surge makes one for that city, to an adjacent city a surge could target, and nothing when no neighbour qualifies; there is no limit on how many of its dungeons stand ("No limit"). Each death in a Rift brings an ordinary surge at once, with no least-interval brake ("Every death, no gap (Recommended)"). The capital map marks a city holding a Rift and gives each Rift's days until it next sends. Measured in the simulation before the game was written, with eight modifiers and not again since: at difficulty tier 1 with no empire tree a 4-floor Rift with no limit loses about 15 cities of 24 against 10.4 without Rifts, at about the same win rate (42% against 44%); the figures are in `docs/DECISIONS.md`, 2026-11-24. The drop rarity fix (issue #2853) cannot move them, since those campaigns do not model gear drops, so they stand as measured, as play-test points (the coordinating session's ruling of 2026-11-25).
 
   
 
@@ -8499,7 +8514,7 @@ The two are built and run together in one window.
 
 **Each Cataclysm has its own boss at the end of its ordinary dungeons.** The project owner approved the five fights below and War's siege dungeon on 2026-12-23, verbatim: "Yes, all six". Until then the Gatekeeper stood there for every Cataclysm but War. Each boss is built when its creature exists; until then the Gatekeeper keeps its place. A Cataclysm's own arena boss (the Psyker, the Gatekeeper of the graveyard, the Warlord, the Void Nexus) is not one of these.
 
-**True for all of them.** About one minute for a fight is the aim. They fight in any boss room; only the Siege Commander has a battlefield of his own. A phase change lasts 2 seconds, in which the boss takes 90% less damage. Damage is given as a share of the boss's ordinary hit, and every warning is a red marking on the floor. At the Boss rung their health, damage and armor are built from the Gatekeeper's row, health 5.0, damage 2.1 and armor 2.5, and not from the ordinary creature's. **That one row is the strength of every floor's boss**: whoever changes it for the Gatekeeper changes the Abyssal Warden and the Champion as bosses, and the arena bosses that read it, as well.
+**True for all of them.** About one minute for a fight was the aim; on the row below it is longer, and the same for every boss of a floor: with the simulation's reference character 112 seconds at tier 1, 283 at tier 4 and 431 at tier 8, hitting without a pause. They fight in any boss room; only the Siege Commander has a battlefield of his own. A phase change lasts 2 seconds, in which the boss takes 90% less damage. Damage is given as a share of the boss's ordinary hit, and every warning is a red marking on the floor. At the Boss rung their health, damage and armor are built from the Gatekeeper's row, health 5.0, damage 2.1 and armor 2.5, and not from the ordinary creature's. **That one row is the strength of every floor's boss**: whoever changes it for the Gatekeeper changes the Abyssal Warden and the Champion as bosses, and the arena bosses that read it, as well.
 
 **The Abyssal Warden: every boss floor of a Demonic dungeon, a Rift's last floor among them.** The floor remembers where it has been. Its charge and its line leave cracks, which hurt nobody until it roars; then every crack breaks open together with the ring around it.
 
@@ -8525,16 +8540,16 @@ The two are built and run together in one window.
 
 Four Unburied come with him, and four more at the phase change. **At 40% health** he falls to dust and three jars stand round that place; a light jumps from jar to jar once a second for 6 seconds, and hits on the jar that holds it count as hits on him. Then he stands up again and raises five instead of three.
 
-**The Cursed Abomination: Death's Quest dungeon.** A creature of its own, many dried corpses grown together, three times as tall as the player, and not a stronger Lich. One rusted city bell hangs from it for each fallen city, ten at most. It eats its own horde, and the player fights the horde to keep it from healing. Built after its body exists.
+**The Cursed Abomination: Death's Quest dungeon.** A creature of its own, many corpses sewn together, 5.4 metres tall, and not a stronger Lich. One rusted city bell hangs from it for each fallen city, ten at most, and its body is 5% larger for each city and for each Abomination killed before it, 25% at most; what a blow finds of it stays as wide. It eats its own horde, and the player fights the horde to keep it from healing. It walks 2.5 metres a second. In its full form it is Death's last boss ("Who the bosses are").
 
 | Attack | Warning and numbers |
 | :-- | :-- |
-| Sweep | A half circle of 4 metres, 1.5 seconds, every 3 seconds, 200% |
-| Fall | A circle of 5.5 metres, 2 seconds, every 14 seconds, 400% |
-| Feed | The three nearest dead run to it, pale threads show which for 5 seconds, every 20 seconds. Each that arrives gives back 2% of its health |
-| Throw | Second phase only: one of its own dead, who then gets up and fights. A circle of 2.5 metres, 1.1 seconds, every 8 seconds, 150% |
+| Sweep | A half circle of 4 metres, 1.5 seconds, 200%, from the right and from the left in turn. One lands every 3 seconds while the player is in reach |
+| Fall | A circle of 5.5 metres, 2 seconds, every 14 seconds, 400%. It lies for 0.6 seconds and needs 1 more to get up, 1.8 once it walks upright: the player's time to strike |
+| Feed | Every 20 seconds of fighting, counted from the start of one to the start of the next, the three nearest dead within 15 metres run to it, and pale threads show which, for 5 seconds. Each that arrives is eaten and gives back 2% of its health; it pays nothing. One killed, stunned or bound on its way gives nothing. Its chest stands open and it does nothing else meanwhile. With nobody near it does not begin. Bosses, things and the player's own minions are never taken |
+| Throw | Second phase only: one of its own dead, within 14 metres, who then gets up and fights and is worth nothing; at most six of them are alive. A circle of 2.5 metres, 1.1 seconds, every 8 seconds, 150% |
 
-**At half health** it rises and walks upright; from then on it throws, and Feed takes five.
+**At half health** it rises, in 2 seconds in which it takes 90% less, and walks upright; from then on it throws, and Feed takes five. A rise that falls due during an attack comes right after it, and the 90% less comes with it and not before. Loaded below half its health it stands upright already. It comes up out of a still heap of corpses with its wave, in 2 seconds.
 
 **The Watcher: ordinary Void dungeons.** A heavy black crawler on two huge front arms, with three violet eyes side by side in one wide mouth of teeth. The player stands where it does not look. It turns only 50 degrees a second, so somebody close to it can run round it faster than it turns.
 
@@ -8554,16 +8569,29 @@ Four Unburied come with him, and four more at the phase change. **At 40% health*
 - **Broad Cut:** a half circle of 4 metres, 1.5 seconds, every 8 seconds, 200%. It pushes the player 4 metres away.
 - **At half health he draws a second sword** and throws both, one after the other. When both stand in the ground he runs from the first to the second and cuts everything between them: a lane 3 metres wide, 1.2 seconds, 250%. Then he has both back.
 
-**The Siege Commander: War's Quest dungeon** (its floors are under World War below). He gives orders the player can read before they are carried out, and he is weak alone. He wears the Gunner's body in other armour with a long coat. His battlefield is an open field of about 50 by 36 metres, divided lengthwise by two rows of flags into three strips of 12 metres. Built after the battlefield exists.
+**The Siege Commander: War's Quest dungeon** (its floors are under World War below). He gives orders the player can read before they are carried out, and he is weak alone. He wears the Gunner's body in rusty iron and a skull mask, with a long black coat. His battlefield is an open field of about 50 by 36 metres, divided lengthwise by two rows of flags into three strips of 12 metres. Its rules are built since 2027-01-01 and nobody has played it; his own body and the effects of his orders come after them.
 
 | Order or attack | Warning and numbers |
 | :-- | :-- |
-| Signal Shot | Four circles of 3 metres, from where the player stands onward in a line away from him; the first after 1.3 seconds, then one every 0.7; every 12 seconds, 200% each |
-| Forward | A line of eight shields walks down one strip; the strip before it is marked, 12 metres wide, 1.5 seconds; every 20 seconds, 150% and a push |
-| Pistol | A lane of 14 metres, 1 second, every 4 seconds, 100% |
+| Signal Shot | Four circles of 3 metres, 5 metres apart, from where the player stands onward in a line away from him; the first after 1.3 seconds, then one every 0.7; every 12 seconds, 200% each. None is fired past the edge of the field |
+| Forward | A line of eight shields comes out at the far end, by him, and walks down one strip; the strip before it is marked, 12 metres wide, 1.5 seconds; every 20 seconds, 150% once and a push of 4 metres, at most one a second. They walk 3 metres a second, and where one is dead the player walks through. It takes the strip the player stands in. A shield that cannot push whoever stands before it stops there and is an ordinary soldier; the others walk on. 2.5 metres before the near end, where the player came in, they come apart and are ordinary soldiers, worth nothing |
+| Pistol | A lane of 14 metres wherever the player stands in it, 1 second, every 4 seconds, 100% |
 | Step Back | A circle of 3 metres, 1.3 seconds, every 10 seconds, 100% and a push; he walks behind his nearest squad |
 
-Two squads stand at the start. Every 40 seconds he calls one more, never more than two at once, and called squads are worth nothing. **At half health** he fires on his own field: every 25 seconds the great weapon strikes all three strips in an order shown by one, two and three black flags, the first after 4 seconds and the others 2 seconds apart, 600%. It kills his own soldiers too.
+Two squads stand at the start. Every 40 seconds he calls one more, never more than two at once, and called squads are worth nothing. **At half health** he fires on his own field: every 25 seconds the great weapon strikes all three strips in an order shown by one, two and three black flags, the first after 4 seconds and the others 2 seconds apart, 600%. It kills his own soldiers too, for nothing, and not himself.
+
+His orders follow six rules more:
+
+- He orders only against the player, and never against a minion. With no player in reach he does nothing.
+- One order begins at a time, and one second passes before the next.
+- No new line walks before the fight is 6 seconds old or while more than three soldiers of the last line are alive.
+- The line and the great weapon never come at the same time, in either order: each waits for the other to be over.
+- A called squad is the kind that is missing, shields or shooters. Called soldiers alive at once, squads and line together, are never more than 24.
+- The three strips are never struck in the same order twice running.
+
+When he dies every order on its way ends, his shot in the air too. His soldiers stay and can be fought.
+
+Nothing of a dungeon modifier stands on his field. A modifier that places things (relics, altars, totems, portals, control points and the like) is not on this floor and is not counted there; the dungeon's other floors keep it. The wagon of Supply Lines is not struck by his line or his great weapon.
 
 ### **The Psyker, the Demonic Cataclysm's boss (ruled 2026-12-04; its ground fight, air phase, finale and breakable pillars are built, #3037 P1, P2, P3 and P4)**
 
@@ -8761,15 +8789,15 @@ Cursed Abominations spawn as cities fall, growing stronger with each subsequent 
 
 Player cities become aggressive and begin attacking each other. Conquered cities immediately become Dungeon Cities. Quest dungeons spawn from major battles. Players collect 10 Essences of War from quest dungeons to unlock the enemy capital. A War quest's dungeon is always a Siege: it bites its city every day and moves on when the city falls, until the player clears it. At most two of them are made on one day, by waves and by falls together, each does a quarter of an ordinary Siege's daily damage, and its growth counts only the days it has stood on the city it stands on now; the owner, 2026-10-17, verbatim: "the first option, but make it up to 2 a wave. So they player isn't just stuck there forever waiting for the next surge to progress." The one Quest dungeon every Surge brings comes past those two as well, so a War Surge on a day that already has two brings one. One drawn onto a city that already holds a Siege goes to a city that holds none. **A city's fall to War starts the next one**: when the hit that felled a city was sent by War, a War quest Siege is made on a neighbouring city that holds no Siege, inside the day's two. This is the reading of "Player cities become aggressive and begin attacking each other" the owner accepted on 2026-11-24 ("Your recommendations work for all of those death/war questions"), with the details ruled by the coordinating session on 2026-11-25. Written for the game and not yet built or run (issue #51 slice B4); the rest of War is not built.
 
-**A War Quest dungeon has eight floors (ruled 2026-12-23, not built).** The project owner approved it with the bosses of the last floors, "Yes, all six":
+**A War Quest dungeon has eight floors (ruled 2026-12-23, written for the game on 2027-01-01).** Every floor is War's battlefield. City upgrades and the empire tree neither add floors to it nor take any away. The project owner approved it with the bosses of the last floors, "Yes, all six":
 
 | Floors | What the player does |
 | :-- | :-- |
-| 1 to 3, the army | Every squad is Elite or higher, and there are no more squads than usual. The stairs open when 80% are dead |
-| 4 to 7, the siege weapons | Four weapons on each floor, marked on the floor map from the start. They fire at the player, with a marked circle first. The stairs open when all four are destroyed |
-| 8, the battlefield | The Siege Commander |
+| 1 to 3, the army | Every squad is Elite or higher, and there are no more squads than usual. The stairs open when 80% of those who stood there at the start are dead; who is called, raised or summoned later counts neither way. Those left fight on. Morale Break is never drawn for a siege: its soldiers flee, and only the dead open the stairs |
+| 4 to 7, the siege weapons | Four weapons on each floor, marked on the floor map from the start. They are bombards, catapults and trebuchets, one of the three twice. A trebuchet stands only in a pit that lies at least 6 m off the way, and where none is free a bombard stands in its place. A squad guards each pit, but not one too near the entrance. They fire at the player in turn, one at a time, with a marked circle first, and none at a player in its own pit. The stairs open when all four are destroyed |
+| 8, the battlefield | The Siege Commander, on a field of his own: see "The Siege Commander" below |
 
-A finished part stays finished after a death. Three army floors rather than two or five is to be looked at again once the first battlefield has been played. **Its timer is that of any dungeon of eight floors**, ten days and 1.6 for each floor, so about 23 days before the empire tree's days; a Rift's follows its four floors in the same way. In the simulation, against War alone, a siege's timer runs out on its city 12 times in a campaign of 21 sieges today. With eight floors and this timer it does so twice in 12 sieges, and with a timer as long as today's almost never, so the siege would threaten nobody. Eight floors raise the campaigns won against War alone from 13% to 46%, where the other three Cataclysms lie between 36% and 54%. That is the simulation and not play, and it knows nothing of the battlefield: if that is harder than an ordinary floor, War is harder than these figures say.
+Each of floors 1 to 7 drops one item as it is finished, one rarity below the best of the tier. **A death ends the whole dungeon and nothing of it is kept**, as in every dungeon (the owner, 2026-12-23); this line said until 2027-01-01 that a finished part stays finished. Three army floors rather than two or five is to be looked at again once the first battlefield has been played. **Its timer is that of any dungeon of eight floors**, ten days and 1.6 for each floor, so about 23 days before the empire tree's days; a Rift's follows its four floors in the same way. In the simulation, against War alone, a siege's timer ran out on its city 12 times in a campaign of 21 sieges when it had 20 floors or more. With eight floors and this timer it does so twice in 12 sieges, and with a timer as long as before almost never, so the siege would threaten nobody. **Eight floors raise the campaigns won against War alone at tier 1 from 9% to 63%, where the other three Cataclysms lie between 53% and 63%** (150 campaigns each, measured on 2027-01-01; the figures of 2026-12-23 were 13%, 46% and 36% to 54%). At tier 4 War is won 61% of the time and the others 58% to 65%, at tier 8 63% and 63% to 73%. That is the simulation and not play, and it knows nothing of the battlefield: if that is harder than an ordinary floor, War is harder than these figures say.
 
 The owner, 2026-10-16, verbatim: "The only quest dungeons that will be sieges are Wars. So this should be fine and provide the player with a bit of an incentive to address them asap." And, the same day: "Oh I should be more clear. War quest dungeons WILL be sieges. Each cataclysm's quest dungeons will be one specific type."
 
@@ -8833,11 +8861,12 @@ action; which actions and every number are this game's own.
   modifier's Weight is a danger score and never sets how often it is drawn, and every Edict is a modifier. This
   sentence said "by their weights" until the coordinating session corrected it on 2026-10-22. The draw is made once for
   the whole dungeon, so each floor keeps the floor above's Edicts and adds one.
-- **Each Edict is 10% stronger a floor deeper, counted from floor 1.** On floor N an active Edict's numbers are
-  (1 + 0.10 x (N - 1)) times its base: 10% stronger on floor 2, 50% on floor 6. An Edict's numbers are the ones its
+- **Each Edict is 25% stronger a floor deeper, counted from floor 1.** On floor N an active Edict's numbers are
+  (1 + 0.25 x (N - 1)) times its base: 25% stronger on floor 2, twice its base on floor 5. (10% a floor until
+  2027-01-01: an Edict reaches on the last floor of a short dungeon about what it reached on a long one's.) An Edict's numbers are the ones its
   base effect states (Edict of Silence: how long the silence lasts); an Edict with no number does not scale.
-- **Each Edict scales its one number, up to a cap.** Quest dungeons are 20 to 70 floors deep, and on floor 70 an Edict
-  is 7.9 times its base, 11.85 on the Core's floor: an Edict of Silence that strong would silence for longer than its
+- **Each Edict scales its one number, up to a cap.** Quest dungeons were 20 to 70 floors deep when the caps were set, and on floor 70 an Edict
+  was 7.9 times its base, 11.85 on the Core's floor: an Edict of Silence that strong would silence for longer than its
   own 90 second cycle, and skills would never come back. So each scales only the one number its base effect states,
   and is held: the Edict of Silence's silence lasts at most 67.5 seconds of its 90 second cycle; the Edict of
   Temperance withholds at most 90% of healing; the Edict of Patience has no cap; the Edict of Abstinence takes
@@ -8845,7 +8874,7 @@ action; which actions and every number are this game's own.
   Edict of Vigil smites for at most 50% of maximum health, its 3 seconds fixed; the Edict of Humility does not scale.
   The Edict of Tithe scales all three of its prices together -- a share of health, a potion's charges, and
   materials -- and its 8 angels if it is refused stay fixed; the health price is capped at 50% of maximum health, the
-  same cap as the Edict of Vigil's smite, because an uncapped 20% reaches 158% at floor 70, which no player could pay;
+  same cap as the Edict of Vigil's smite, because an uncapped 20% reached 158% at floor 70, which no player could pay;
   the potion-charge and material prices are uncapped, whole numbers rounded half up and never below the base. These
   caps are the coordinating session's, 2026-10-22, under the owner's delegation of the numbers the design leaves
   open.
@@ -9095,8 +9124,8 @@ add are about one in fifteen of its depth.
   85%. A normal big hit then lands about 35%, so it takes three normal big hits to kill, not two." The 1.75 and the
   0.053 are fitted to that one character (`docs/DECISIONS.md`, 2026-12-18). The five: ruled by the coordinating session on 2026-12-05 under the project owner's delegation, after the owner
   played the Psyker: "I did the boss fight, and it was extremely easy. That guy needs a lot more health", and chose "About 3 minutes (Recommended)" for
-  the fight's length. It holds in every arena of every Cataclysm, at both rungs. So Death's boss, now the Gatekeeper
-  of the graveyard, holds it, and so does the plain Gatekeeper standing in for War's boss, which takes the plain
+  the fight's length. It holds in every arena of every Cataclysm, at both rungs. So Death's boss, The Cursed Abomination
+  in the graveyard, holds it, and so does the plain Gatekeeper standing in for War's boss, which takes the plain
   Gatekeeper's fight from about 21 seconds to an estimated 105.
 - **The door seals at the first arena**, and the player cannot leave to the capital between arenas (ruled by the
   coordinating session, 2026-12-02). Health and potion charges carry from one arena to the next.
@@ -9107,8 +9136,8 @@ add are about one in fifteen of its depth.
 - **Every Cataclysm boss has at least one phase change, after which it adds an attack**, as Path of Exile 2's Xesht
   does at half its health. A phase adds and never takes away.
 - **Who the bosses are.** Demonic's is the Psyker (below), Death's is the Cursed Abomination and War's is the
-  Warlord. The Abomination's fight is built once its body exists; until then the Gatekeeper of the graveyard keeps that
-  place. The project owner, 2026-12-24, verbatim: "Yeah the abomination should replace the gatekeeper in that fight. You
+  Warlord. The Abomination fights there in its full form since 2027-01-01, a quarter larger than in a lair: the graveyard's fight
+  with attacks of its own body (`docs/Proposal_Death_Cataclysm_Boss.md`). The project owner, 2026-12-24, verbatim: "Yeah the abomination should replace the gatekeeper in that fight. You
   can change the fight itself to make more sense if needed". Until another Cataclysm has its own, the plain Gatekeeper stands in for it, belonging to the Cataclysm it
   stands in for. The Void's is the Void Nexus, in a campaign too since 2026-12-22.
 
@@ -9272,7 +9301,7 @@ every character arrives at.
 
 ## **The Experience Curve**
 
-**An enemy's Enemy Score IS the experience it grants.** Nothing separate is stored or tuned. Section X already builds Enemy Score from the difficulty tier, the dungeon type and sub-type, how deep the floor is, the enemy's rarity and the floor's modifiers, so all of those already move what a kill is worth. On the last floor of a 50-floor Basic dungeon, one creature averaged over the rarities that actually spawn there is worth 420 at difficulty tier 1 and 6,517 at tier 8.
+**An enemy's Enemy Score IS the experience it grants.** Nothing separate is stored or tuned. Section X already builds Enemy Score from the difficulty tier, the dungeon type and sub-type, how deep the floor is, the enemy's rarity and the floor's modifiers, so all of those already move what a kill is worth. **A kill grants four thirds of that score, since 2027-01-01**, when dungeons became 5, 10 and 15 floors deep and a campaign came to hold fewer floors. On the last floor of a 21-floor Basic dungeon, one creature averaged over the rarities that actually spawn there is worth 516 at difficulty tier 1 and 8,479 at tier 8.
 
 **Levels 2 to 7 are the opening: each costs 40 times what Path of Exile charges for the same level. Level 2 costs 21,000.**
 
@@ -9289,7 +9318,7 @@ every character arrives at.
 
   
 
-A character starts at level 1, and the first levels are cheap so that a new character gains several levels in its first dungeon, as a character does in Path of Exile's first areas. Path of Exile's published experience table gives the shape, first costs a small share of later ones and rising steeply; the scale of 40 is a judgement, set so a character killing half of each floor's creatures reaches level 4 over a first dungeon of 7 or 8 floors, and level 5 or 6 if it kills them all. What share of a floor a player really kills has not been measured. The opening ends at level 7 because level 8 is the first level the curve below prices for less than 40 times Path of Exile's own.
+A character starts at level 1, and the first levels are cheap so that a new character gains several levels in its first dungeon, as a character does in Path of Exile's first areas. Path of Exile's published experience table gives the shape, first costs a small share of later ones and rising steeply; the scale of 40 is a judgement, set so a character killing half of each floor's creatures reached level 4 over a first dungeon of 7 or 8 floors, and level 5 or 6 if it killed them all; over the five floors a first dungeon has since 2027-01-01, at a third more for each kill, it still reaches level 4. What share of a floor a player really kills has not been measured. The opening ends at level 7 because level 8 is the first level the curve below prices for less than 40 times Path of Exile's own.
 
   
 
@@ -9317,7 +9346,7 @@ The opening takes 922,836 off the climb, 0.013% of it, and moves no figure below
 
   
 
-**The whole climb is eight campaigns, one at each difficulty tier.** A run is played at a fixed tier, so a player does not move up the tiers inside a run; they finish a campaign and start the next one higher. A campaign is about 26 dungeons and a dungeon averages 50 floors, so reaching level 100 is about **208 dungeons and 347 hours** at 2 minutes a floor with an endgame build. That is the figure for a player who clears every floor; a player who runs for the stairs takes longer.
+**The whole climb is eight campaigns, one at each difficulty tier.** A run is played at a fixed tier, so a player does not move up the tiers inside a run; they finish a campaign and start the next one higher. A campaign is about 47 dungeons and a dungeon averages 21 floors, the last boss's dungeon counted in, so reaching level 100 is about **376 dungeons and 263 hours** at 2 minutes a floor with an endgame build. That is the figure for a player who clears every floor; a player who runs for the stairs takes longer.
 
   
 
@@ -9325,20 +9354,20 @@ The opening takes 922,836 off the climb, 0.013% of it, and moves no figure below
 
   
 
-**The character out-levels the early difficulty tiers, and this is deliberate.** It reaches level 42 by the end of the tier 1 campaign, where the design's own reference progression expects 12.5. The lead shrinks every tier, because level stops at 100 while the tier being entered keeps rising, so the effect is confined to the opening. Every ARPG in the genre has this shape. The alternative, a rate flat enough to keep level in step with the tier, costs over four whole dungeons for level 2.
+**The character out-levels the early difficulty tiers, and this is deliberate.** It reaches level 41 by the end of the tier 1 campaign, where the design's own reference progression expects 12.5. The lead shrinks every tier, because level stops at 100 while the tier being entered keeps rising, so the effect is confined to the opening. Every ARPG in the genre has this shape. The alternative, a rate flat enough to keep level in step with the tier, costs over four whole dungeons for level 2.
 
   
 
 | End of tier | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 | :-- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| Character level | 42 | 59 | 70 | 79 | 85 | 91 | 95 | 100 |
+| Character level | 41 | 59 | 70 | 79 | 85 | 91 | 95 | 100 |
 
   
 
 | Entering tier | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 | :-- | --: | --: | --: | --: | --: | --: | --: |
-| at character level | 42 | 59 | 70 | 79 | 85 | 91 | 95 |
-| share of the tier's starting power carried in from level alone | 109% | 67% | 46% | 36% | 28% | 22% | 19% |
+| at character level | 41 | 59 | 70 | 79 | 85 | 91 | 95 |
+| share of the tier's starting power carried in from level alone | 106% | 67% | 46% | 36% | 28% | 22% | 19% |
 
   
 
@@ -9445,7 +9474,7 @@ From the owner's playtest of 2026-11-21: "Tab brings up a map overlay so you can
 
 - **It shows where the player has been.** A cell is seen when it is within 3 cells (12 metres) of the player's cell and a straight line on the grid reaches it without crossing a wall. What has been seen is kept for the floor and lost with it; it is not saved.
 - **It marks the player**, at its centre, pointing the way they face, **and the stairs down** once their cell has been seen. Stairs beyond the map's edge are marked on the edge, in their direction.
-- **It marks no creatures.** The owner chose "No enemies" on 2026-11-21: the map is for not running in circles.
+- **It marks no creatures.** The owner chose "No enemies" on 2026-11-21: the map is for not running in circles. Two nodes of the empire tree are the exception, since 2027-01-01: Marked Prey's one enemy and, once 80% of the floor is dead, Clean Sweep's rest. Surveyor's Map puts the stairs on it from the first second.
 - **It marks every drop of Legendary rarity or above lying on the floor, gear and gems alike**, as a diamond in its rarity's colour, the rarest drawn on top. The owner, 2026-12-02: "It would be nice if legendary and above items shows on the overlay map", and 2026-12-03: "Mark all legendary and higher on the overlay map. Not just anything your filter doesn't hide." The loot filter is not asked. A drop is marked only once its cell has been seen, and one beyond the map's edge is marked on the edge, in its direction, as the stairs are; both are judgements. Crafting materials and gold have no rarity and are never marked. Issue #3031.
 - **It is centred on the player at a fixed scale**, the owner's choice of 2026-11-21 ("Centred on you"): a square seven tenths of the screen's shorter side, 24 pixels a cell on a screen 1080 pixels high (about 31 cells across), scaled with the screen's height. Parts of a large floor lie off its edge.
 - **Its floor is drawn at 40% opacity**, inside the 30 to 50% that players report choosing in Path of Exile, so the game shows through.

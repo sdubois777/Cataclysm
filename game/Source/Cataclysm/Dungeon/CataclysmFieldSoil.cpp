@@ -288,7 +288,12 @@ float FCataclysmFieldSoil::HeapedUp(const FVector2f& Place) const
 		constexpr float Round = 260.0f;
 		const float PastX = FMath::Max(0.0f, FMath::Abs(To.X) - Each.HalfCm + Round), PastY = FMath::Max(0.0f, FMath::Abs(To.Y) - Each.HalfCm + Round);
 		const float In = Round - FVector2f(PastX, PastY).Size() + 9.0f * Lumps(Place, 130.0f, Marks.Seed + 45);
-		const float Bank = Soft(In, 2.0f, 0.40f * Each.ThickCm) * Soft(In, Each.ThickCm, 0.55f * Each.ThickCm);
+		float Bank = Soft(In, 2.0f, 0.40f * Each.ThickCm) * Soft(In, Each.ThickCm, 0.55f * Each.ThickCm);
+		if (Each.GapCm > 0.0f && To.X < Each.ThickCm - Each.HalfCm)
+		{
+			// ITS TWO ENDS slope down beside the gap, which bodies pass.
+			Bank *= Soft(FMath::Abs(To.Y) + 10.0f * Lumps(Place, 90.0f, Marks.Seed + 48), 0.5f * Each.GapCm - 20.0f, 0.5f * Each.GapCm + 75.0f);
+		}
 		return Each.HighCm * Bank * FMath::Clamp(0.95f + 0.30f * Lumps(Place, 190.0f, Marks.Seed + 46) + 0.13f * Lumps(Place, 52.0f, Marks.Seed + 47), 0.6f, 1.25f);
 	}
 	for (const FCataclysmFieldMarks::FBank& Each : Marks.Banks)
@@ -300,7 +305,7 @@ float FCataclysmFieldSoil::HeapedUp(const FVector2f& Place) const
 			constexpr float Round = 110.0f;
 			const float In = Round - FVector2f(FMath::Max(0.0f, Round - ToX), FMath::Max(0.0f, Round - ToY)).Size() + FMath::Max(0.0f, FMath::Min(ToX, ToY) - Round);
 			const float Wandering = In - 24.0f + 34.0f * Lumps(Place, 150.0f, Marks.Seed + 91) + 14.0f * Lumps(Place, 55.0f, Marks.Seed + 94);
-			return Each.HighCm * Soft(Wandering, 0.0f, 130.0f) * FMath::Clamp(0.95f + 0.50f * Lumps(Place, 170.0f, Marks.Seed + 92) + 0.20f * Lumps(Place, 60.0f, Marks.Seed + 93), 0.5f, 1.25f) * Soft(FMath::Min(ToX, ToY), 0.0f, 12.0f);
+			return Each.HighCm * Soft(Wandering, 0.0f, Each.SlopeCm) * FMath::Clamp(0.95f + 0.50f * Lumps(Place, 170.0f, Marks.Seed + 92) + 0.20f * Lumps(Place, 60.0f, Marks.Seed + 93), 0.5f, 1.25f) * Soft(FMath::Min(ToX, ToY), 0.0f, 12.0f);
 		}
 	}
 	return 0.0f;

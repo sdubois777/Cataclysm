@@ -166,9 +166,10 @@ def test_the_tier_one_boss_beater_wins_the_first_floor_of_every_tier_two_opening
     the coordinating session ruled that 2 of 90 meets it. At most 2, and a median of at least 70%. Until 2026-12-20, with
     the fit's gate character at tier 2's earlier figures: none lost, a median of 82%. SINCE 2026-12-30 THEY ARE 83
     FLOORS, none lost and a median of 95.3%: every Surge brings a Quest dungeon now, so fewer Rifts stand among the first five
-    clears of a campaign and other dungeons do; the median had already risen with Pyroclasm on 2026-12-22 (the control below)."""
+    clears of a campaign and other dungeons do; the median had already risen with Pyroclasm on 2026-12-22 (the control below).
+    SINCE 2027-01-01, WITH SHORT DUNGEONS, THEY ARE 66: none lost and a median of 95.1%."""
     model, opening, tables = first_floors
-    assert len(opening) == 83, f"{len(opening)} opening dungeons on seeds 0 and 1, not the 83 measured"
+    assert len(opening) == 66, f"{len(opening)} opening dungeons on seeds 0 and 1, not the 66 measured"
     walked = [_first_floor(clear, model, tables, None) for clear in opening]
     lost = sum(1 for won, _ in walked if not won)
     median_lowest = statistics.median(low for won, low in walked if won)
@@ -180,7 +181,7 @@ def test_the_old_tier_two_figures_lose_those_floors(first_floors, monkeypatch):
     """THE CONTROL: the same walk at tier 2's figures before 2026-12-19 -- the line's damage scale and no Herald and
     Legendary cut; the health factor was 1.16 then as now -- loses 51 of them with the owner's character (measured
     2026-12-20; the fit's gate character lost all 90), and 39 since 2026-12-22, when Pyroclasm, that character's Ultimate,
-    went from about 700% to 1,350% in all. At least 30, far above the 2 the test above allows. Without it,
+    went from about 700% to 1,350% in all, and 33 of the 66 since 2027-01-01. At least 30, far above the 2 the test above allows. Without it,
     the test above could pass because the walk had stopped reaching the tier's figures at all."""
     model, opening, tables = first_floors
     monkeypatch.setattr(enemy_stats, "HERALD_AND_LEGENDARY_CUT_BY_TIER",

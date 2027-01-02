@@ -215,8 +215,8 @@ namespace CataclysmGoldTest
 // ---------------------------------------------------------------------------
 
 /**
- * A pile holds the Gold sheet's figure for its tier, plus 4% of it for each floor deeper: 10 at tier 1 on floor 1, 20
- * at tier 1 on floor 26, 300 at tier 8 on floor 1. A tier outside 1 to 8 is held inside them, and a floor below 1 is
+ * A pile holds the Gold sheet's figure for its tier, plus 10% of it for each floor deeper: 10 at tier 1 on floor 1, 20
+ * at tier 1 on floor 11, 300 at tier 8 on floor 1. A tier outside 1 to 8 is held inside them, and a floor below 1 is
  * floor 1. And a rolled pile is 0.8 to 1.2 of its mean, a whole number. Prints "PILE".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGoldPileSizeTest,
@@ -232,7 +232,7 @@ bool FCataclysmGoldPileSizeTest::RunTest(const FString&)
 	}
 
 	const float TierOneFloorOne = UCataclysmDropRoll::GoldPileMean(Gold, 1, 1);
-	const float TierOneFloorTwentySix = UCataclysmDropRoll::GoldPileMean(Gold, 1, 26);
+	const float TierOneFloorEleven = UCataclysmDropRoll::GoldPileMean(Gold, 1, 11);
 	const float TierEightFloorOne = UCataclysmDropRoll::GoldPileMean(Gold, 8, 1);
 	const float TierTwoFloorOne = UCataclysmDropRoll::GoldPileMean(Gold, 2, 1);
 	const float BelowTheTiers = UCataclysmDropRoll::GoldPileMean(Gold, 0, 1);
@@ -253,13 +253,13 @@ bool FCataclysmGoldPileSizeTest::RunTest(const FString&)
 	}
 	const double Average = static_cast<double>(Sum) / static_cast<double>(Rolls);
 
-	AddInfo(FString::Printf(TEXT("PILE: tier 1 floor 1 %g, floor 26 %g; tier 2 %g, tier 8 %g; tier 0 %g, tier 99 %g, "
+	AddInfo(FString::Printf(TEXT("PILE: tier 1 floor 1 %g, floor 11 %g; tier 2 %g, tier 8 %g; tier 0 %g, tier 99 %g, "
 								 "floor 0 %g; %d rolls at tier 1 floor 1 from %d to %d, averaging %.3f"),
-							TierOneFloorOne, TierOneFloorTwentySix, TierTwoFloorOne, TierEightFloorOne, BelowTheTiers,
+							TierOneFloorOne, TierOneFloorEleven, TierTwoFloorOne, TierEightFloorOne, BelowTheTiers,
 							AboveTheTiers, NoDungeon, Rolls, Lowest, Highest, Average));
 
 	TestEqual(TEXT("a pile on floor 1 of tier 1 holds 10"), TierOneFloorOne, 10.0f);
-	TestEqual(TEXT("floor 26 holds twice that, 4% of it a floor deeper"), TierOneFloorTwentySix, 20.0f);
+	TestEqual(TEXT("floor 11 holds twice that, 10% of it a floor deeper"), TierOneFloorEleven, 20.0f);
 	TestEqual(TEXT("tier 2 holds 30, its scale of 3"), TierTwoFloorOne, 30.0f);
 	TestEqual(TEXT("tier 8 holds 300, its scale of 30"), TierEightFloorOne, 300.0f);
 	TestEqual(TEXT("a tier below 1 is tier 1"), BelowTheTiers, 10.0f);

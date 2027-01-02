@@ -719,26 +719,9 @@ public:
 	 * So an Outpost at 800 of 1000 holds 840 of 1050 after a point of Foundation, and 800 of 1000 again after a respec;
 	 * its people likewise under a population node. A fallen city is left as it is. With no map, it is `SetTreeBonuses`.
 	 *
-	 * AND EVERY STANDING DUNGEON FOLLOWS (`StandingDungeonsFollowTheUpgrades`), since 2026-12-31. Returns the ones changed.
+	 * A STANDING DUNGEON'S WALK FOLLOWS BY ITSELF, because it is worked out when it is read (`EffectiveWalkDaysFor`).
 	 */
-	TArray<int32> ChangeTreeBonuses(const FCataclysmEmpireTreeBonuses& Bonuses);
-
-	/**
-	 * GIVES EVERY STANDING DUNGEON THE FLOORS, THE WALK AND THE TIMER IT WOULD BE MADE WITH NOW, under the empire tree and
-	 * the city upgrades held now, its timer at the share it had left. The owner, 2026-12-31, whose outposts still held 30
-	 * floors after a respec: "why are all of the t1 dungeons on outposts suddenly 30 floors?" Until then a floor node, a
-	 * city's floor upgrade and its walk upgrade reached only dungeons made after them.
-	 *
-	 * Called when the tree is changed in play, when a city upgrade is finished, and after a load. What the dungeon was
-	 * rolled with never moves (`FloorsRolled`), so a change taken back gives back what was there. NOT CHANGED: a Rift, a
-	 * Hollow and the Cataclysm boss dungeon, whose floors are fixed; the dungeon being walked; and one that has fewer
-	 * floors than today's limits allow, which was made before them and keeps its floors (`docs/DECISIONS.md`, 2026-12-27
-	 * and 2026-12-30). A Fallen City dungeon has no timer and no city upgrade, so only its floors follow. A QUEST DUNGEON
-	 * THAT MOVES follows its new city's upgrades as it arrives (`RelocateQuestDungeon`, `CityFell`).
-	 *
-	 * @return the dungeons that changed
-	 */
-	TArray<int32> StandingDungeonsFollowTheUpgrades();
+	void ChangeTreeBonuses(const FCataclysmEmpireTreeBonuses& Bonuses);
 
 	/**
 	 * What a hit by a dungeon `Sender` sent on this city is reduced to by the tree: at every place a dungeon damages a
@@ -945,26 +928,38 @@ public:
 	// ----------------------------------------------------------------------
 
 	/**
-	 * The days a walk of this dungeon costs, with the empire upgrade tree: its stored walk days (or one day a floor
-	 * where none is stored), less the tree's flat days, times its share left, and never below half the dungeon's base
-	 * depth (`FCataclysmDungeon::MinimumWalkDays`, the owner, 2026-12-17; one day, and Tactical Entry halving the walk
-	 * above 50 floors, until then) -- the coordinating session's W1 of 2026-11-19, the simulation's order. A Cow Level is
-	 * not reduced ("cannot be reduced"). The Last Stand option makes it one day, whatever else applies (W5).
+	 * The days a walk of this dungeon costs, with the empire upgrade tree: its stored walk days (or one day a floor where
+	 * none is stored), less the share `RunTimeRemovedFrom` gives, and never below half its floors, rounded up
+	 * (`FCataclysmDungeon::MinimumWalkDays`). A Cow Level is not reduced ("cannot be reduced"). The Last Stand option makes
+	 * it one day, whatever else applies (W5).
 	 *
-	 * ALWAYS A WHOLE NUMBER OF DAYS, the owner, 2026-12-21: the reduced figure is rounded to the nearest whole day
-	 * (`UCataclysmDayClock::WholeDays`) before the minimum, so the screens and the clock read the same whole figure.
+	 * ALWAYS A WHOLE NUMBER OF DAYS, rounded to the nearest, with an exact half going to the player: a tenth off five days
+	 * is 4.5 and is walked in 4. The owner, 2026-12-21: "you can't have .x of a day. It's either a day or it isn't", and
+	 * 2027-01-01: "days are whole numbers". So a share too small to reach the next whole day changes nothing: 3% of
+	 * fifteen days is 0.45 of one.
 	 *
 	 * READ WHERE IT IS CHARGED AND NOT STORED, so a bought node reaches a dungeon already standing and a respec takes it
-	 * away at once (Q10); the tree cannot change during a walk, so a walk is charged one figure throughout. With no walk
-	 * node held it is exactly the stored figure.
+	 * away at once (Q10); the tree cannot change during a walk, so a walk is charged one figure throughout.
 	 */
 	float EffectiveWalkDaysFor(const FCataclysmDungeon& Dungeon) const;
 
 	/**
+	 * The share of this dungeon's run time the empire tree takes off, before the walk is rounded to whole days: its run time
+	 * nodes added up, half at the most (`UCataclysmDayClock::MostRunTimeRemoved`), the owner, 2027-01-01. None on a Cow
+	 * Level. Where The Last Stand makes the walk one day it is the half. What pays for each percent of run time removed
+	 * reads this, so every point of those nodes pays, whatever the rounding does with it.
+	 */
+	float RunTimeRemovedFrom(const FCataclysmDungeon& Dungeon) const;
+
+	/** Whether The Last Stand option makes the walk of this dungeon one day: its city would fall within the days it gives. */
+	bool IsWalkedInOneDay(const FCataclysmDungeon& Dungeon) const;
+
+	/**
 	 * The whole days the game mode charges for arriving on floor `Floor` (1 is the first) of this dungeon: its share of
-	 * `EffectiveWalkDaysFor`, spread over the floors walked so that every floor costs a whole number of days and the
-	 * floors of a whole walk add up to exactly that figure. A floor past the last is charged as the last. A floor the
-	 * player falls past (the dark floor) is charged nothing, as before.
+	 * `EffectiveWalkDaysFor`, spread over the floors walked (`FCataclysmDungeon::FloorsWalked`, a Horde's waves among them)
+	 * so that every floor costs a whole number of days, some of them none, and the floors of a whole walk add up to exactly
+	 * that figure. A floor past the last is charged as the last. A floor the player falls past (the dark floor) is charged
+	 * nothing.
 	 */
 	int32 WalkDaysForFloor(const FCataclysmDungeon& Dungeon, int32 Floor) const;
 
@@ -2204,14 +2199,8 @@ public:
 	TArray<FCataclysmDayReport> AdvanceDays(int32 Days);
 
 	/**
-	 * One floor's worth of time passes, which can be no day at all.
-	 *
-	 * WHY A FLOOR IS NOT ALWAYS A DAY. One floor costs one day to begin with,
-	 * and city upgrades and the empire tree shorten a dungeon's walk **without
-	 * lowering its floor count**. A fifty floor dungeon can be made to cost
-	 * twenty-five days rather than fifty: still fifty floors deep, still worth
-	 * what that is worth, still biting on the same schedule. The game passes
-	 * whole days since 2026-12-21, `WalkDaysForFloor` of the floor reached.
+	 * One floor's worth of time passes, which can be no day at all: a floor is a day to begin with, and once the empire tree
+	 * has shortened a walk some floors of it cost none (`WalkDaysForFloor`). The game passes whole days.
 	 *
 	 * IT SPENDS WHOLE DAYS THROUGH `AdvanceDay` AND NOTHING ELSE, so a day that
 	 * accumulates out of twenty-five floors fires its surge, repairs its cities
@@ -2336,14 +2325,25 @@ public:
 	FName LeftEdictCarriedBy(int32 DungeonId) const;
 
 	/**
-	 * The modifiers a walk of this dungeon carries: its own, and then, beyond
-	 * its count, the Edict left on its city while it carries one. One already
+	 * The modifiers The Collector's Decree gives this dungeon beyond its count, one with the option chosen and none
+	 * without: of the rows a dungeon of its kind and place may draw, never one it carries. The same each time it is
+	 * asked. The owner's new passives, 2027-01-01.
+	 */
+	TArray<FCataclysmDungeonModifier> DecreeModifiersOf(const FCataclysmDungeon& Dungeon) const;
+
+	/** How many dungeons the last clear made wait longer, through Opportunist: what the line at a clear says. */
+	int32 LastClearMadeWait = 0;
+
+	/**
+	 * The modifiers a walk of this dungeon carries: its own, the Decree's, and
+	 * then, beyond its count, the Edict left on its city while it carries one. One already
 	 * among its own is not added twice. Ruled 2026-10-22.
 	 */
 	TArray<FName> ModifiersCarriedBy(int32 DungeonId) const;
 
 	/**
-	 * Its modifier score as a walk carries it: its own `ModifierScore`, plus
+	 * Its modifier score as a walk carries it: its own `ModifierScore`, the
+	 * danger of what `DecreeModifiersOf` adds, plus
 	 * the left Edict's danger score when `ModifiersCarriedBy` added it. The
 	 * danger is read from `ModifierPool`; a run whose pool was never filled
 	 * adds nought, as it gives every dungeon nought. Ruled 2026-10-22: the
@@ -2421,6 +2421,33 @@ public:
 	 * @return the identifiers of those it changed.
 	 */
 	TArray<int32> GiveOldHollowsFourFloors();
+
+	/**
+	 * The same for War's Quest dungeons of a run saved before 2027-01-01, which were carved and had any Quest dungeon's
+	 * floors: each becomes the siege, on the battlefield, with `UCataclysmSurgeScheduler::SiegeFloors` floors. THEY ARE KNOWN
+	 * BY THEIR PLACE: every one made since is on the battlefield. `DropModifiersThatCannotWork` comes after it.
+	 */
+	TArray<int32> GiveOldSiegesEightFloors();
+
+	/** Whether a dungeon is such a one, as a record wrote it. */
+	static bool IsAnOldSiege(const FCataclysmDungeon& Dungeon);
+
+	/** The floor of the siege where a walk saved on floor `FloorWalked` of its old `FloorsItHad` goes on, by the same sum as
+	 *  a Hollow's. NEVER THE LAST, which is its commander's: the player has not broken the siege that lies before him. */
+	static int32 FloorOfAnOldSiege(int32 FloorWalked, int32 FloorsItHad);
+
+	/**
+	 * Gives every dungeon of a run saved before 2027-01-01 (`FCataclysmDungeon::bShortDepth` false) the depth of today: as
+	 * far along today's range as it was along the old one, its timer at the share it had left, its walk and its hit those
+	 * of a dungeon made now. A Dungeon City has one floor for each dungeon it absorbed, within today's limits, and War's
+	 * Siege its eight.
+	 *
+	 * NOT THE ONE BEING WALKED, which stays what it is until the walk ends. Called by a load, and when a walk ends. A death in
+	 * it gives it today's depth first (`ResolveDungeonOnDeath`), so what its city loses is a dungeon of today's hit.
+	 *
+	 * @return the identifiers of those it changed.
+	 */
+	TArray<int32> GiveOldDungeonsTodaysDepth();
 
 	/** The floor of four that matches floor `FloorWalked` of an old Hollow's `FloorsItHad`: four times the floors done over
 	 *  the floors it had, rounded down, and one more. */
@@ -2790,6 +2817,12 @@ private:
 	 */
 	void MakeWarQuestSiegeOnAFall(int32 FallenCityId, FCataclysmDayReport& OutReport);
 
+	/** Gives a standing dungeon a new length, its walk with it and a timer no longer than that length's. */
+	void GiveFixedFloors(FCataclysmDungeon& Dungeon, int32 NewFloors);
+
+	/** `GiveOldDungeonsTodaysDepth` for one dungeon. False for one that has it, and for a Rift, a Hollow and the last boss's. */
+	bool GiveTodaysDepth(FCataclysmDungeon& Dungeon);
+
 	/**
 	 * A city's fall while Death is active makes one Abomination lair: a Quest dungeon Death sends, made as a surge
 	 * makes one for the city `UCataclysmSurgeScheduler::PickRefuge` answers from the fallen city -- an adjacent exposed
@@ -2931,9 +2964,6 @@ private:
 	 * move is the Last Stand, issue #43.
 	 */
 	void RelocateQuestDungeon(int32 DungeonId, FCataclysmDayReport& OutReport);
-
-	/** One dungeon's part of `StandingDungeonsFollowTheUpgrades`. Whether it changed. */
-	bool FollowTheUpgrades(FCataclysmDungeon& Dungeon);
 
 	/**
 	 * Every Siege takes its daily share of the city it stands on.

@@ -1089,21 +1089,28 @@ def test_the_ladder_is_the_six_enemy_rarities_the_power_model_has():
     assert len(ENEMY_RARITIES) == 6
 
 
-def test_a_common_kill_drops_half_the_genre_figure():
-    """0.08: half of 0.16, Path of Exile's base chance for an item from a
+#: A third more for every kill but the last boss's since 2027-01-01, when dungeons became short and a campaign began to
+#: walk about three quarters of the floors it had walked.
+SHORT_DUNGEONS = {"Common": 4 / 3, "Elite": 4 / 3, "Legendary": 4 / 3, "Herald": 4 / 3, "Boss": 4 / 3,
+                  "Cataclysm Boss": 1.0}
+
+
+def test_a_common_kill_drops_two_thirds_of_the_genre_figure():
+    """0.107, which is 0.08 and a third more (2027-01-01). The 0.08 was half of 0.16, Path of Exile's base chance for an item from a
     normal monster, which was the starting point because this design had none.
     The project owner halved the whole gear column on 2026-11-24, issue #2853,
     "Halve gear drops (Recommended)"."""
-    assert loot.expected_gear_drops("Common") == pytest.approx(0.08)
+    assert loot.expected_gear_drops("Common") == pytest.approx(0.16 * 2 / 3, abs=1e-6)
 
 
-def test_the_gear_column_is_half_what_it_was_at_every_rarity():
+def test_the_gear_column_is_half_what_it_was_and_then_a_third_more():
     """The six figures, stated once, so the column's shape and its halving are
     both pinned: every rarity alike, so the enemy ladder of 2026-08-18
     stands. Issue #2853."""
     before = {"Common": 0.16, "Elite": 0.5, "Legendary": 1.0, "Herald": 2.0,
               "Boss": 5.0, "Cataclysm Boss": 12.0}
-    assert loot.ENEMY_GEAR_DROPS == {rarity: figure / 2 for rarity, figure in before.items()}
+    assert loot.ENEMY_GEAR_DROPS == pytest.approx(
+        {rarity: figure / 2 * SHORT_DUNGEONS[rarity] for rarity, figure in before.items()}, abs=1e-6)
 
 
 def test_a_rarer_enemy_drops_more_and_better():
@@ -1145,7 +1152,7 @@ def test_an_unknown_enemy_rarity_is_rejected():
 
 def test_the_rolled_count_averages_the_expected_one():
     """The fractional part is a probability, so a Common enemy drops nothing
-    most of the time and the mean still comes out at 0.08. Rounding to the
+    most of the time and the mean still comes out at 0.107. Rounding to the
     nearest whole number instead would make it drop nothing ever."""
     rng = random.Random(20260818)
     for rarity in ENEMY_RARITIES:
@@ -1156,18 +1163,19 @@ def test_the_rolled_count_averages_the_expected_one():
 
 
 def test_a_common_kill_usually_drops_nothing_at_all():
-    """0.08 is a rate, not a guarantee, and the shape matters as much as the
+    """0.107 is a rate, not a guarantee, and the shape matters as much as the
     mean: most kills give the player nothing.
 
     THE EXACT SHARE MOVED WHEN THE COUNT BECAME A POISSON DRAW, from 84% empty
     to 85.2% at the 0.16 of the time, and a Common enemy can now occasionally
-    drop two. Issue #725. At 0.08, since issue #2853, 92.3% are empty.
+    drop two. Issue #725. At 0.08, since issue #2853, 92.3% were empty,
+    and at 0.107 89.9% are.
     """
     rng = random.Random(1)
     rolled = [loot.roll_gear_drop_count("Common", 100.0, rng)
               for _ in range(20000)]
 
-    assert rolled.count(0) / len(rolled) == pytest.approx(0.923, abs=0.02)
+    assert rolled.count(0) / len(rolled) == pytest.approx(0.899, abs=0.02)
 
     # AND TWO IS POSSIBLE, at about one kill in 340 at 0.08 (about 59 of these
     # 20,000). Asserted rather than left to chance, because the old method made
@@ -1449,7 +1457,7 @@ def test_a_kill_drops_half_as_many_materials_as_gear():
     """
     for rarity in loot.ENEMY_GEAR_DROPS:
         assert loot.expected_material_drops(rarity) == pytest.approx(
-            loot.expected_gear_drops(rarity) / 2)
+            loot.expected_gear_drops(rarity) / 2, abs=1e-6)
 
 
 def test_the_material_drop_figures_are_what_the_owner_chose():
@@ -1457,9 +1465,10 @@ def test_the_material_drop_figures_are_what_the_owner_chose():
 
     The test above compares two columns against each other, so multiplying BOTH
     by the same factor would satisfy it. This is the one that says what the
-    figures actually are: a quarter of the 2026-08-23 figures, issue #2829.
+    figures actually are: a quarter of the 2026-08-23 figures, issue #2829, and
+    a third more than that since 2027-01-01 (`SHORT_DUNGEONS`).
     """
-    assert loot.ENEMY_MATERIAL_DROPS == {
+    chosen = {
         "Common":          0.04,
         "Elite":           0.125,
         "Legendary":       0.25,
@@ -1467,6 +1476,8 @@ def test_the_material_drop_figures_are_what_the_owner_chose():
         "Boss":            1.25,
         "Cataclysm Boss":  3.0,
     }
+    assert loot.ENEMY_MATERIAL_DROPS == pytest.approx(
+        {rarity: figure * SHORT_DUNGEONS[rarity] for rarity, figure in chosen.items()}, abs=1e-6)
 
 
 def test_loot_quantity_multiplies_material_drops_too():

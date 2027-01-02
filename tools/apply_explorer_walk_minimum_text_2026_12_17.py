@@ -3,6 +3,9 @@
     python tools/apply_explorer_walk_minimum_text_2026_12_17.py              # apply, then regenerate the CSVs
     python tools/apply_explorer_walk_minimum_text_2026_12_17.py --check      # report, write nothing; exit 1 if work is pending
 
+ITS WORK IS OVER SINCE 2027-01-01: the upgrade is "Dungeons here wait 3 days longer before they hit." now, so a run of this
+script refuses. It stays because two later scripts of the same sheet use its functions.
+
 WHY. The owner's edit of the empire upgrade tree (2026-12-17, merged in #3394) made a reduced walk never go below half
 the dungeon's base depth (`FCataclysmDungeon::MinimumWalkDays`). This city upgrade's sentence, which the city screen
 shows the player, still said "to a minimum of 1". This script changes that one cell of the City Upgrades sheet:

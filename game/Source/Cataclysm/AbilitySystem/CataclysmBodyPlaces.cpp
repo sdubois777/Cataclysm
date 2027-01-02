@@ -58,6 +58,14 @@ FVector FCataclysmBodyPlaces::ShareOfTheBody(ECataclysmBodyPlace Place)
 
 FCataclysmBodyPoint FCataclysmBodyPlaces::On(const ACharacter& Creature, ECataclysmBodyPlace Place)
 {
+	if (Place == ECataclysmBodyPlace::Muzzle)
+	{
+		// A WEAPON PUT INTO THE HAND BY THE GAME carries its own muzzle.
+		if (USceneComponent* const Mouth = Creature.FindComponentByTag<USceneComponent>(MuzzleSocket))
+		{
+			return {Mouth, NAME_None, FVector::ZeroVector};
+		}
+	}
 	USkeletalMeshComponent* const Body = Creature.GetMesh();
 	if (const USkeletalMesh* const Model = Body ? Body->GetSkeletalMeshAsset() : nullptr)
 	{

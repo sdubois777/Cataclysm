@@ -11327,8 +11327,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorsClearedRowTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * "Your armor is increased by 1%-2% for every dungeon floor cleared this run",
- * worn at the top on a helm granting 200 armour: two clears add 4 points to
+ * "Your armor is increased by 2.5%-5% for every dungeon floor cleared this run",
+ * worn at the top on a helm granting 200 armour: two clears add 10 points to
  * armour's increases, and the armour a blow asks for rises with them. Issue
  * #1833, `armor` scaled by `floors_cleared`.
  *
@@ -11366,8 +11366,8 @@ bool FCataclysmFloorsClearedRowTest::RunTest(const FString&)
 
 	FCataclysmStatBreakdown After;
 	Wearing.ASC->StatBreakdownForSkill(Armor, FGameplayTagContainer(), After);
-	TestEqual(TEXT("two clears at 2% a floor: 4 more points of increase"),
-			  After.SumOfIncreases - Before.SumOfIncreases, 4.0f, 0.001f);
+	TestEqual(TEXT("two clears at 5% a floor: 10 more points of increase"),
+			  After.SumOfIncreases - Before.SumOfIncreases, 10.0f, 0.001f);
 	TestTrue(*FString::Printf(TEXT("and the armour a blow reads rose: %.2f to %.2f"), Before.Final, After.Final),
 			 After.Final > Before.Final + 1.0f);
 	return true;
@@ -11378,7 +11378,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorsClearedSheetTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Issue #2183. The same row as the test above, "Your armor is increased by 1%-2% for every dungeon floor cleared this
+ * Issue #2183. The same row as the test above, "Your armor is increased by 2.5%-5% for every dungeon floor cleared this
  * run", worn at the top: after two clears the character sheet's armour line shows the armour a blow reads, though the
  * Armor attribute has not moved. The control, read first: with no clear, the sheet's line is the attribute.
  */

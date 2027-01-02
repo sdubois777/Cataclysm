@@ -6,6 +6,8 @@
 `CATACLYSM_WAR_PIECES` names the folder the first wrote, `CATACLYSM_WAR_SETS` the folder with the picture sets (`wood_colour.png` and so on, `far_colour.png`).
 Everything is made again from scratch into `/Game/Models/WarField/Pieces`; the ground's own things beside it are not touched.
 `CATACLYSM_WAR_PIECES_ONLY=materials` leaves pictures and models as they are and makes the materials alone.
+`CATACLYSM_WAR_SIEGE_PARTS` names the folder `tools/models/war_siege_parts.py` wrote: then ONLY the moving parts of the siege's weapons and what flies from
+them are made, beside the pieces and in the materials that are there.
 
 ONE MATERIAL FOR ALL THAT STANDS, `M_War_Piece`, worn as `MI_War_wood`, `MI_War_iron` and `MI_War_camp`, each with its own three pictures. It is what
 the drawings of the pieces were made with, in the same numbers (`wears` in `tools/models/war_piece_large_sheet.py`, last in the repository at commit d15988d90). `M_War_Far` is the plain below, which gives its own light.
@@ -221,7 +223,18 @@ def model(folder: pathlib.Path, name: str, told: dict) -> None:
     common.model(HERE, folder / f"{name}.fbx", f"SM_War_{name}", told, {f"war_{slot}": f"{HERE}/MI_War_{slot}" for slot in told["slots"]}, "WAR PIECE", 3 if moves else 1, reach, 30.0 if name == "far_end" else 1.0)
 
 
+def siege_parts(folder: pathlib.Path) -> None:
+    missing = [name for name in ("MI_War_wood", "MI_War_iron", "MI_War_camp") if not unreal.EditorAssetLibrary.does_asset_exist(f"{HERE}/{name}")]
+    if missing:
+        fx.stop(f"not there, so the pieces themselves come first: {', '.join(missing)}")
+    common.models(folder / "war_siege_parts.json", model, "WAR PIECE")
+    unreal.log("WAR PIECES: DONE.")
+
+
 def build() -> None:
+    if os.environ.get("CATACLYSM_WAR_SIEGE_PARTS"):
+        siege_parts(pathlib.Path(os.environ["CATACLYSM_WAR_SIEGE_PARTS"]))
+        return
     whole = os.environ.get("CATACLYSM_WAR_PIECES_ONLY") != "materials"
     if whole:
         folder = pathlib.Path(os.environ.get("CATACLYSM_WAR_PIECES") or fx.stop("CATACLYSM_WAR_PIECES does not name the folder of the pieces"))

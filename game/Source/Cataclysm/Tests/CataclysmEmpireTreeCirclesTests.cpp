@@ -57,8 +57,7 @@ namespace CataclysmEmpireTreeCirclesTest
 	const FName Foundation(TEXT("basic_0000000v"));			// Architect, circle 1, 10
 	const FName FortifiedGates(TEXT("basic_arch_t1d"));			// Architect, circle 1, 8; Masonry Techniques opens at 6
 	const FName MasonryTechniques(TEXT("basic_00000010"));		// Architect, circle 2, 15
-	const FName ImperialRoads(TEXT("basic_arch_t3d"));			// Architect, circle 3, 10: a day a point off a fallen city's walk
-	const FName ArchitecturalInsight(TEXT("basic_expl_t2g"));	// Explorer, circle 1: a floor a point for each 10 Architect points
+	const FName ImperialRoads(TEXT("basic_arch_t3d"));			// Architect, circle 3, 10: 2% a point off a fallen city's run time
 	const FName AutoLoot(TEXT("keystone_0000002u"));			// Explorer, circle 4
 	const FName ToolMaintenance(TEXT("basic_arts_t1e"));		// Artisan, circle 3 since 2026-12-30
 	const FName LimitedKnowledge(TEXT("basic_arts_t1g"));		// Artisan, circle 3 since 2026-12-30, <- Tool Maintenance at 2
@@ -220,8 +219,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeCirclesFilterTest,
 
 /**
  * A tree holding points in circles 1, 2 and 3: with tier 1 open only the first circle's are left, with tier 2 the
- * second's too, with tier 3 all. Imperial Roads' ten days off a fallen city's walk are there only from tier 3.
- * Architectural Insight, which counts the Architect branch's points, counts the waking ones only: 1, 2 and 3 floors.
+ * second's too, with tier 3 all. Imperial Roads' fifth off a fallen city's run time is there only from tier 3.
+ * Masonry Techniques' defence is there from tier 2.
  * CONTROL: the allocation itself is not changed, so buying still counts every point; at tier 4 the copy is the whole.
  * Prints "FILTER".
  */
@@ -239,20 +238,18 @@ bool FCataclysmEmpireTreeCirclesFilterTest::RunTest(const FString&)
 	FCataclysmPassiveAllocation Tree;
 	Tree.Add(FortifiedGates, 6);		// circle 1
 	Tree.Add(Foundation, 10);			// circle 1
-	Tree.Add(ArchitecturalInsight, 1);	// circle 1, in the Explorer branch
 	Tree.Add(MasonryTechniques, 10);	// circle 2
 	Tree.Add(ImperialRoads, 10);		// circle 3
 
-	const int32 AwakeAt[] = {17, 27, 37, 37};	  // Every point of the circles that are open.
-	const int32 FloorsAt[] = {1, 2, 3, 3};		  // A floor for each whole 10 Architect points awake: 16, 26, 36, 36.
-	const float RoadDaysAt[] = {0.0f, 0.0f, 10.0f, 10.0f};
+	const int32 AwakeAt[] = {16, 26, 36, 36};	  // Every point of the circles that are open.
+	const float RoadShareAt[] = {0.0f, 0.0f, 0.2f, 0.2f};
 	TArray<FString> Parts;
 	for (int32 Open = 1; Open <= 4; ++Open)
 	{
 		const FCataclysmPassiveAllocation Waking = UCataclysmEmpireTree::WakingAllocation(Nodes, Effects, Tree, Open);
 		const FCataclysmEmpireTreeBonuses Bonuses = UCataclysmEmpireTree::CityBonusesFor(Nodes, Effects, Waking);
-		Parts.Add(FString::Printf(TEXT("tier %d: %d awake, %d floors, %.0f road days"), Open, Waking.Total(),
-								  Bonuses.FloorsAdded, Bonuses.WalkDaysFewerOnFallenCities));
+		Parts.Add(FString::Printf(TEXT("tier %d: %d awake, %.2f Sanctuary defence, %.2f off a fallen city's walk"), Open, Waking.Total(),
+								  Bonuses.MaxDefenceSanctuaries, Bonuses.RunTimeRemovedOnFallenCities));
 		const FString Where = FString::Printf(TEXT("with tier %d open: "), Open);
 		TestEqual(*(Where + TEXT("the points left are the open circles'")), Waking.Total(), AwakeAt[Open - 1]);
 		TestEqual(*(Where + TEXT("which is what the screen's line counts")),
@@ -261,20 +258,19 @@ bool FCataclysmEmpireTreeCirclesFilterTest::RunTest(const FString&)
 		TestEqual(*(Where + TEXT("the second circle's from tier 2")), Waking.PointsIn(MasonryTechniques),
 				  Open >= 2 ? 10 : 0);
 		TestEqual(*(Where + TEXT("the third circle's from tier 3")), Waking.PointsIn(ImperialRoads), Open >= 3 ? 10 : 0);
-		TestEqual(*(Where + TEXT("Imperial Roads' days")), Bonuses.WalkDaysFewerOnFallenCities, RoadDaysAt[Open - 1],
+		TestEqual(*(Where + TEXT("Imperial Roads' share")), Bonuses.RunTimeRemovedOnFallenCities, RoadShareAt[Open - 1],
 				  0.001f);
-		TestEqual(*(Where + TEXT("Architectural Insight counts the waking Architect points only")), Bonuses.FloorsAdded,
-				  FloorsAt[Open - 1]);
+		TestEqual(*(Where + TEXT("Masonry Techniques' defence, or none")), Bonuses.MaxDefenceSanctuaries > 0.0f, Open >= 2);
 	}
 	AddInfo(FString::Printf(TEXT("FILTER: %s"), *FString::Join(Parts, TEXT("; "))));
 
 	TestEqual(TEXT("CONTROL: the allocation itself still holds every point, which is what buying counts"), Tree.Total(),
-			  37);
+			  36);
 	TestEqual(TEXT("CONTROL: and its third circle's points"), Tree.PointsIn(ImperialRoads), 10);
 	TestEqual(TEXT("at tier 4 the copy holds every node"),
 			  UCataclysmEmpireTree::WakingAllocation(Nodes, Effects, Tree, 4).Nodes.Num(), Tree.Nodes.Num());
 	TestEqual(TEXT("and a tier above 4 is read as 4"),
-			  UCataclysmEmpireTree::WakingAllocation(Nodes, Effects, Tree, 8).Total(), 37);
+			  UCataclysmEmpireTree::WakingAllocation(Nodes, Effects, Tree, 8).Total(), 36);
 	return true;
 }
 
@@ -304,12 +300,12 @@ bool FCataclysmEmpireTreeCirclesExtraOptionTest::RunTest(const FString&)
 	Tree.SetChosenOption(Foundations, 1);
 	Tree.Add(Zenith, 1);
 	Tree.SetChosenOption(Zenith, 1);	 // Imperial Prowess.
-	Tree.SetExtraOption(Foundations, 2); // The Delver's 5 days off a walk, as the extra option.
+	Tree.SetExtraOption(Foundations, 2); // The Delver's 10% off a walk, as the extra option.
 
 	if (!TestEqual(TEXT("set-up: the whole tree grants one extra option"),
 				   UCataclysmEmpireTree::PlayerBonusesFor(Nodes, Effects, Tree).ExtraEarlierMilestoneOptions, 1)
-		|| !TestEqual(TEXT("set-up: and the extra option takes its 5 days off a walk"),
-					  UCataclysmEmpireTree::CityBonusesFor(Nodes, Effects, Tree).WalkDaysFewer, 5.0f, 0.001f))
+		|| !TestEqual(TEXT("set-up: and the extra option takes its 10% off a walk"),
+					  UCataclysmEmpireTree::CityBonusesFor(Nodes, Effects, Tree).RunTimeRemoved, 0.1f, 0.0001f))
 	{
 		return false;
 	}
@@ -320,9 +316,9 @@ bool FCataclysmEmpireTreeCirclesExtraOptionTest::RunTest(const FString&)
 		const FString Where = FString::Printf(TEXT("with tier %d open: "), Open);
 		TestEqual(*(Where + TEXT("the extra option is held only from tier 4")), Waking.ExtraOptionIn(Foundations),
 				  Open >= 4 ? 2 : 0);
-		TestEqual(*(Where + TEXT("and takes its days only from tier 4")),
-				  UCataclysmEmpireTree::CityBonusesFor(Nodes, Effects, Waking).WalkDaysFewer, Open >= 4 ? 5.0f : 0.0f,
-				  0.001f);
+		TestEqual(*(Where + TEXT("and takes its share only from tier 4")),
+				  UCataclysmEmpireTree::CityBonusesFor(Nodes, Effects, Waking).RunTimeRemoved, Open >= 4 ? 0.1f : 0.0f,
+				  0.0001f);
 		TestEqual(*(Where + TEXT("CONTROL: the first milestone's own choice is there")),
 				  Waking.ChosenOptionIn(Foundations), 1);
 	}
@@ -360,26 +356,25 @@ bool FCataclysmEmpireTreeCirclesInstanceTest::RunTest(const FString&)
 	FCataclysmPassiveAllocation Tree;
 	Tree.Add(FortifiedGates, 6);
 	Tree.Add(Foundation, 10);
-	Tree.Add(ArchitecturalInsight, 1);
 	Tree.Add(MasonryTechniques, 9);
 	Tree.Add(ImperialRoads, 10);
 	Scene.State->SetOwnEmpireTree(/*Banked*/ 1.0, Tree);
 
-	const auto Floors = [&] { return UCataclysmGameInstance::EmpireTreeBonusesFor(Scene.World).FloorsAdded; };
-	const auto RoadDays = [&] { return UCataclysmGameInstance::EmpireTreeBonusesFor(Scene.World).WalkDaysFewerOnFallenCities; };
+	const auto Masonry = [&] { return UCataclysmGameInstance::EmpireTreeBonusesFor(Scene.World).MaxDefenceSanctuaries; };
+	const auto RoadShare = [&] { return UCataclysmGameInstance::EmpireTreeBonusesFor(Scene.World).RunTimeRemovedOnFallenCities; };
 
-	// A RUN THAT DOES NOT OPEN WITH ITS TIER: everything, at tier 1. 35 Architect points are 3 floors.
+	// A RUN THAT DOES NOT OPEN WITH ITS TIER: everything, at tier 1.
 	TestEqual(TEXT("set-up: the scene's run is at tier 1"), Scene.Run->DifficultyTier, 1);
 	TestEqual(TEXT("a run saved before the rule has tier 4 open"), UCataclysmGameInstance::OpenTierFor(Scene.World), 4);
-	TestEqual(TEXT("and the whole tree: 3 floors"), Floors(), 3);
-	TestEqual(TEXT("and Imperial Roads' 10 days"), RoadDays(), 10.0f, 0.001f);
+	TestTrue(TEXT("and the whole tree: Masonry Techniques' defence"), Masonry() > 0.0f);
+	TestEqual(TEXT("and Imperial Roads' fifth"), RoadShare(), 0.2f, 0.001f);
 
 	// A RUN THAT OPENS WITH ITS TIER.
 	Scene.PlayAtTier(1);
-	const int32 FloorsAtOne = Floors();
-	const float RoadsAtOne = RoadDays();
-	TestEqual(TEXT("at tier 1 the first circle: 16 Architect points, 1 floor"), FloorsAtOne, 1);
-	TestEqual(TEXT("and no day from Imperial Roads"), RoadsAtOne, 0.0f, 0.001f);
+	const float MasonryAtOne = Masonry();
+	const float RoadsAtOne = RoadShare();
+	TestEqual(TEXT("at tier 1 the first circle: Masonry Techniques sleeps"), MasonryAtOne, 0.0f);
+	TestEqual(TEXT("and nothing from Imperial Roads"), RoadsAtOne, 0.0f, 0.001f);
 
 	// BUYING IS UNCHANGED: Masonry Techniques sleeps, opens at Fortified Gates' 6, and takes the bank's one point.
 	const FString Refusal = UCataclysmGameInstance::RefusalForBuyingEmpireTreePoint(Scene.World, MasonryTechniques);
@@ -389,16 +384,16 @@ bool FCataclysmEmpireTreeCirclesInstanceTest::RunTest(const FString&)
 	TestTrue(TEXT("**and a point is bought into it**"), bBought);
 	TestEqual(TEXT("which it holds"), Scene.State->GetOwnEmpireTree().PointsIn(MasonryTechniques), 10);
 	TestTrue(TEXT("paid from the bank"), Scene.State->GetOwnEmpireUpgradePoints() == 0.0);
-	TestEqual(TEXT("**and it does nothing while it sleeps: still 1 floor**"), Floors(), 1);
+	TestEqual(TEXT("**and it does nothing while it sleeps**"), Masonry(), 0.0f);
 
 	Scene.PlayAtTier(2);
-	const int32 FloorsAtTwo = Floors();
-	TestEqual(TEXT("at tier 2 the second circle wakes: 26 Architect points, 2 floors"), FloorsAtTwo, 2);
-	TestEqual(TEXT("and Imperial Roads still sleeps"), RoadDays(), 0.0f, 0.001f);
+	const float MasonryAtTwo = Masonry();
+	TestTrue(TEXT("at tier 2 the second circle wakes, its bought point with it"), MasonryAtTwo > 0.0f);
+	TestEqual(TEXT("and Imperial Roads still sleeps"), RoadShare(), 0.0f, 0.001f);
 
 	Scene.PlayAtTier(3);
-	TestEqual(TEXT("at tier 3 the third: 36 points, 3 floors"), Floors(), 3);
-	TestEqual(TEXT("and Imperial Roads' 10 days"), RoadDays(), 10.0f, 0.001f);
+	TestEqual(TEXT("at tier 3 it is as it was"), Masonry(), MasonryAtTwo);
+	TestEqual(TEXT("and Imperial Roads' fifth"), RoadShare(), 0.2f, 0.001f);
 
 	Scene.PlayAtTier(8);
 	TestEqual(TEXT("a tier above 4 has tier 4 open"), UCataclysmGameInstance::OpenTierFor(Scene.World), 4);
@@ -406,11 +401,11 @@ bool FCataclysmEmpireTreeCirclesInstanceTest::RunTest(const FString&)
 	// WITHOUT A RUN: AS TIER 1.
 	Scene.Instance->EmpireRun = nullptr;
 	TestEqual(TEXT("without a run tier 1 is open"), UCataclysmGameInstance::OpenTierFor(Scene.World), 1);
-	TestEqual(TEXT("and the tree is read as in tier 1: 1 floor"), Floors(), 1);
+	TestEqual(TEXT("and the tree is read as in tier 1: Masonry Techniques sleeps"), Masonry(), 0.0f);
 
-	AddInfo(FString::Printf(TEXT("TIERS: tier 1 gives %d floor(s) and %.0f road day(s); bought asleep %s (%s); tier 2 gives "
-								 "%d floor(s)"),
-							FloorsAtOne, RoadsAtOne, bBought ? TEXT("yes") : TEXT("no"), *Reason, FloorsAtTwo));
+	AddInfo(FString::Printf(TEXT("TIERS: tier 1 gives %.2f Sanctuary defence and %.2f off a fallen city; bought asleep %s (%s); tier 2 "
+								 "gives %.2f"),
+							MasonryAtOne, RoadsAtOne, bBought ? TEXT("yes") : TEXT("no"), *Reason, MasonryAtTwo));
 	return true;
 }
 
@@ -971,7 +966,7 @@ bool FCataclysmEmpireTreeCirclesPracticeTest::RunTest(const FString&)
 	FCataclysmPassiveAllocation Tree;
 	Tree.Add(ImperialRoads, 10);
 	Scene.State->SetOwnEmpireTree(/*Banked*/ 0.0, Tree);
-	const auto RoadDays = [&] { return UCataclysmGameInstance::EmpireTreeBonusesFor(Scene.World).WalkDaysFewerOnFallenCities; };
+	const auto RoadShare = [&] { return UCataclysmGameInstance::EmpireTreeBonusesFor(Scene.World).RunTimeRemovedOnFallenCities; };
 	const auto Campaign = [&](int32 Tier, bool bOpensWithItsTier)
 	{
 		Scene.Instance->EmpireRun = Scene.Run;
@@ -981,14 +976,14 @@ bool FCataclysmEmpireTreeCirclesPracticeTest::RunTest(const FString&)
 
 	// A CAMPAIGN AT TIER 1, A BOSS OF TIER 4.
 	Campaign(1, /*bOpensWithItsTier=*/true);
-	TestEqual(TEXT("CONTROL: in the campaign at tier 1 Imperial Roads sleeps"), RoadDays(), 0.0f, 0.001f);
+	TestEqual(TEXT("CONTROL: in the campaign at tier 1 Imperial Roads sleeps"), RoadShare(), 0.0f, 0.001f);
 	const UCataclysmEmpireRun* High = Scene.Instance->BeginAPracticeRun(ECataclysmType::Void, 4);
 	if (!TestTrue(TEXT("set-up: the practice run began, another run"), High != nullptr && High != Scene.Run))
 	{
 		return false;
 	}
 	const int32 OpenAgainstAHighBoss = High->OpenTier();
-	const float RoadsAgainstAHighBoss = RoadDays();
+	const float RoadsAgainstAHighBoss = RoadShare();
 	TestEqual(TEXT("CONTROL: the practice is fought at the boss's tier, 4"), High->DifficultyTier, 4);
 	TestEqual(TEXT("**and has the campaign's tier 1 open**"), OpenAgainstAHighBoss, 1);
 	TestEqual(TEXT("which is what the world answers"), UCataclysmGameInstance::OpenTierFor(Scene.World), 1);
@@ -1003,10 +998,10 @@ bool FCataclysmEmpireTreeCirclesPracticeTest::RunTest(const FString&)
 	Campaign(3, /*bOpensWithItsTier=*/true);
 	const UCataclysmEmpireRun* Low = Scene.Instance->BeginAPracticeRun(ECataclysmType::Void, 1);
 	const int32 OpenAgainstALowBoss = Low != nullptr ? Low->OpenTier() : 0;
-	const float RoadsAgainstALowBoss = RoadDays();
+	const float RoadsAgainstALowBoss = RoadShare();
 	TestEqual(TEXT("CONTROL: this practice is fought at tier 1"), Low != nullptr ? Low->DifficultyTier : 0, 1);
 	TestEqual(TEXT("**and has the campaign's tier 3 open**"), OpenAgainstALowBoss, 3);
-	TestEqual(TEXT("**so Imperial Roads works in it: 10 days**"), RoadsAgainstALowBoss, 10.0f, 0.001f);
+	TestEqual(TEXT("**so Imperial Roads works in it: a fifth**"), RoadsAgainstALowBoss, 0.2f, 0.001f);
 
 	// A CAMPAIGN OF BEFORE THE RULE has everything open, and so has its practice.
 	Campaign(1, /*bOpensWithItsTier=*/false);
@@ -1025,8 +1020,8 @@ bool FCataclysmEmpireTreeCirclesPracticeTest::RunTest(const FString&)
 		Scene.Instance->BeginEmpireRun(/*Seed*/ 1230, ECataclysmSurgeMode::Static, /*LethalityRung*/ 0, /*DifficultyTier*/ 2);
 	TestEqual(TEXT("CONTROL: an ordinary run at tier 2 has tier 2 open"), Ordinary != nullptr ? Ordinary->OpenTier() : 0, 2);
 
-	AddInfo(FString::Printf(TEXT("PRACTICE: campaign tier 1, boss tier 4: open %d, %.0f road day(s); campaign tier 3, boss "
-								 "tier 1: open %d, %.0f road day(s)"),
+	AddInfo(FString::Printf(TEXT("PRACTICE: campaign tier 1, boss tier 4: open %d, %.2f off a fallen city; campaign tier 3, boss "
+								 "tier 1: open %d, %.2f off a fallen city"),
 							OpenAgainstAHighBoss, RoadsAgainstAHighBoss, OpenAgainstALowBoss, RoadsAgainstALowBoss));
 	return true;
 }
@@ -1136,70 +1131,6 @@ bool FCataclysmEmpireTreeCirclesHuntingGroundsTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("HUNTING GROUNDS BY TIER: share %.3f before the rule, %.3f at tier 1, %.3f at tier 2, %.3f at "
 								 "tier 3; of 400 enemies %d are Common without the node and %d at tier 3, %d raised"),
 							ShareOfBefore, ShareAt[1], ShareAt[2], ShareAt[3], PlainCommons, RaisedCommons, Higher));
-	return true;
-}
-
-/**
- * A LOADED RUN'S DUNGEONS FOLLOW THE TREE THE CHARACTER HOLDS NOW, since 2026-12-31: a run saved while the tree added 20
- * floors, loaded after the respec, has its 28-floor dungeon back at the 8 it was rolled with. Under Deep Boring's ten
- * points it has 18, and a load that finds the same tree changes nothing.
- */
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeCirclesLoadedDungeonsTest,
-	"Cataclysm.EmpireTreeCircles.ALoadedRunsDungeonsFollowTheTreeHeldNow",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmEmpireTreeCirclesLoadedDungeonsTest::RunTest(const FString&)
-{
-	using namespace CataclysmEmpireTreeCirclesTest;
-
-	FCirclesScene Scene = MakeScene();
-	ON_SCOPE_EXIT
-	{
-		if (Scene.World)
-		{
-			Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false);
-		}
-	};
-	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable() && Scene.Run->Map != nullptr))
-	{
-		return false;
-	}
-	Scene.PlayAtTier(1);
-	Scene.Run->Dungeons.Empty();
-	Scene.Run->Clock->Timers.Empty();
-	FCataclysmDungeon Saved;
-	Saved.DungeonId = 930;
-	Saved.CityId = Scene.Run->Map->Cities[0].CityId;
-	Saved.Floors = 28;
-	Saved.UpgradeFloors = 20;
-	Saved.WalkDays = 28.0f;
-	Saved.ResolveDays = 55.0f;
-	Scene.Run->Dungeons.Add(Saved);
-	Scene.Run->Clock->AddDungeon(Saved.DungeonId, Saved.Floors);
-	Scene.Run->Clock->SetResolveDays(Saved.DungeonId, Saved.ResolveDays);
-
-	const auto Load = [&Scene]()
-	{
-		UCataclysmGameInstance::HandEmpireTreeBonusesToALoadedRun(Scene.World);
-		return Scene.Run->FindDungeon(930)->Floors;
-	};
-	const int32 NoTree = Load();
-	const float Days = Scene.Run->Clock->FindTimer(930)->ResolveDays;
-	FCataclysmPassiveAllocation Spent;
-	Spent.Add(FName(TEXT("basic_0000002g")), 10); // Deep Boring, +1 floor a point.
-	Scene.State->SetOwnEmpireTree(/*Banked*/ 0.0, Spent);
-	const int32 DeepBoring = Load();
-	const int32 Again = Load();
-	const FString Line = FCataclysmPlayLoopLog::DungeonsFollowedLine(Scene.Run, {930});
-
-	AddInfo(FString::Printf(TEXT("LOADED: 28 floors saved, %d without the tree (%.0f days), %d under Deep Boring, %d again; %s"),
-							NoTree, Days, DeepBoring, Again, *Line));
-	TestEqual(TEXT("**the 20 floors of the tree it was saved under are gone**"), NoTree, 8);
-	TestEqual(TEXT("and its timer is an 8-floor dungeon's"), Days, 23.0f);
-	TestEqual(TEXT("Deep Boring's ten are on it"), DeepBoring, 18);
-	TestEqual(TEXT("and once"), Again, 18);
-	TestTrue(TEXT("the log names it and its floors"),
-			 Line.StartsWith(TEXT("1 standing dungeon follows the upgrades held now: 930 has 18 floors and ")));
 	return true;
 }
 

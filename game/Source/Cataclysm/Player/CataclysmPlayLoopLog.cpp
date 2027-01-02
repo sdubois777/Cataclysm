@@ -81,7 +81,7 @@ FString FCataclysmPlayLoopLog::DungeonLine(const UCataclysmEmpireRun* Run, int32
 		: FString::Printf(TEXT("%.0f days until it bites"), Run->Clock->DaysUntilResolveFor(DungeonId));
 
 	TArray<FString> Modifiers;
-	for (const FName Key : Dungeon->Modifiers)
+	for (const FName Key : Run->ModifiersCarriedBy(DungeonId)) // The Collector's Decree's one more among them.
 	{
 		Modifiers.Add(UCataclysmDungeonModifierTable::NameOf(Key));
 	}
@@ -416,23 +416,6 @@ FString FCataclysmPlayLoopLog::TreeRespecLine(int32 PointsBack, double Banked, i
 		TEXT("respecced the empire upgrade tree: %d point%s back, %s points banked; it cost %d days, day %d to day %d"),
 		PointsBack, PointsBack == 1 ? TEXT("") : TEXT("s"),
 		*UCataclysmEmpireMapLayout::EmpirePointsText(Banked), Days, DayFrom, DayTo);
-}
-
-FString FCataclysmPlayLoopLog::DungeonsFollowedLine(const UCataclysmEmpireRun* Run, const TArray<int32>& DungeonIds)
-{
-	TArray<FString> Each;
-	for (const int32 DungeonId : DungeonIds)
-	{
-		const FCataclysmDungeon* Dungeon = Run != nullptr ? Run->FindDungeon(DungeonId) : nullptr;
-		if (Dungeon != nullptr)
-		{
-			Each.Add(FString::Printf(TEXT("%d has %d floors and %.0f days left"), DungeonId, Dungeon->Floors,
-									 Run->Clock != nullptr ? Run->Clock->DaysUntilResolveFor(DungeonId) : -1.0f));
-		}
-	}
-	return FString::Printf(TEXT("%d standing dungeon%s follow%s the upgrades held now: %s"), Each.Num(),
-						   Each.Num() == 1 ? TEXT("") : TEXT("s"), Each.Num() == 1 ? TEXT("s") : TEXT(""),
-						   *FString::Join(Each, TEXT(", ")));
 }
 
 FString FCataclysmPlayLoopLog::PassivePointLine(const FString& Node, const FString& Tree, int32 Points,

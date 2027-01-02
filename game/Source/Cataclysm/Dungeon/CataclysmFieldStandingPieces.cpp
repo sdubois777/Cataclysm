@@ -2,6 +2,7 @@
 
 #include "Dungeon/CataclysmFieldStandingPieces.h"
 
+#include "Dungeon/CataclysmCommandersField.h"
 #include "Dungeon/CataclysmFieldPieces.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
 #include "Dungeon/CataclysmFloorPlan.h"
@@ -62,13 +63,13 @@ namespace CataclysmFieldStandingPieces
 			return Found ? static_cast<int32>(Found - &Rows[0]) : INDEX_NONE;
 		}
 
-		void Put(int32 Row, const FVector& Where, double Yaw, bool bOnABank = false)
+		void Put(int32 Row, const FVector& Where, double Yaw, bool bOnABank = false, double Scale = 1.0)
 		{
 			if (Row != INDEX_NONE)
 			{
 				FCataclysmFieldStood One;
 				One.Row = Row;
-				One.Place = FTransform(FRotator(0.0, Yaw, 0.0), Where, FVector(1.0, 1.0, 1.0));
+				One.Place = FTransform(FRotator(0.0, Yaw, 0.0), Where, FVector(Scale, Scale, Scale));
 				One.bOnABank = bOnABank;
 				Made.Pieces.Add(One);
 			}
@@ -176,7 +177,7 @@ namespace CataclysmFieldStandingPieces
 						bStakes = Chance(0.3f);
 					}
 				}
-				for (const int32 Way : Trench.Ways)
+				for (const int32 Way : Trench.WaysOver())
 				{
 					const double Middle = Way + 0.5 * FCataclysmFieldMaker::WayWide;
 					if (KindAt(FIntPoint(Trench.X, Way)) == ECell::Boards)
@@ -211,8 +212,30 @@ namespace CataclysmFieldStandingPieces
 			return Least;
 		}
 
+		/** The bank of a pit that one walks into, from its outer foot to `Thick` inside: bodies stop at it, shots pass over it. */
+		void BlockTheBank(const FVector& Middle, double Thick)
+		{
+			constexpr double Out = 0.5 * CellCm * FCataclysmFieldMaker::PitSide, Half = 0.5 * FCataclysmSiege::GapCm;
+			const double In = Out - Thick;
+			const auto Side = [&](double FromX, double ToX, double FromY, double ToY)
+			{
+				FCataclysmFieldSolid Solid;
+				Solid.Kind = ECell::Pit;
+				Solid.Foot = Middle + FVector(0.5 * (FromX + ToX), 0.5 * (FromY + ToY), 0.0);
+				Solid.Size = FVector(ToX - FromX, ToY - FromY, 75.0);
+				Solid.bOnWalkedGround = true;
+				Made.Blocked.Add(Solid);
+			};
+			Side(In, Out, -Out, Out);
+			Side(-Out, In, -Out, -In);
+			Side(-Out, In, In, Out);
+			Side(-Out, -In, -In, -Half);
+			Side(-Out, -In, Half, In);
+		}
+
 		void SetTheEngines()
 		{
+			const bool bToBeDestroyed = Plan.Field.Siege == ECataclysmSiegePart::Weapons;
 			// EACH KIND ONCE, in an order of this floor's own.
 			TArray<FString> Names = {TEXT("bombard"), TEXT("catapult"), TEXT("ram"), TEXT("trebuchet")};
 			for (int32 Left = Names.Num() - 1; Left > 0; --Left)
@@ -221,6 +244,15 @@ namespace CataclysmFieldStandingPieces
 				const FString Kept = Names[Left];
 				Names[Left] = Names[Other];
 				Names[Other] = Kept;
+			}
+			if (bToBeDestroyed)
+			{
+				// WHAT WAR'S SIEGE HAS TO BE DESTROYED: no ram, and one of the three twice.
+				const TArray<ECataclysmSiegeWeapon> Weapons = FCataclysmSiege::WeaponsFor(Plan.Seed);
+				for (int32 Pit = 0; Pit < Names.Num(); ++Pit)
+				{
+					Names[Pit] = FCataclysmSiege::PieceName(Weapons[Pit]);
+				}
 			}
 			const auto MiddleOf = [this](const FIntRect& Pit) { return At(0.5 * (Pit.Min.X + Pit.Max.X), 0.5 * (Pit.Min.Y + Pit.Max.Y)); };
 			const int32 Pits = FMath::Min(Plan.Field.Pits.Num(), Names.Num());
@@ -233,7 +265,8 @@ namespace CataclysmFieldStandingPieces
 					int32 Better = INDEX_NONE;
 					for (int32 Other = 0; Other < Pits; ++Other)
 					{
-						Better = FromTheWay(Tall, MiddleOf(Plan.Field.Pits[Other])) >= FCataclysmFieldStanding::TrebuchetFromTheWayCm ? Other : Better;
+						// NOT ONE WHERE A TREBUCHET STANDS ALREADY: the siege can have two.
+						Better = Names[Other] != TEXT("trebuchet") && FromTheWay(Tall, MiddleOf(Plan.Field.Pits[Other])) >= FCataclysmFieldStanding::TrebuchetFromTheWayCm ? Other : Better;
 					}
 					if (Better == INDEX_NONE)
 					{
@@ -245,10 +278,24 @@ namespace CataclysmFieldStandingPieces
 						Names[Better] = Names[Pit];
 						Names[Pit] = Kept;
 					}
-					break;
 				}
 			}
-			for (int32 Pit = 0; Pit < Pits; ++Pit)
+			for (int32 Pit = 0; Pit < Pits && bToBeDestroyed; ++Pit)
+			{
+				const FVector Middle = MiddleOf(Plan.Field.Pits[Pit]);
+				FCataclysmFieldWeapon& Weapon = Made.Weapons.AddDefaulted_GetRef();
+				Weapon.Kind = Names[Pit] == TEXT("trebuchet") ? ECataclysmSiegeWeapon::Trebuchet : Names[Pit] == TEXT("catapult") ? ECataclysmSiegeWeapon::Catapult : ECataclysmSiegeWeapon::Bombard;
+				const bool bTall = Weapon.Kind == ECataclysmSiegeWeapon::Trebuchet;
+				Weapon.Where = Middle;
+				Made.Engines.Add(Named(*Names[Pit]));
+				// WHERE ONE SEES THE BANK BEGIN, a hand before its foot. `CataclysmFieldTraces` heaps it up as thick.
+				BlockTheBank(Middle, FCataclysmFieldStanding::OpenBankThickCm(bTall) - 20.0);
+				for (const double Across : {-341.0, -258.0, -175.0, 175.0, 258.0, 341.0})
+				{
+					Put(OneOf(EKind::Basket, 0, 0), Middle + FVector(600.0 - 0.48 * FCataclysmFieldStanding::OpenBankThickCm(bTall) + Luck.FRandRange(-6.0f, 6.0f), Across, -5.0), Luck.FRandRange(0.0f, 360.0f), true);
+				}
+			}
+			for (int32 Pit = 0; Pit < Pits && !bToBeDestroyed; ++Pit)
 			{
 				const FIntRect& Cells = Plan.Field.Pits[Pit];
 				const FVector Middle = MiddleOf(Cells);
@@ -369,6 +416,36 @@ namespace CataclysmFieldStandingPieces
 			Made.FarEnd = At(Plan.Width - 1, Plan.Exit.Y + 0.5);
 			Put(OneOf(EKind::FarEnd, 0, 0), Made.FarEnd, 0.0);
 		}
+
+		/** What is the Siege Commander's own: the flags along his strips, and behind the trench his standard and the great weapon. NONE OF IT STOPS A BODY. */
+		void SetTheCommandersOwn()
+		{
+			using Field = FCataclysmCommandersField;
+			const FIntRect Open = Field::OpenGround();
+			constexpr int32 CellsInAStrip = Field::Across / FCataclysmCommanderGround::Strips;
+			for (int32 Border = 1; Border < FCataclysmCommanderGround::Strips; ++Border)
+			{
+				for (int32 Flag = 0; Flag < Field::FlagsInARow; ++Flag)
+				{
+					// IN A STRAIGHT ROW, each a little turned by the wind.
+					const FVector Where = At(Open.Min.X, Open.Min.Y + Border * CellsInAStrip) + FVector(Field::FirstFlagCm + Flag * Field::FlagsApartCm, 0.0, 0.0);
+					Put(Named((Flag + Border) % 2 == 0 ? TEXT("standard_1") : TEXT("standard_2")), Where, Luck.FRandRange(-14.0f, 14.0f), false, Field::FlagScale);
+				}
+			}
+			for (const int32 Border : {1, 2})
+			{
+				Put(Named(Border == 1 ? TEXT("standard_1") : TEXT("standard_2")), At(Open.Max.X + Field::StandardsBehindTheEnd, Open.Min.Y + Border * CellsInAStrip), Border == 1 ? -8.0 : 8.0);
+			}
+			// THE STANDARD ON THE HILL before the weapon's mouth, which looks back over the field.
+			const FIntRect Hill = Field::Hill();
+			Put(Named(TEXT("standard_2")), At(Hill.Min.X + 0.45, 0.5 * (Hill.Min.Y + Hill.Max.Y) - 0.75), 0.0, true, Field::HillStandardScale);
+			const FVector2D Weapon = Field::GreatWeapon();
+			Put(Named(TEXT("bombard")), At(Weapon.X, Weapon.Y), 180.0, false, Field::GreatWeaponScale);
+			for (const double Aside : {-1.0, 1.0})
+			{
+				Put(Named(TEXT("group_balls")), At(Weapon.X - 0.8, Weapon.Y + 1.6 * Aside), Luck.FRandRange(0.0f, 360.0f), false, 1.3);
+			}
+		}
 	};
 }
 
@@ -434,4 +511,8 @@ void CataclysmFieldStanding::SetThePiecesDown(const FCataclysmFloorPlan& Plan, F
 	Setter.DriveTheStakes();
 	Setter.RaiseThePalisade();
 	Setter.SetTheRest();
+	if (Plan.Field.bCommanders)
+	{
+		Setter.SetTheCommandersOwn();
+	}
 }

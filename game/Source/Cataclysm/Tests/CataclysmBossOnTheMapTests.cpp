@@ -702,11 +702,11 @@ bool FCataclysmBossOnTheMapArenaWordsTest::RunTest(const FString& Parameters)
 	const FString Brief = UCataclysmEmpireMapLayout::CataclysmDungeonBrief(Run);
 	AddInfo(FString::Printf(TEXT("ARENA WORDS: \"%s\" / \"%s\" / \"%s\""), *Death, *War, *Demonic));
 
-	TestTrue(TEXT("set-up: the Gatekeeper calls"), TheBossCalls(ECataclysmType::Death));
+	TestTrue(TEXT("set-up: Death's boss calls"), TheBossCalls(ECataclysmType::Death));
 	TestFalse(TEXT("set-up: the Psyker calls nothing"), TheBossCalls(ECataclysmType::Demonic));
 
-	TestEqual(TEXT("**the first arena: the Gatekeeper, and what Death's dungeons gave it**"), Death,
-			  FString::Printf(TEXT("Arena 1, Gatekeeper (%s), ability level 3: health +15%% from 7 Elite dungeons; 1 more "
+	TestEqual(TEXT("**the first arena: The Cursed Abomination in its full form, and what Death's dungeons gave it**"), Death,
+			  FString::Printf(TEXT("Arena 1, The Cursed Abomination in its full form (%s), ability level 3: health +15%% from 7 Elite dungeons; 1 more "
 								   "headstone at the start, and 1 more Risen at once, from 5 Horde dungeons; 3 Volatile "
 								   "dungeons, one more enemy modifier at 4."),
 							  *NameOf(ECataclysmType::Death)));
@@ -1049,8 +1049,9 @@ bool FCataclysmBossOnTheMapArenaLevelTest::RunTest(const FString& Parameters)
 	const FString War = UCataclysmEmpireMapLayout::ArenaBossLine(Run, 1);
 	AddInfo(FString::Printf(TEXT("ARENA LEVEL: \"%s\" / \"%s\""), *Death, *War));
 
+	// ITS NAME IS THE LAYOUT'S: "The Cursed Abomination in its full form", as the test of the first arena's whole line reads it.
 	TestTrue(TEXT("**Death's ten are ability level 2, after its name**"),
-			 Death.StartsWith(FString::Printf(TEXT("Arena 1, Gatekeeper (%s), ability level 2: "),
+			 Death.StartsWith(FString::Printf(TEXT("Arena 1, The Cursed Abomination in its full form (%s), ability level 2: "),
 											  *NameOf(ECataclysmType::Death))));
 	TestTrue(TEXT("**and its 8 Horde are headstones and Risen**"),
 			 Death.Contains(TEXT("; 2 more headstones at the start, and 2 more Risen at once, from 8 Horde dungeons")));

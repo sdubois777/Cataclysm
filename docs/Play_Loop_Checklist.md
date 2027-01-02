@@ -56,7 +56,7 @@ capital with the days away shown, a second walk ended by a death, and a Continue
 ### 3. The capital opens, with the empire map
 
 - **On screen:** a nearly empty level, and the empire map open over it. The map's status line begins "Day 0", says
-  "12 dungeons standing", with how many of them are Quest dungeons in brackets when any is, such as "(2 Quest)"
+  "24 dungeons standing", with how many of them are Quest dungeons in brackets when any is, such as "(2 Quest)"
   (issue #2800), and ends with the gold balance, "0 gold" for a new lethality mode. Each city's box shows its tier and the share of its defence left, "Outpost 100%".
   **M** closes the map and opens it again.
 - **The new character is level 1, with no experience.** Close the map with **M** and look at the bottom-left corner:
@@ -67,7 +67,7 @@ capital with the days away shown, a second walk ended by a death, and a Continue
   yet**, so floor 1 may be too hard; note how it goes.
 - **In the log:** one line for the capital, then one `standing:` line for each dungeon:
 
-  `PLAY LOOP: in the capital on day 0, tier 1: 12 dungeons standing, 0 cities fallen; level 1, 0 experience into it`
+  `PLAY LOOP: in the capital on day 0, tier 1: 24 dungeons standing, 0 cities fallen; level 1, 0 experience into it`
 
   `PLAY LOOP: standing: dungeon 3, the Horde dungeon on Outpost (-3,0): 12 floors, 9 days until it bites, modifiers Brand of the Aggressor, Hard Mode`
 
@@ -266,12 +266,6 @@ The days away are the two numbers after "while away, days": 12 days in the examp
   When a dungeon's timer runs out within the respec's days, the first press says which, the city it hits and the
   day, under the branch ("Within 5 days, 1 dungeon's timer runs out: ..."), and the second says what the days did
   ("Meanwhile, days 20 to 25: dungeons resolved: ...").
-
-- **Dungeons already on the map change with the tree** (2026-12-31). When a point you buy or a respec changes how many
-  floors dungeons have, or a run is loaded whose dungeons were made under another tree, the map shows the new floors and
-  days at once, and the log names each dungeon that changed by its number. The run's first seconds may say it too:
-
-  `PLAY LOOP: 2 standing dungeons follow the upgrades held now: 3 has 12 floors and 41 days left, 7 has 9 floors and 30 days left`
 
 - **A centre capstone's choice is not reached in one session**: the first, Foundations of the Empire, opens at 25
   points spent in the tree. When it has, click it in the fifth list entry, "The centre", then one of the three options

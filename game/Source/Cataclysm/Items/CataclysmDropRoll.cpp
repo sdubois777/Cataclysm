@@ -634,7 +634,7 @@ float UCataclysmDropRoll::GoldPileMean(const UDataTable* GoldTable, int32 Diffic
 		return 0.0f;
 	}
 
-	// LINEAR IN THE FLOOR, so floor 26 holds twice floor 1 at +4% a floor: a deeper dungeon pays more, as depth and
+	// LINEAR IN THE FLOOR, so floor 11 holds twice floor 1 at +10% a floor: a deeper dungeon pays more, as depth and
 	// reward are one axis in this design. Floor 0 or below is "no dungeon", which is floor 1.
 	const int32 Deeper = FMath::Max(1, Floor) - 1;
 	return FMath::Max(0.0f, Row->GoldPerPile) * (1.0f + FMath::Max(0.0f, Row->MorePerFloor) * static_cast<float>(Deeper));
@@ -944,9 +944,9 @@ ECataclysmRarity UCataclysmDropRoll::RollRarityAtLeast(const UDataTable* GearRar
 		Reachable += Shares[Rung];
 	}
 	// EVERY RUNG HAS A SHARE ABOVE 0, so `Reachable` does too. Under the hard cap of issue #2853 a `Lowest` above the
-	// tier's cap had none, and the High Roller's Legendary at tiers 1 and 2 was given exactly, the owner's exception of
+	// tier's cap had none, and a Legendary asked for at tiers 1 and 2 was given exactly, the owner's exception of
 	// 2026-11-24 "Exception: exactly Legendary (Recommended)". That exception lapsed with the cap on 2026-12-16 (the
-	// coordinating session's ruling): the node rolls Legendary or rarer at every tier.
+	// coordinating session's ruling): a lowest rarity is that one or rarer at every tier.
 
 	// ONE DRAW, rarest last: the rung whose running share first passes it.
 	const float Draw = Stream.FRand() * Reachable;
@@ -2609,8 +2609,8 @@ bool UCataclysmDropRoll::RollItem(const UDataTable* BaseTable,
 		return false;
 	}
 
-	// THE RARITY IS ROLLED FIRST AND THE CONTENTS FOLLOW FROM IT. From a lowest rarity when one is given, which only The
-	// High Roller's extra item gives (issue #2741 slice 5b); everything after takes the rarity as it does for any drop.
+	// THE RARITY IS ROLLED FIRST AND THE CONTENTS FOLLOW FROM IT. From a lowest rarity when one is given, as Clean Sweep's
+	// item gives Superb (2027-01-01); everything after takes the rarity as it does for any drop.
 	//
 	// AT THE RARITY TIER, which is the difficulty tier unless one is given: the next tier's on a Cow Level
 	// (`RarityTierFor`, the owner's ruling of 2026-12-04). Nothing below this line reads it; the affix cap and

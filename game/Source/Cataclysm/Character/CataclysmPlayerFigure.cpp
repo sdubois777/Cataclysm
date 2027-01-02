@@ -656,6 +656,15 @@ namespace CataclysmPlayerFigure
 			return true;
 		}
 
+		/** Tells a mesh its condition, and the engine only where that is another than before. */
+		void KeptAs(UPrimitiveComponent& Mesh, const float Condition)
+		{
+			if (!FMath::IsNearlyEqual(ConditionOf(Mesh), Condition, 1.0e-4f))
+			{
+				Mesh.SetCustomPrimitiveDataFloat(ConditionIndex, 1.0f + FMath::Clamp(Condition, 0.0f, 1.0f));
+			}
+		}
+
 		/** Whether a material is one a row covers skin in. */
 		bool IsACover(const UMaterialInterface* const Material)
 		{
@@ -736,6 +745,7 @@ namespace CataclysmPlayerFigure
 				{
 					continue;
 				}
+				KeptAs(*Part, Row == Worn.In[Index] ? Worn.Condition[Index] : AsMade);
 				Hidden |= Row->Hides;
 				Head = FMath::Max(Head, Row->Head);
 				// A COVER WHOSE FILE IS MISSING LEAVES THE SKIN: never a hole one looks into.
@@ -846,6 +856,7 @@ namespace CataclysmPlayerFigure
 		{
 			USkeletalMeshComponent* const Made = NewObject<USkeletalMeshComponent>(&On);
 			Made->ComponentTags = Like.ComponentTags;
+			KeptAs(*Made, ConditionOf(Like)); // A copy's gear is as worn as the gear it copies.
 			Made->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Made->SetGenerateOverlapEvents(false);
 			Made->SetCanEverAffectNavigation(false);
@@ -953,14 +964,94 @@ namespace CataclysmPlayerFigure
 		return nullptr;
 	}
 
-	FWorn WornOf(const TConstArrayView<FName> Bases)
+	float ConditionFor(const ECataclysmRarity Quality)
+	{
+		switch (Quality)
+		{
+		case ECataclysmRarity::Everyday:
+			return 0.0f;
+		case ECataclysmRarity::Quality:
+			return 0.25f;
+		case ECataclysmRarity::Superb:
+			return 0.5f;
+		case ECataclysmRarity::Masterful:
+			return 0.8f;
+		default:
+			return 1.0f;
+		}
+	}
+
+	float ConditionOfItem(const FCataclysmItem& Item)
+	{
+		ECataclysmRarity Quality = ECataclysmRarity::Everyday;
+		for (int32 Affixes = Item.Affixes.Num(); Affixes >= 0; --Affixes)
+		{
+			if (UCataclysmItemValues::RarityOf(Item.EnchantmentCount, Affixes, Quality))
+			{
+				return ConditionFor(Quality);
+			}
+		}
+		return Item.EnchantmentCount > 0 ? 1.0f : AsMade;
+	}
+
+	void MakeOfCondition(FCataclysmItem& Item, const float Condition)
+	{
+		ECataclysmRarity Nearest = ECataclysmRarity::Everyday;
+		for (const ECataclysmRarity Quality : {ECataclysmRarity::Quality, ECataclysmRarity::Superb, ECataclysmRarity::Masterful, ECataclysmRarity::Legendary})
+		{
+			if (FMath::Abs(ConditionFor(Quality) - Condition) < FMath::Abs(ConditionFor(Nearest) - Condition))
+			{
+				Nearest = Quality;
+			}
+		}
+		Item.EnchantmentCount = UCataclysmItemValues::EnchantmentsFor(Nearest);
+		Item.Affixes.SetNum(UCataclysmItemValues::AffixSlotsFor(Nearest));
+	}
+
+	TArray<FWornBase> WornBasesFrom(const FString& Said, const float Otherwise)
+	{
+		TArray<FString> Each;
+		Said.ParseIntoArray(Each, TEXT(","));
+		TArray<FWornBase> Bases;
+		for (const FString& One : Each)
+		{
+			FString Base;
+			FString Condition;
+			const bool bTold = One.Split(TEXT("@"), &Base, &Condition);
+			Bases.Emplace(FName(*(bTold ? Base : One).TrimStartAndEnd()), bTold ? FMath::Clamp(FCString::Atof(*Condition), 0.0f, 1.0f) : Otherwise);
+		}
+		return Bases;
+	}
+
+	float ConditionOf(const UPrimitiveComponent& Mesh)
+	{
+		const TArray<float>& Told = Mesh.GetCustomPrimitiveData().Data;
+		return Told.IsValidIndex(ConditionIndex) && Told[ConditionIndex] >= 1.0f ? Told[ConditionIndex] - 1.0f : AsMade;
+	}
+
+	void KeepLike(const AActor& Owner, const USkeletalMeshComponent& Body, const AActor& LikesOwner, const USkeletalMeshComponent& Like)
+	{
+		for (int32 Index = 0; Index < static_cast<int32>(EWornSlot::Count); ++Index)
+		{
+			const EWornSlot Slot = static_cast<EWornSlot>(Index);
+			USkeletalMeshComponent* const Piece = WornIn(Owner, Body, Slot);
+			const USkeletalMeshComponent* const Theirs = Piece ? WornIn(LikesOwner, Like, Slot) : nullptr;
+			if (Theirs)
+			{
+				KeptAs(*Piece, ConditionOf(*Theirs));
+			}
+		}
+	}
+
+	FWorn WornOf(const TConstArrayView<FWornBase> Bases)
 	{
 		FWorn Worn;
-		for (const FName Base : Bases)
+		for (const FWornBase& One : Bases)
 		{
-			if (const FWornMesh* const Piece = ShownFor(Base))
+			if (const FWornMesh* const Piece = ShownFor(One.Base))
 			{
 				Worn.In[static_cast<int32>(Piece->Slot)] = Piece;
+				Worn.Condition[static_cast<int32>(Piece->Slot)] = One.Condition;
 			}
 		}
 		// THE SHORT HANDWRAPS END INSIDE THE COAT'S CUFFS: without that coat the long pair. What a base shows does not know what else is worn, the figure does.
@@ -972,15 +1063,15 @@ namespace CataclysmPlayerFigure
 		return Worn;
 	}
 
-	TArray<FName> BasesWornBy(const UCataclysmEquipmentComponent* const Equipment)
+	TArray<FWornBase> BasesWornBy(const UCataclysmEquipmentComponent* const Equipment)
 	{
-		TArray<FName> Bases;
+		TArray<FWornBase> Bases;
 		for (const ECataclysmGearSlot Slot : {ECataclysmGearSlot::Head, ECataclysmGearSlot::Shoulders, ECataclysmGearSlot::Chest, ECataclysmGearSlot::Gloves,
 											  ECataclysmGearSlot::Belt, ECataclysmGearSlot::Pants, ECataclysmGearSlot::Boots})
 		{
 			if (const FCataclysmItem* const Item = Equipment ? Equipment->EquippedAt(Slot) : nullptr)
 			{
-				Bases.Add(Item->Base);
+				Bases.Emplace(Item->Base, ConditionOfItem(*Item));
 			}
 		}
 		return Bases;

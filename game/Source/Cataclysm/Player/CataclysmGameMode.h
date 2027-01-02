@@ -327,6 +327,9 @@ public:
 	 */
 	virtual int32 RunTotalFloors() const { return 1; }
 
+	/** How many of those are one floor to the Enemy Score: two of a Horde's waves. */
+	virtual int32 RunWavesAFloor() const { return 1; }
+
 	/**
 	 * Which kind of dungeon the fight is in, and what that dungeon does
 	 * differently.
@@ -364,6 +367,10 @@ public:
 	 * being true with the first rule of issue #41.
 	 */
 	virtual float RunModifierScore() const { return 0.0f; }
+
+	/** How much stronger the empire tree makes the dungeon being walked, in shares of the tier's width: Architect of Greed.
+	 *  Nought without a dungeon of the empire. 2027-01-01. */
+	virtual float RunStrongerByTierShare() const { return 0.0f; }
 
 	/**
 	 * The ring the dungeon being walked was rolled on, which moves a creature's damage at difficulty tier 1: 0.05 on an

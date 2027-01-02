@@ -175,7 +175,7 @@ def test_every_edge_is_carried_with_its_requirement(tree, edge_rows) -> None:
     was never a rule. On 2026-12-09 the file held 159 nodes, 20 of them roots (no
     edge into them) and 19 with two parents, so 159 - 20 + 19 = 158 edges: one
     fewer than the nodes only because 20 and 19 differ by one. The owner's second
-    route to Exclusionary Mapping, from Bounty, made it the twentieth node with two
+    route to Exclusionary Mapping (Lessons of War since 2027-01-01), from Bounty, made it the twentieth node with two
     parents. The two checks below hold whatever the tree's size.
     """
     node_ids = {node["id"] for node in tree["nodes"]}
@@ -225,7 +225,8 @@ def test_every_identifier_that_names_a_branch_agrees(node_rows) -> None:
     # A check that read no row would pass on any branch at all. 64 of the 159
     # identifiers named a branch, counted on 2026-11-18; 66 since 2026-12-06,
     # when Overclock and Temporal Mastery (basic_0000002m and basic_0000002r)
-    # became Charted Shortcuts and Collapsed Passages on the keys
+    # became Charted Shortcuts and Collapsed Passages (Hunting Grounds and
+    # Lords of the Deep since) on the keys
     # basic_expl_t3g and basic_expl_t4f.
     assert checked == 66
 
@@ -316,8 +317,8 @@ def test_a_built_node_names_one_of_the_thirteen_slices_or_the_dismantling_issue_
     # forge craft's affixes (2026-11-25). 15 IS ITS SLICE C6: Ancient Techniques and Residue Protocols (2026-11-25). AND
     # ISSUE #2848, whose slice S2 built the two dismantle nodes outside #2741's slices (2026-11-22), AND ISSUE #2897,
     # whose Exalted item empire tree slices 6 and 7 built for Flawless Production and Residue Mastery (2026-12-17). AND ISSUE
-    # #2846, the loot filter, whose keystone Auto-Loot was built on 2026-12-30.
-    assert set(gen.EMPIRE_TREE_BUILT.values()) == {3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 2846, 2848, 2897}
+    # #2846, the loot filter, whose keystone Auto-Loot was built on 2026-12-30. 16 IS THE OWNER'S NEW PASSIVES of 2027-01-01.
+    assert set(gen.EMPIRE_TREE_BUILT.values()) == {3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 2846, 2848, 2897}
 
 
 def test_the_points_that_can_be_bought_and_the_points_that_wait(node_rows) -> None:
@@ -377,7 +378,13 @@ def test_the_points_that_can_be_bought_and_the_points_that_wait(node_rows) -> No
     same day) built Rough Draft's 8 back into slice 14 with the slot of its
     own its affix needs, and Flawless Production's 25 and Residue Mastery's
     10, which waited on the Exalted item, numbered for issue #2897. 2026-12-30 built
-    Auto-Loot's 1, which waited on a loot filter, numbered for issue #2846."""
+    Auto-Loot's 1, which waited on a loot filter, numbered for issue #2846.
+    2027-01-01 gave thirteen nodes and The Collector's Decree other effects,
+    numbered 16: out of slice 4 the 81 points of Deep Boring, Architect of Greed,
+    Collapsed Passages, Infinite Depths, Architectural Insight, Opportunist and
+    Tactical Entry, out of slice 5 the 12 of Exclusionary Mapping, Quality over
+    Quantity and The High Roller, and the 3 of the three stash keystones, which
+    nothing waits on any more."""
     points = collections.Counter()
     options = collections.Counter()
     for row in node_rows.values():
@@ -392,19 +399,20 @@ def test_the_points_that_can_be_bought_and_the_points_that_wait(node_rows) -> No
                or f"slice {gen.EMPIRE_TREE_BUILT[name]}"] += int(row["MaxPoints"])
 
     assert dict(points) == {
-        "slice 3": 315, "slice 4": 142, "slice 5": 172, "slice 6": 214,
+        "slice 3": 315, "slice 4": 61, "slice 5": 160, "slice 6": 214,
         "slice 7": 17, "slice 9": 21, "slice 2848": 11, "slice 11": 25, "slice 12": 31, "slice 13": 50,
         "slice 14": 58, "slice 15": 20, "slice 2897": 35, "slice 2846": 1,
+        "slice 16": 96,
         "market": 44, "gold cap": 25,
         "crafting station": 11, "double craft": 10, "item tier": 25,
         "crafted-affix mark": 1, "held-over residue": 1, "loot chest": 8,
-        "stash": 3, "modifier reroll": 3,
+        "modifier reroll": 3,
         "destroy upgrade": 1,
     }
-    assert sum(points[f"slice {n}"] for n in (3, 4, 5, 6, 7, 9)) == 881
+    assert sum(points[f"slice {n}"] for n in (3, 4, 5, 6, 7, 9, 16)) == 884
     # Imperial Prowess waited on a ruling until the project owner's of 2026-11-21; slice 8 builds it. The Soul Forge and
     # The Master Tinkerer waited on crafting until #47 slice F6 (2026-11-22), numbered 10.
-    assert dict(options) == {"slice 3": 3, "slice 4": 4, "slice 5": 1,
+    assert dict(options) == {"slice 3": 3, "slice 4": 3, "slice 5": 1, "slice 16": 1,
                              "slice 10": 2, "slice 6": 1, "slice 8": 1}
 
 
@@ -415,8 +423,6 @@ def test_the_points_that_can_be_bought_and_the_points_that_wait(node_rows) -> No
     ("Civil Defense", 3),
     ("Dungeon Mastery", 5),     # Q7: "dungeon type" is the design's four
     ("Bastion Spirit", 3),      # Q1: built, and capped in slice 3
-    ("Infinite Depths", 4),     # the owner: built as designed
-    ("Architectural Insight", 4),  # the owner's ruling 2: capped in slice 4
     ("Temporal Efficiency", 5),
     ("Golden Age", 3),
     # The owner's rulings of 2026-11-20, relayed by the coordinating session.
@@ -443,9 +449,6 @@ def test_a_ruled_node_is_built_in_its_slice(name, slice_) -> None:
 @pytest.mark.parametrize("name, system", [
     ("Scorched Earth", "destroy upgrade"),    # Q6
     ("Explorer Synergy", "double craft"),     # Q8: its cap waits on crafting; G4 (2026-11-25): on a double craft
-    ("Field Depot I", "stash"),               # Q4
-    ("Field Depot II", "stash"),
-    ("Field Depot III", "stash"),
 ])
 def test_a_ruled_node_is_refused_for_its_reason(name, system) -> None:
     assert gen.EMPIRE_TREE_REFUSED.get(name) == system

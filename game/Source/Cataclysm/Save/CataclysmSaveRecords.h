@@ -318,6 +318,10 @@ struct CATACLYSM_API FCataclysmSavedCreature
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bIsPanicked = false;
 
+	/** Whether it is one of those who stood on an army's floor of War's siege at the start. False in an older file. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bOfTheSiegesArmy = false;
+
 	/** Whether it came in a wave of a Hollow's seal, which counts how many of those are alive. False in an older file. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bFromAHollowsWave = false;
@@ -391,6 +395,15 @@ struct CATACLYSM_API FCataclysmSavedCreature
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bIsAVampireLord = false;
+
+	/** The empire tree's Marked Prey, and one that its Endless Ranks has stood up once (`ACataclysmEnemyCharacter::
+	 *  bIsMarkedPrey`, `bRoseOneRankHigher`), 2027-01-01. FALSE IS THE HONEST DEFAULT and NOT A SCHEMA VERSION BUMP: a file
+	 *  without them was written before there were any. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bIsMarkedPrey = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bRoseOneRankHigher = false;
 
 	/**
 	 * WHETHER IT IS ONE OF THE HORDE WAVE STILL ARRIVING OR LAST ARRIVED (`ACataclysmDungeonGameMode::CurrentWave`),
@@ -610,6 +623,11 @@ struct CATACLYSM_API FCataclysmSavedWalk
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	int32 PactsTaken = 0;
+
+	/** The floors of this dungeon left in time for the empire tree's Double Time, 2027-01-01. NOUGHT IS THE HONEST DEFAULT
+	 *  and NOT A SCHEMA VERSION BUMP: a file without it was written before the node did this. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 QuickFloors = 0;
 
 	/** Blood Debt: what has been paid. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
@@ -1051,6 +1069,15 @@ struct CATACLYSM_API FCataclysmSavedFloorRuleState
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	float FloorSecondsOnThisFloor = 0.0f;
 
+	/** Whether the empire tree's Clean Sweep has dropped this floor's item, and how many of its Endless Ranks' chances have
+	 *  been drawn here, 2027-01-01: without them a load would drop the item again and draw the chances over. THE DEFAULTS ARE
+	 *  HONEST and NOT A SCHEMA VERSION BUMP: a file without them was written before there were any. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bCleanSweepPaid = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 EndlessRanksAsked = 0;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bQuarantineBroken = false;
 
@@ -1251,6 +1278,16 @@ struct CATACLYSM_API FCataclysmSavedFloorRuleState
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	TArray<int32> RiftAltarsDestroyed;
+
+	/**
+	 * War's siege on this floor: how many its army had at the start, and the weapons destroyed, each by its gun pit's place in the
+	 * plan. Nought and empty in an older file, whose siege had neither. No version change. 2027-01-01.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	int32 SiegeArmyAtTheStart = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	TArray<int32> SiegeWeaponsDestroyed;
 
 	/**
 	 * A Hollow's seals on this floor, by the order they were placed in: the seconds each had been held, how many of its waves
@@ -1646,10 +1683,10 @@ struct CATACLYSM_API FCataclysmSavedFloor
 	 * Whether the floor is the dark floor a fall into a chasm leads to (`Void_Those_in_the_Dark`). Issues #1820
 	 * and #41, 2026-10-09.
 	 *
-	 * WHY `Floor` ALONE CANNOT SAY. The dark floor carries the number of the floor its stairs lead to, ten
+	 * WHY `Floor` ALONE CANNOT SAY. The dark floor carries the number of the floor its stairs lead to, two
 	 * deeper than the floor fallen from or the dungeon's final floor. So `Floor` on the dark floor and `Floor`
 	 * on the floor it leads to are one number, and without this a record made on the dark floor would read back
-	 * as the ordinary floor of that number: the ten floors gained and the dark floor skipped.
+	 * as the ordinary floor of that number: the two floors gained and the dark floor skipped.
 	 *
 	 * NOTHING READS IT BACK YET. Loading a save is not built (issue #753). Whoever builds it must put this and
 	 * `DarkFloorFellFrom` back on the dungeon game mode BEFORE the floor is built, because the dark floor is

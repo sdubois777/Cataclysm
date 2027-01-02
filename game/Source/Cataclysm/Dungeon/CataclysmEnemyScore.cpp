@@ -138,6 +138,11 @@ double UCataclysmEnemyScore::RarityWeight(int32 RarityStep)
 	return GRarityWeights[RarityStep];
 }
 
+int32 UCataclysmEnemyScore::ExperienceForAKill(const FCataclysmScoredFloor& Floor, int32 RarityStep)
+{
+	return JsRound(static_cast<double>(ScoreFor(Floor, RarityStep)) * ShortDungeonPay);
+}
+
 int32 UCataclysmEnemyScore::ScoreFor(const FCataclysmScoredFloor& Floor,
 									 int32 RarityStep)
 {
@@ -179,7 +184,8 @@ int32 UCataclysmEnemyScore::ScoreFor(const FCataclysmScoredFloor& Floor,
 
 	const double Score = Baseline + TypeBonus + SubBonus
 		+ Width * RarityWeight(RarityStep)
-		+ Procedural + DepthTension + static_cast<double>(Floor.ModifierScore);
+		+ Procedural + DepthTension + static_cast<double>(Floor.ModifierScore)
+		+ Width * static_cast<double>(Floor.StrongerByTierShare); // Architect of Greed, 2027-01-01: nought is the model.
 
 	return JsRound(Score);
 }
@@ -232,8 +238,10 @@ FCataclysmScoredFloor UCataclysmEnemyScore::FloorFor(
 		return Floor;
 	}
 
-	Floor.FloorNumber = Mode->RunFloorNumber();
-	Floor.TotalFloors = Mode->RunTotalFloors();
+	// TWO WAVES OF A HORDE ARE ONE FLOOR, as they are on the map: a Horde of 12 waves is as strong as a dungeon of 6 floors.
+	const int32 WavesAFloor = FMath::Max(1, Mode->RunWavesAFloor());
+	Floor.FloorNumber = FMath::DivideAndRoundUp(Mode->RunFloorNumber(), WavesAFloor);
+	Floor.TotalFloors = FMath::DivideAndRoundUp(Mode->RunTotalFloors(), WavesAFloor);
 	Floor.Type = Mode->RunDungeonType();
 	Floor.SubType = Mode->RunDungeonSubType();
 
@@ -260,6 +268,9 @@ FCataclysmScoredFloor UCataclysmEnemyScore::FloorFor(
 	// STILL ZERO FOR A FLOOR WITH NO EMPIRE BEHIND IT, which is a real answer
 	// and not a fallback: a flat addend of zero is exactly "no modifiers".
 	Floor.ModifierScore = Mode->RunModifierScore();
+
+	// AND HOW MUCH STRONGER THE EMPIRE TREE MAKES IT. 2027-01-01.
+	Floor.StrongerByTierShare = Mode->RunStrongerByTierShare();
 
 	return Floor;
 }
@@ -455,6 +466,7 @@ bool UCataclysmEnemyScore::FloorOfDungeon(const UCataclysmEmpireRun* Run, int32 
 	Out.TotalFloors = FMath::Max(1, Dungeon->Floors);
 	Out.FloorNumber = MiddleFloorOf(Out.TotalFloors);
 	Out.ModifierScore = Run->ModifierScoreCarriedBy(DungeonId);
+	Out.StrongerByTierShare = Run->TreeBonuses.DungeonsStrongerByTierShare;
 	Out.CityTier = Dungeon->CityTier;
 	return true;
 }

@@ -25,13 +25,13 @@
 ### Tier 1: Foundations of the Empire
 
 - **The Aegis of Hope:** Your Outposts have 50% increased defenses.
-- **The Delver:** Reduces the number of days it takes to clear a dungeon by **5**, to a minimum of **1**.
+- **The Delver:** **-10%** of dungeon run time.
 - **The Hoarder:** Magic Find is increased by **25%** and loot quantity by **100%**.
 
 ### Tier 2: The Edicts of Power
 
 - **The Sentinel:** All of your cities gain **10%** damage reduction against the Cataclysm type with the most dungeons in that city.
-- **The Collector's Decree:** Add 10 floors to all dungeons.
+- **The Collector's Decree:** Every dungeon has one more modifier, and its last boss drops twice as many items.
 - **The Soul Forge:** When improving the level of an item, you have a **15%** chance to increase its level by **2** instead of 1, up to the maximum of 10.
 
 ### Tier 3: The Imperial Vanguard
@@ -137,7 +137,7 @@ The final ability in each branch is a powerful capstone passive. These are not m
 
 *Focus: Spending gold to manipulate the clock and materials.*
 
-- **Salvage Rights (Max 20 pts):** Gain 50 Gold for every "Floor" cleared in a dungeon upon completion.
+- **Salvage Rights (Max 20 pts):** Gain 150 Gold for every "Floor" cleared in a dungeon upon completion.
 - **Thrifty (Max 25 pts):** Items in the Market cost 1% less gold per point.
 - **Wealth Interest (Max 10 pts):** Every 20 days, gain 0.5% interest on your total Gold Treasury, capped at 5,000 gold per tick.
 - **NOTABLE: Bribery:** Once per "Surge" cycle, you can spend a large Gold fee to reset a single dungeon resolution timer back to its maximum value.
@@ -162,37 +162,36 @@ The final ability in each branch is a powerful capstone passive. These are not m
 
 ### Tier 1: The Scout
 
-- **Pacing (Max 10 pts):** -1% of dungeon run time per point, multiplicative (Min run time capped at half of the dungeons floors).
+- **Pacing (Max 10 pts):** -1% of dungeon run time per point. Run time reductions add up, to half at most, and a walk is a whole number of days.
 - **Eyes of the Empire (Max 10 pts):** +5% Magic Find per point.
-- **NOTABLE: Fleet Footed:** -12% of dungeon run time, multiplicative.
-- **NOTABLE: Field Depot (Rank 1):** A Stash appears every 30 floors in dungeons.
-- **NOTABLE: Tactical Entry:** If a dungeon has 50 or more floors, the floors are halved. This takes effect before any of your modifiers to the number of floors. The Cataclysm boss dungeon is not halved.
+- **NOTABLE: Fleet Footed:** -10% of dungeon run time.
+- **NOTABLE: Marked Prey:** On every floor one Legendary enemy is marked on your map. It drops 2 more items.
 
 ### Tier 2: The Wayfinder
 
 - **Bounty (Max 15 pts):** +5% Loot Quantity per point.
-- **Exclusionary Mapping (Max 10 pts):** Gain +5% experience for every floor added to dungeons per point.
-- **Deep Boring (Max 10 pts):** +1 floors to dungeons per point.
+- **Lessons of War (Max 10 pts):** Enemies give +3% experience per point for each modifier they carry.
+- **Crowded Halls (Max 10 pts):** +2% enemies on every floor per point. The Hollow's waves and the last boss stay as they are.
 - **Gamble (Max 3 pts):** Every 20 days get one dungeon modifier reroll per point.
-- **NOTABLE: Efficiency Premium:** +5% Loot Quantity for every **Day** removed from a dungeon's default run time (capped at 50%).
-- **NOTABLE: Quality over Quantity:** +2% Magic Find for every Floor added to default dungeon depth.
-- **NOTABLE: Architectural Insight:** +1 floors to dungeons for every 10 points invested in the **Architect** branch.
+- **NOTABLE: Efficiency Premium:** +1% Loot Quantity for every 1% of run time removed (cap 50%).
+- **NOTABLE: Quality over Quantity:** 25% fewer enemies on every floor. Each gives 60% more experience and loot. The Hollow's waves and the last boss stay as they are.
+- **Architectural Insight (Max 10 pts):** Dungeons on a city give +1% Loot Quantity per point for each finished upgrade of that city.
 
 ### Tier 3: The Trailblazer
 
-- **Architect of Greed (Max 20 pts):** +1 floors to dungeons per point.
+- **Architect of Greed (Max 20 pts):** Every dungeon is 2% of a tier stronger per point: higher power score, stronger enemies, more experience. Its enemies drop 3% more loot per point.
 - **Hunting Grounds (Max 20 pts):** 2.5% of a dungeon's ordinary enemies per point become Elites, Legendaries or Heralds instead.
-- **NOTABLE: Field Depot (Rank 2):** A Stash appears every 15 floors.
+- **NOTABLE: Clean Sweep:** When 80% of a floor's enemies are dead, your map shows the rest. Kill them all and the floor drops a bonus item of Superb quality or better. In a Horde the last wave counts.
 - **NOTABLE: Temporal Efficiency:** Every 5 points invested in the **Artisan** branch increases loot quantity by 10%.
-- **NOTABLE: The High Roller:** For every 10 floors added to a dungeon, 5% chance Bosses drops an item of Legendary rarity or higher.
+- **NOTABLE: The High Roller:** One boss in three drops nothing. The other two drop twice as much.
 
 ### Tier 4: Master Explorer
 
-- **Collapsed Passages (Max 25 pts):** -1 floors to dungeons per point, to a minimum of half the dungeon's starting floors.
-- **Manifest Wealth (Max 25 pts):** +1% Magic Find per floor cleared in the current dungeon.
-- **NOTABLE: Field Depot (Rank 3):** A Stash appears every 5 floors.
+- **Lords of the Deep (Max 25 pts):** Every floor has a 2% chance per point to end with a boss. Not in Quest dungeons or Hordes.
+- **Manifest Wealth (Max 25 pts):** +3% Magic Find per floor cleared in the current dungeon.
+- **NOTABLE: Surveyor's Map:** The stairs of every floor are on your map from the start.
 - **DECISION NOTABLE: Auto-Seller:** Items hidden by your loot filter are automatically sold for 25% gold value **OR** **Auto-Shatter:** Items hidden by your loot filter are automatically converted into crafting materials upon drop. Infested items are left. The choice is made when Auto-Loot is bought and can be changed between dungeons (built 2026-12-30).
-- **NOTABLE: One-Day Specialist:** If run time reduced to half of the dungeons floors, all Explorer Loot modifiers doubled for that dungeon.
+- **NOTABLE: One-Day Specialist:** If a dungeon's run time is reduced to half its floors in days, rounded up, all Explorer loot modifiers are doubled in that dungeon.
 - **NOTABLE: Sovereign's Haste:** Gain 2% additional experience per point per active Cataclysm.
 
 ## Artisan Quadrant

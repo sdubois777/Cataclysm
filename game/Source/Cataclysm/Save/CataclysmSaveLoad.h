@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Character/CataclysmPlayerFigure.h"
 #include "Save/CataclysmSavePartition.h"
 
 class ACataclysmPlayerCharacter;
@@ -76,8 +77,14 @@ struct CATACLYSM_API FCataclysmLoadReport
 	 */
 	bool bStartedOnAHollowsNewFloor = false;
 
-	/** Either of the two above: the floor resumed is not the floor saved. */
-	bool OnAnotherFloor() const { return bStartedAtTheFirstArena || bStartedOnAHollowsNewFloor; }
+	/** The same of a Quest dungeon of War saved before it was the siege (`UCataclysmEmpireRun::GiveOldSiegesEightFloors`). 2027-01-01. */
+	bool bStartedOnASiegesNewFloor = false;
+
+	/** Either of these two: the floor resumed is the one the conversion found for the saved one. */
+	bool OnAConvertedFloor() const { return bStartedOnAHollowsNewFloor || bStartedOnASiegesNewFloor; }
+
+	/** Any of the three above: the floor resumed is not the floor saved. */
+	bool OnAnotherFloor() const { return bStartedAtTheFirstArena || OnAConvertedFloor(); }
 
 	/**
 	 * Whether the load asked the game's controller to pause the resumed walk until the first press
@@ -184,8 +191,8 @@ struct CATACLYSM_API FCataclysmSaveLoad
 	/** The look in a character's record. False, with why, for a record that cannot be read. */
 	static bool LookOf(const FGuid& CharacterId, int32 UserIndex, FCataclysmCharacterLook& OutLook, FString& OutWhy);
 
-	/** The bases of the items a character's record says it has on, for its figure in the front end. False, with why, for a record that cannot be read. */
-	static bool WornBasesOf(const FGuid& CharacterId, int32 UserIndex, TArray<FName>& OutBases, FString& OutWhy);
+	/** The bases of the items a character's record says it has on, each with how well kept its item is drawn, for its figure in the front end. False, with why, for a record that cannot be read. */
+	static bool WornBasesOf(const FGuid& CharacterId, int32 UserIndex, TArray<CataclysmPlayerFigure::FWornBase>& OutBases, FString& OutWhy);
 
 	/**
 	 * Changes the look in a character's record, brought into its limits, and nothing else of it: not its place in the list either,

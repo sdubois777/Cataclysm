@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Empire/CataclysmDungeonKind.h"
 
 /**
  * War's battlefield: what stands on each cell of a floor carved as `ECataclysmFloorLayout::WarField`.
@@ -46,6 +47,9 @@ struct FCataclysmFieldTrench
 
 	/** The first of the two cells of each way over it, by Y, from the smallest. */
 	int32 Ways[3] = {0, 0, 0};
+
+	/** Its ways, or none: the trench before the Siege Commander's hill has no way over it (`Ways` all INDEX_NONE there). */
+	TConstArrayView<int32> WaysOver() const { return Ways[0] == INDEX_NONE ? TConstArrayView<int32>() : TConstArrayView<int32>(Ways); }
 };
 
 /** What a War field has beside its cells. Empty on every other floor. */
@@ -53,6 +57,12 @@ struct CATACLYSM_API FCataclysmFieldPlan
 {
 	/** What each cell is, indexed as `FCataclysmFloorPlan::Cells`. */
 	TArray<ECataclysmFieldCell> Cells;
+
+	/**
+	 * Whether it is the Siege Commander's own field (`FCataclysmCommandersField`): open ground with nothing on it but the
+	 * flags along its three strips, and behind its one trench, where nobody walks, his hill and the great weapon.
+	 */
+	bool bCommanders = false;
 
 	/** From the player's arrival to the city. */
 	TArray<FCataclysmFieldTrench> Trenches;
@@ -77,6 +87,12 @@ struct CATACLYSM_API FCataclysmFieldPlan
 
 	/** The most steps from a cell before a trench to the cell straight behind it. */
 	int32 LongestWayRound = 0;
+
+	/**
+	 * What War's siege asks on this floor, or nothing. ON A WEAPONS' FLOOR THE PITS ARE WALKED ON: `FCataclysmFloorPlan::Cells`
+	 * has them as ground, while `Cells` here still says `Pit`.
+	 */
+	ECataclysmSiegePart Siege = ECataclysmSiegePart::None;
 
 	bool IsEmpty() const
 	{

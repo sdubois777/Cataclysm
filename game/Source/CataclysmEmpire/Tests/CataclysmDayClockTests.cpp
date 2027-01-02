@@ -42,45 +42,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDayClockRunDaysTest,
 
 bool FCataclysmDayClockRunDaysTest::RunTest(const FString& Parameters)
 {
-	// WHAT A DEPTH COSTS BEFORE ANYBODY HAS INVESTED. One day a floor is the
-	// starting rate, and `RunDaysFor` is the only place that figure lives; a real
-	// dungeon's shortened walk is `FCataclysmDungeon::WalkDays` and is not this
-	// class's business.
-	//
-	// THE TEST WAS NAMED `AFloorCostsExactlyOneDay` UNTIL 2026-09-05, and the
-	// name asserted something the project owner had overturned: that the rate
-	// could never change. Depth and reward are one axis; depth and time are not,
-	// once a player has invested. `docs/DECISIONS.md` carries the correction.
-	//
-	// HAND-WORKED FIGURES, NOT THE FORMULA WRITTEN OUT AGAIN. A test that
-	// computed `Floors * DaysPerFloor` and compared it with `RunDaysFor` would
-	// pass whatever `DaysPerFloor` was.
-	TestEqual(TEXT("one floor is one day"), UCataclysmDayClock::RunDaysFor(1), 1);
-	TestEqual(TEXT("twenty floors are twenty days"),
-			  UCataclysmDayClock::RunDaysFor(20), 20);
-	TestEqual(TEXT("a 60-floor metropolis dungeon is sixty days"),
-			  UCataclysmDayClock::RunDaysFor(60), 60);
-	TestEqual(TEXT("a 150-floor Cataclysm dungeon is a hundred and fifty days"),
-			  UCataclysmDayClock::RunDaysFor(150), 150);
-
-	// AND IT IS CLAMPED AT BOTH ENDS. A dungeon that took no days would be free,
-	// and the empire layer's whole tension is that nothing is.
-	TestEqual(TEXT("a dungeon of no floors still costs a day"),
-			  UCataclysmDayClock::RunDaysFor(0), UCataclysmDayClock::LeastRunDays);
-	TestEqual(TEXT("and so does a nonsensical negative one"),
-			  UCataclysmDayClock::RunDaysFor(-10), UCataclysmDayClock::LeastRunDays);
-	TestEqual(TEXT("a dungeon deeper than the clamp costs the clamp"),
-			  UCataclysmDayClock::RunDaysFor(UCataclysmDayClock::MostRunDays + 50),
-			  UCataclysmDayClock::MostRunDays);
-
-	// THE CLAMP IS ABOVE ANY DUNGEON THE DESIGN DESCRIBES. Floor counts run to
-	// over 150, and the Cataclysm boss dungeon grows by a floor for every dungeon
-	// the player fails to clear, so the ceiling has to be well clear of the
-	// deepest ordinary one rather than near it.
-	TestTrue(FString::Printf(
-		TEXT("the ceiling of %d days is well above a 150-floor dungeon"),
-		UCataclysmDayClock::MostRunDays),
-		UCataclysmDayClock::MostRunDays > 150);
+	// WHAT A DEPTH COSTS BEFORE ANYBODY HAS INVESTED. What a real dungeon's walk costs, its least of a day and the half
+	// that can be taken off are `Cataclysm.EmpireTreeWalk.` and `Cataclysm.WholeDayWalk.`'s. THE TEST WAS NAMED
+	// `AFloorCostsExactlyOneDay` UNTIL 2026-09-05; the rate can change once a player has invested.
+	TestEqual(TEXT("one floor is one day"), UCataclysmDayClock::DaysPerFloor, 1.0f);
+	TestEqual(TEXT("and half is the most the empire tree takes off"), UCataclysmDayClock::MostRunTimeRemoved, 0.5f);
 
 	return true;
 }
@@ -114,10 +80,10 @@ bool FCataclysmDayClockResolveDaysTest::RunTest(const FString& Parameters)
 	for (int32 Floors = 1; Floors <= 150; ++Floors)
 	{
 		const float Resolve = UCataclysmDayClock::ResolveDaysFor(Floors);
-		const int32 Walk = UCataclysmDayClock::RunDaysFor(Floors);
+		const float Walk = Floors * UCataclysmDayClock::DaysPerFloor;
 
 		if (!TestTrue(FString::Printf(
-			TEXT("a %d-floor dungeon resolves in %.1f days and takes %d to walk, "
+			TEXT("a %d-floor dungeon resolves in %.1f days and takes %.0f to walk, "
 				 "so it can be saved by somebody who goes straight there"),
 			Floors, Resolve, Walk), Resolve > Walk))
 		{
@@ -129,9 +95,9 @@ bool FCataclysmDayClockResolveDaysTest::RunTest(const FString& Parameters)
 	// ratio being above 1 means, and it is the difference between a deep dungeon
 	// being a commitment and a deep dungeon being impossible.
 	const float ShallowMargin = UCataclysmDayClock::ResolveDaysFor(10)
-		- UCataclysmDayClock::RunDaysFor(10);
+		- 10 * UCataclysmDayClock::DaysPerFloor;
 	const float DeepMargin = UCataclysmDayClock::ResolveDaysFor(150)
-		- UCataclysmDayClock::RunDaysFor(150);
+		- 150 * UCataclysmDayClock::DaysPerFloor;
 
 	TestTrue(FString::Printf(
 		TEXT("a deep dungeon leaves more slack than a shallow one: %.1f days "

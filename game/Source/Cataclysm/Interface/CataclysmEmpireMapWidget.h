@@ -132,6 +132,9 @@ public:
 	FString SurgeText() const;
 	FString DetailText() const;
 
+	/** What pointing at a city's box does, for a picture with nobody at the keyboard (`Cataclysm.EmpireMapShots`). */
+	void PointAt(int32 CityId);
+
 	/** Which city was clicked last, or `INDEX_NONE` before any was. */
 	int32 LastClickedCityId() const { return ClickedCityId; }
 

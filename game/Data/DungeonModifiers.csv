@@ -66,14 +66,14 @@ Demonic_Soul_Harvest,Demonic,Soul Harvest,10.0,"Defeated enemies release demonic
 Demonic_Demon_Prince,Demonic,Demon Prince,5.0,"Occassionally when you slay an enemy, a demonic prince will rip out through it's corpse and attack you."
 Famine_Scarcity,Famine,Scarcity,15.0,"At the start of each floor, a random equipment slot (excluding weapons) has its stats and enchantments disabled for that floor."
 Famine_Desperate_Measures,Famine,Desperate Measures,10.0,"When your Mana falls below 10%, your skills cost 5% of your current Health to cast instead of Mana."
-Famine_Dehydration,Famine,Dehydration,15.0,Each floor the player's maximum resource is reduced by 1%.
+Famine_Dehydration,Famine,Dehydration,15.0,Each floor the player's maximum resource is reduced by 3%.
 Famine_Diminishing_Returns,Famine,Diminishing Returns,10.0,"Potions lose effectiveness over time, forcing players to find new resources or adapt their playstyle."
 Famine_Famished_Beasts,Famine,Famished Beasts,10.0,"Enemies actively seek out and consume dropped items, denying players their rewards and getting stronger with each item eaten."
 Famine_Hard_Mode,Famine,Hard Mode,20.0,Players cannot use potions in this dungeon.
 Famine_Luxury_Hoarders,Famine,Luxury Hoarders,5.0,Certain rooms contain elites or mini-bosses guarding piles of resources. Players must choose whether to expend resources fighting for potential rewards.
 Famine_Ravenous_Hoard,Famine,Ravenous Hoard,15.0,"Enemies in the dungeon grow stronger the longer they remain alive, as their desperation turns into aggression."
 Famine_Recession,Famine,Recession,5.0,Potions take 4x as many kills to fill.
-Famine_Starvation,Famine,Starvation,20.0,Each floor the players's maximum hp and energy shield are reduced by 1%. Up to 60%.
+Famine_Starvation,Famine,Starvation,20.0,Each floor the players's maximum hp and energy shield are reduced by 3%. Up to 60%.
 Famine_Starvation_Curse,Famine,Starvation Curse,10.0,"Each new floor adds a starvation debuff, such as slower movement or reduced max health. These debuffs persist unless cleansed."
 Famine_Suffering_Aura,Famine,Suffering Aura,10.0,"The dungeon passively saps the player’s resources (e.g., health, mana, stamina) at a slow but constant rate."
 Famine_Swarm_of_Locusts,Famine,Swarm of Locusts,10.0,"Periodically, swarms of locusts sweep through the dungeon, obscuring vision and dealing continuous damage. Players must find shelter or use specific abilities to survive the swarm."

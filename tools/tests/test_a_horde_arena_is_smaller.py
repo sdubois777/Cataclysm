@@ -107,7 +107,7 @@ def test_only_a_wave_on_an_arena_is_crowded():
     condition = match.group(1)
     assert re.fullmatch(r"\s*Plan\.Layout\s*==\s*ECataclysmFloorLayout::Arena\s*&&\s*Brief\.bOneWave\s*",
                         condition), condition
-    assert re.search(r"Density\s*=\s*EnemiesPerWalkableCell\s*\*[^;]*\*\s*Crowding\s*;", body), (
+    assert re.search(r"Density\s*=\s*EnemiesPerWalkableCell\s*\*[^;]*\*\s*Crowding\s*[*;]", body), (
         "the crowding is computed and not applied to the density")
 
 

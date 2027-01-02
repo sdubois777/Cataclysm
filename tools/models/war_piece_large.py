@@ -9,6 +9,7 @@ An engine's origin is the middle of its place on the ground, its face looks to +
 
 from __future__ import annotations
 
+import contextlib
 import pathlib
 import sys
 
@@ -43,6 +44,13 @@ class Yard:
     def __init__(self, seed, soil=None):
         self.body, self.at, self.turn = Body(seed), np.zeros(3), np.eye(3)
         self.rng, self.soil = self.body.rng, soil or low_mud()
+
+    @contextlib.contextmanager
+    def part(self, name):
+        """What is added meanwhile can be had by itself: `war_siege_parts.py` cuts a weapon up by it. The piece stays as it is."""
+        begun = len(self.body.corners)
+        yield
+        self.body.parts.setdefault(name, []).extend(range(begun, len(self.body.corners)))
 
     def p(self, *q):
         return self.at + self.turn @ np.asarray(q, float)
@@ -460,14 +468,15 @@ def bombard(broken=False):
         c = axis + up @ np.array((0, 0, z))
         cords(yard, 30 if z < 0 else 45.5, c[1], c[2])
     # THE WALL for its kick.
-    for k, x in enumerate(np.linspace(-66, 66, 5)):
-        if broken and k in (3, 4):
-            yard.round_wood((x, -214, -10), (x + 8, -226, 22 + 18 * (k == 3)), 14.5, 10, segs=1, ends=(False, True), name="kick post")
-            continue
-        yard.round_wood((x, -214 + rng.normal(0, 2), -20), (x + rng.normal(0, 3), -224, 84 + rng.normal(0, 7)), 14.5, 10, segs=2, ends=(False, True), name="kick post")
-    yard.beam((-92, -196, 42), (92 if not broken else 24, -196, 42), 22, 26, (False, broken))
-    for x in (-60, 60):
-        yard.beam((x, -238, 58), (x * 1.1, -330, 0), 17, 17)
+    with yard.part("wall"):
+        for k, x in enumerate(np.linspace(-66, 66, 5)):
+            if broken and k in (3, 4):
+                yard.round_wood((x, -214, -10), (x + 8, -226, 22 + 18 * (k == 3)), 14.5, 10, segs=1, ends=(False, True), name="kick post")
+                continue
+            yard.round_wood((x, -214 + rng.normal(0, 2), -20), (x + rng.normal(0, 3), -224, 84 + rng.normal(0, 7)), 14.5, 10, segs=2, ends=(False, True), name="kick post")
+        yard.beam((-92, -196, 42), (92 if not broken else 24, -196, 42), 22, 26, (False, broken))
+        for x in (-60, 60):
+            yard.beam((x, -238, 58), (x * 1.1, -330, 0), 17, 17)
     return body
 
 
@@ -527,11 +536,13 @@ def catapult(broken=False):
     shade = (0.5, 0.5, 0.5, 0.6, 0.66, 0.66, 0.42, 0.30, 0.26, 0.24)
     if not broken:
         end = np.array((0, -252, 120.0))
-        yard.beam((0, 14, 58), tuple(end), 21, 19)
-        yard.bands((0, 14, 58), tuple(end), 10.4, 7, True, 4.5, 1.6)
         back = end + (0, -30, 6)
-        yard.lathe("bowl", bowl, back, turn(0.24), 16, "gun", shade)
-        yard.shot(back + (0, 0, 21), 25.0)
+        with yard.part("arm"):
+            yard.beam((0, 14, 58), tuple(end), 21, 19)
+            yard.bands((0, 14, 58), tuple(end), 10.4, 7, True, 4.5, 1.6)
+            yard.lathe("bowl", bowl, back, turn(0.24), 16, "gun", shade)
+        with yard.part("stone"):
+            yard.shot(back + (0, 0, 21), 25.0)
     else:
         # THE ARM has snapped: its stump stands up out of the ropes, the rest with the bowl lies on the ground beside.
         yard.beam((0, 14, 58), (6, -60, 148), 21, 19, (False, True))
@@ -552,8 +563,9 @@ def catapult(broken=False):
             c, s = np.cos(a) * 46, np.sin(a) * 46
             yard.round_wood((x, -214 - c, 76 - s), (x, -214 + c, 76 + s), 2.8, 6, thinner=0.0)
     if not broken:
-        for x in (-9, 9):
-            yard.rope([(x, -216, 88), (x * 0.8, -226, 104), (x * 0.5, -240, 118)], 1.8)
+        with yard.part("hook"):
+            for x in (-9, 9):
+                yard.rope([(x, -216, 88), (x * 0.8, -226, 104), (x * 0.5, -240, 118)], 1.8)
     yard.lathe("rope", [(11, -14), (15, -12), (15, 12), (11, 14)], (0, -214, 76), LIE_X, 10, "rope")
     return body
 
@@ -584,18 +596,21 @@ def trebuchet(broken=False):
     box = lambda c, spin=None, tone=None: [yard.block("weight", c, (74, 66, 62), spin, "boards", tone)] + [  # noqa: E731
         yard.block("weight band", np.asarray(c) + (np.eye(3) if spin is None else spin) @ np.array((0, 0, z)), (76, 68, 4.5), spin) for z in (-42, 2, 44)]
     if not broken:
-        yard.lathe("axle", [(0.5, -120), (10, -120), (10, 120), (0.5, 120)], middle + (0, 0, 0), LIE_X, 10, "gun", 0.6)
-        yard.beam(tuple(middle - way * 175), tuple(low), 27, 31)
-        yard.beam(tuple(middle - way * 190), tuple(middle + way * 260), 38, 42)
-        yard.bands(tuple(middle - way * 170), tuple(low), 17, 12, True, 6, 2)
+        with yard.part("arm"):
+            yard.lathe("axle", [(0.5, -120), (10, -120), (10, 120), (0.5, 120)], middle + (0, 0, 0), LIE_X, 10, "gun", 0.6)
+            yard.beam(tuple(middle - way * 175), tuple(low), 27, 31)
+            yard.beam(tuple(middle - way * 190), tuple(middle + way * 260), 38, 42)
+            yard.bands(tuple(middle - way * 170), tuple(low), 17, 12, True, 6, 2)
         high = middle - way * 176
-        box(high - (0, 0, 118))
-        for x, y in rng.uniform(-52, 52, (11, 2)):
-            clod(body, "weight stone", yard.p(*(high + (x, y, -55))), rng.uniform(13, 22), 0.05, panel="ball")
-        for x in (-60, 60):
-            yard.beam((x, high[1], high[2] - 60), (x * 0.35, high[1], high[2] + 6), 11, 11)
-        yard.rope([tuple(low), (0, -560, 60), (0, -480, 42), (0, -260, 34)], 2.6)
-        yard.shot((0, -236, 66), 32.0)
+        with yard.part("weight"):
+            box(high - (0, 0, 118))
+            for x, y in rng.uniform(-52, 52, (11, 2)):
+                clod(body, "weight stone", yard.p(*(high + (x, y, -55))), rng.uniform(13, 22), 0.05, panel="ball")
+            for x in (-60, 60):
+                yard.beam((x, high[1], high[2] - 60), (x * 0.35, high[1], high[2] + 6), 11, 11)
+        with yard.part("sling"):
+            yard.rope([tuple(low), (0, -560, 60), (0, -480, 42), (0, -260, 34)], 2.6)
+            yard.shot((0, -236, 66), 32.0)
     else:
         # THE ARM has broken at its axle: the long half leans from the frame that stands down to the ground, the box has burst beside it.
         yard.lathe("axle", [(0.5, -90), (10, -90), (10, 90), (0.5, 90)], (-20, -40, 560), turn(0, np.pi / 2 + 0.62), 10, "gun", 0.6)

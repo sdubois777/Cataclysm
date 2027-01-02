@@ -38,16 +38,14 @@ def dungeon(sim: Simulation, city, source: str, natural: int | None = None):
     d.subtype = "None"
     if natural is not None:
         d.floors = natural
-        d.tree_floors = 0
     return d
 
 
 def depths(sim: Simulation, city) -> tuple[int, int, int]:
-    """The shallowest, middle and deepest natural floors a Void dungeon on this
-    city can roll: the row's range times the Void pattern's multiplier."""
+    """The shallowest, middle and deepest floors a Void dungeon on this
+    city can roll."""
     lo, hi = sim.cfg.spec(DungeonType.BASIC, city.tier).floors
-    m = PATTERNS["Void"].floors_mult
-    return round(lo * m), round((lo + hi) / 2 * m), int(hi * m)
+    return lo, (lo + hi) // 2, hi
 
 
 def test_the_numbers_are_the_owners() -> None:
@@ -62,16 +60,6 @@ def test_stacks_go_by_the_third_of_the_rows_depth() -> None:
     shallow, middle, deep = depths(sim, city)
     got = [sim._void_stacks_for(dungeon(sim, city, "Void", n)) for n in (shallow, middle, deep)]
     assert got == [1, 2, 3], (shallow, middle, deep, got)
-
-
-def test_the_tree_s_added_floors_add_no_stacks() -> None:
-    sim = simulation()
-    city = outpost(sim)
-    shallow, _, _ = depths(sim, city)
-    d = dungeon(sim, city, "Void", shallow)
-    d.floors += 40
-    d.tree_floors = 40
-    assert sim._void_stacks_for(d) == 1
 
 
 def test_a_void_dungeon_adds_stacks_and_does_no_damage() -> None:

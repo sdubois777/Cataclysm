@@ -64,9 +64,10 @@ EXPECTED = {
         ("IntervalPercent", 0.05, 20.0),
     "Architect_When_you_clear_a_dungeon_the_city_s_Def": ("Percent", 0.05, 0.0),
     "Explorer_There_can_be_no_more_than_15_dungeons_on": ("Flat", 15.0, 0.0),
-    "Explorer_Dungeons_here_take_4_less_days_to_beat":   ("Flat", 4.0, 0.0),
-    "Explorer_Dungeons_here_have_5_more_floors":         ("Flat", 5.0, 0.0),
-    "Explorer_Dungeons_here_have_5_fewer_floors_to_a":   ("Flat", 5.0, 0.0),
+    # THE THREE OF 2027-01-01, whose names say what the rows did before: days waited, enemies, enemies' health.
+    "Explorer_Dungeons_here_take_4_less_days_to_beat":   ("Flat", 3.0, 0.0),
+    "Explorer_Dungeons_here_have_5_more_floors":         ("Percent", 0.10, 0.0),
+    "Explorer_Dungeons_here_have_5_fewer_floors_to_a":   ("Percent", 0.05, 0.0),
     "Explorer_Increases_the_chance_of_dungeons_on_this": ("Percent", 0.25, 0.0),
     "Explorer_Increases_the_chance_of_dungeons_on_this_1":
         ("Percent", 0.25, 0.0),

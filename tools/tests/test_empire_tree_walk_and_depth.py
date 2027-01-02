@@ -1,8 +1,8 @@
-"""The empire upgrade tree's walk and depth nodes are the simulation's, and the game reads them where the rulings put them.
+"""The empire upgrade tree's run time nodes are the simulation's, and the game reads them where the rulings put them.
 
 WHY THIS EXISTS. Issue #2741 slice 4, ruled by the coordinating session on 2026-11-19 (W1 to W9). The game's effect
 table (`EMPIRE_TREE_EFFECTS` in `tools/generate_datatables.py`) states what each node does; the simulation's
-`TREE_EXPLORER_AS_DESIGNED` states what the full Explorer branch does to a walk and a depth. They are two copies of the
+`TREE_EXPLORER_AS_DESIGNED` states what the full Explorer branch does to a walk. They are two copies of the
 same nodes, and this project has recorded copies drifting (`CLAUDE.md`).
 `tools/tests/test_the_explorer_preset_matches_the_tree.py` holds the simulation's copy to the tree file; this holds the
 game's to the simulation's.
@@ -10,14 +10,13 @@ game's to the simulation's.
 WHY THE PLACES ARE CHECKED FROM PYTHON. Continuous integration compiles no C++, so the `Cataclysm.EmpireTreeWalk.`
 automation tests never run on a pull request. And a few rules are about where a number is read, which a source read
 shows and a test of one call cannot: that the game mode charges the run's effective walk and not the dungeon's stored
-one; that the boss is not given Infinite Depths; that The Warlord takes no draw from the run's streams.
+one; that nothing moves a dungeon's floors; that The Warlord takes no draw from the run's streams.
 
 WHAT IS CHECKED:
-  1. the share nodes compound to `run_days_mult`, Sovereign's Haste is `run_days_flat_per_type` to its cap, the flat
-     floor nodes at full are `floor_delta`, and Infinite Depths is `floor_delta_per_type`;
-  2. the game mode charges `Run->WalkDaysForFloor(...)` of the floor just reached, whole days since 2026-12-21, and
-     the walk is rounded to whole days in `EffectiveWalkDaysFor`;
-  3. the boss's floors are counted with `FloorsAddedTo(/*bTheBoss*/ true, ...)` and every other dungeon's with false;
+  1. the run time shares add up to `run_time_removed`, and with The Delver to exactly half, the most the clock allows;
+  2. the game mode charges `Run->WalkDaysForFloor(...)`, whole days, and the walk is the stored days less the added
+     share, rounded to the nearest whole day in `EffectiveWalkDaysFor`;
+  3. no code of the empire adds or takes a dungeon's floors, and no effect kind is one in floors;
   4. Veteran's Edge multiplies the award on the line after `EmpirePointsFor`;
   5. The Warlord's roll is a stream of its own and it removes through `RemoveDungeon`.
 """
@@ -39,7 +38,7 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 sys.path.insert(0, str(REPO_ROOT / "sim"))
 
 import generate_datatables as gen  # noqa: E402
-from cataclysm_sim.config import TREE_EXPLORER_AS_DESIGNED  # noqa: E402
+from cataclysm_sim.config import TREE_EXPLORER_AS_DESIGNED, TuningConfig  # noqa: E402
 
 
 def code(path: pathlib.Path) -> str:
@@ -71,106 +70,61 @@ def effects_of(kind: str) -> list[tuple[str, tuple]]:
             if effect[0] == kind]
 
 
-def test_the_tables_walk_and_floor_nodes_are_the_simulations_explorer_preset() -> None:
+def test_the_tables_run_time_nodes_are_the_simulations_explorer_preset() -> None:
+    """THE OWNER, 2027-01-01: "keep the runtime ones up to however many get you to the 50% cap". The Explorer branch's three are the preset's; The Delver, a capstone option
+    in no branch, is the rest; the limit is the same in the model and the game."""
     points = max_points()
-    share = math.prod((1.0 - effect[1]) ** points[name] for name, effect in effects_of("WalkTimeCompounded"))
-    assert math.isclose(share, TREE_EXPLORER_AS_DESIGNED.run_days_mult, rel_tol=1e-9), (
-        f"the table's share nodes leave {share:.6f} of a walk; the simulation's preset {TREE_EXPLORER_AS_DESIGNED.run_days_mult:.6f}")
+    shares = {name: effect[1] * points.get(name, 1) for name, effect in effects_of("RunTimeRemoved")}
+    assert set(shares) == {"Pacing", "Rapid Descent", "Fleet Footed", "The Delver"}, shares
+    branch = sum(share for name, share in shares.items() if name != "The Delver")
+    assert math.isclose(branch, TREE_EXPLORER_AS_DESIGNED.run_time_removed), (branch, TREE_EXPLORER_AS_DESIGNED)
+    assert math.isclose(sum(shares.values()), TuningConfig().run_time_removed_most), shares
+    header = code(SOURCE / "CataclysmEmpire" / "DayClock" / "CataclysmDayClock.h")
+    limit = re.search(r"static constexpr float MostRunTimeRemoved = ([0-9.]+)f;", header)
+    assert limit and float(limit.group(1)) == TuningConfig().run_time_removed_most == 0.5
 
-    # SOVEREIGN'S HASTE WAS THE ONE PER-TYPE DAY ROW until the owner's edit of 2026-12-17 made it an experience node
-    # (slice 5 builds it as the character's experience); the table has no such row and the preset no such days.
-    assert effects_of("WalkDaysFewerPerActiveType") == []
-    assert gen.EMPIRE_TREE_EFFECTS["Sovereign's Haste"] == [("ExperiencePerActiveType", 0.02)]
-    assert TREE_EXPLORER_AS_DESIGNED.run_days_flat_per_type == 0.0
-    assert TREE_EXPLORER_AS_DESIGNED.run_days_flat_per_type_cap == 0.0
-
-    # THE FLAT FLOOR NODES OF THE EXPLORER BRANCH at full: Architect of Greed, Deep Boring and Collapsed Passages;
-    # Exclusionary Mapping until 2026-12-17, an experience node since, and Charted Shortcuts until 2026-12-30, Hunting
-    # Grounds since, which moves no floor. The
-    # Collector's Decree is a capstone option and Architectural Insight counts Architect points; the preset, a pure
-    # Explorer build, holds neither (config.py, beside `TREE_EXPLORER_AS_DESIGNED`).
-    branch = sum(effect[1] * points[name] for name, effect in effects_of("FloorsAdded") if name in points)
-    assert branch == TREE_EXPLORER_AS_DESIGNED.floor_delta, (branch, TREE_EXPLORER_AS_DESIGNED.floor_delta)
-
-    (depths, effect), = effects_of("FloorsAddedPerActiveType")
-    assert depths == "Infinite Depths"
-    assert effect[1] * points[depths] == TREE_EXPLORER_AS_DESIGNED.floor_delta_per_type
+    # IMPERIAL ROADS, FOR FALLEN CITIES ALONE, at 2% a point, inside the same half.
+    assert [(name, effect[1]) for name, effect in effects_of("RunTimeRemovedOnFallenCities")] == [("Imperial Roads", 0.02)]
 
 
-def test_tactical_entry_halves_the_roll_before_the_floors_are_moved_and_not_the_walk() -> None:
-    """THE OWNER, 2026-12-17: "it's reduced to half before any floor addition/subtractions." So the halving sits
-    between the roll and `Rolled`, which the city's and the tree's floors are added to, and a Fallen City dungeon's
-    natural depth is halved before the tree's floors are added. The walk no longer halves anything."""
-    surge = code(EMPIRE / "CataclysmSurge.cpp")
-    make = body(surge, "FCataclysmDungeon UCataclysmSurgeScheduler::MakeDungeon(")
-    halved = make.find("HalvedByTacticalEntry(Dungeon.Floors, HalveFloorsFrom)")
-    rolled = make.find("const int32 Rolled = Dungeon.Floors;")
-    deeper = make.find("UpgradedFloors(Rolled,")
-    assert 0 <= halved < rolled < deeper, (halved, rolled, deeper)
-    fallen = body(surge, "FCataclysmDungeon UCataclysmSurgeScheduler::MakeFallenCityDungeon(")
-    assert "HalvedByTacticalEntry(FMath::Max(Absorbed, Spec.LeastFloors), HalveFloorsFrom)" in fallen
-    assert "Dungeon.UpgradeFloors = Dungeon.Floors - Natural;" in fallen
-    # "50 AND ABOVE": AT THE THRESHOLD, the owner's answer.
-    rule = body(surge, "int32 UCataclysmSurgeScheduler::HalvedByTacticalEntry(int32 Floors, int32 HalveFloorsFrom)")
-    assert "Floors >= HalveFloorsFrom" in rule and "DivideAndRoundUp(Floors, 2)" in rule, rule
-    walk = body(code(EMPIRE / "CataclysmEmpireRun.cpp"),
-                "float UCataclysmEmpireRun::EffectiveWalkDaysFor(const FCataclysmDungeon& Dungeon) const")
-    assert "HalveFloorsFrom" not in walk, "the walk still halves for Tactical Entry"
+def test_nothing_adds_or_takes_a_dungeons_floors() -> None:
+    """THE OWNER, 2027-01-01, to the plan that nothing adds or
+    takes floors: "Yes, build it". A dungeon's floors are what it rolled."""
+    assert not [kind for kind in gen.EMPIRE_TREE_EFFECT_KINDS if kind.startswith("Floors")]
+    for name in ("CataclysmSurge.cpp", "CataclysmEmpireRun.cpp", "CataclysmEmpireTreeBonuses.cpp", "CataclysmCityUpgrade.cpp"):
+        # A SAVE'S OLD MARK, taken off a dungeon that is given fixed floors, adds nothing.
+        text = code(EMPIRE / name).replace("Dungeon.UpgradeFloors = 0;", "")
+        for gone in ("UpgradedFloors", "HalvedByTacticalEntry", "FloorsAddedTo", "FloorsTheTreeAdds", "Dungeon.UpgradeFloors ="):
+            assert gone not in text, f"{name} still has {gone}"
 
 
-def test_every_reduced_walk_is_held_at_half_the_base_depth() -> None:
-    """THE OWNER, 2026-12-17: "You can still lower the amount of floors below that, but not the run time." The minimum
-    is half the base depth, rounded up, and the walk is held to it with or without a walk node; the Cow Level, which
-    cannot be reduced, and The Last Stand's one day are the two returns before it."""
-    walk = body(code(EMPIRE / "CataclysmEmpireRun.cpp"),
-                "float UCataclysmEmpireRun::EffectiveWalkDaysFor(const FCataclysmDungeon& Dungeon) const")
-    assert "const float Minimum = Dungeon.MinimumWalkDays();" in walk
-    assert walk.count("FMath::Max(Minimum,") == 2, walk
-    assert "FMath::Max(1.0f, Days)" not in walk
-    surge = code(EMPIRE / "CataclysmSurge.cpp")
-    minimum = body(surge, "float FCataclysmDungeon::MinimumWalkDays() const")
-    assert "FMath::CeilToFloat(0.5f * static_cast<float>(BaseFloors())" in minimum, minimum
-    base = body(surge, "int32 FCataclysmDungeon::BaseFloors() const")
-    assert "Floors - UpgradeFloors" in base and "Arenas.Num()" in base, base
+def test_a_walk_is_the_stored_days_less_the_added_share_in_whole_days() -> None:
+    """THE OWNER, 2026-12-21: "It's either a day or it isn't", and 2027-01-01: "days are whole numbers". The Cow Level,
+    which cannot be reduced, and The Last Stand's one day come before the shares; half is the most they take together; the
+    walk is the nearest whole day, and never under the dungeon's least."""
+    run = code(EMPIRE / "CataclysmEmpireRun.cpp")
+    share = " ".join(body(run, "float UCataclysmEmpireRun::RunTimeRemovedFrom(const FCataclysmDungeon& Dungeon) const").split())
+    assert "float Removed = TreeBonuses.RunTimeRemoved;" in share
+    assert "Removed += TreeBonuses.RunTimeRemovedOnFallenCities;" in share
+    assert "return FMath::Clamp(Removed, 0.0f, UCataclysmDayClock::MostRunTimeRemoved);" in share
+    assert (share.index("ECataclysmDungeonSubType::CowLevel") < share.index("return 0.0f;")
+            < share.index("IsWalkedInOneDay(Dungeon)") < share.index("float Removed")), share
+    walk = " ".join(body(run, "float UCataclysmEmpireRun::EffectiveWalkDaysFor(const FCataclysmDungeon& Dungeon) const").split())
+    assert walk.startswith("{ if (IsWalkedInOneDay(Dungeon)) { return 1.0f; }"), walk
+    assert "const float Days = Stored * (1.0f - RunTimeRemovedFrom(Dungeon));" in walk, walk
+    assert "return FMath::Max(Dungeon.MinimumWalkDays(), FMath::CeilToFloat(Days - 0.5f - Thousandth));" in walk, walk
 
 
 def test_the_game_mode_charges_the_runs_effective_walk() -> None:
-    """SINCE 2026-12-21 IN WHOLE DAYS FOR THE FLOOR JUST REACHED: `WalkDaysForFloor` spreads the walk's whole figure over
-    its floors, so a whole walk spends exactly what the map shows. It charged `WalkDaysPerFloorFor`, a float rate, until
-    then, and a float rate's floors did not add up to the walk exactly."""
-    charge = body(code(GAME_MODE), "void ACataclysmDungeonGameMode::SpendFloorTimeInTheEmpire()")
+    """EVERY FLOOR COSTS WHOLE DAYS, what the floors so far have cost less what the ones before it had, over the floors
+    walked, so a Horde's wave is a floor here."""
+    charge = " ".join(body(code(GAME_MODE), "void ACataclysmDungeonGameMode::SpendFloorTimeInTheEmpire()").split())
     assert "Run->SpendFloorTime(static_cast<float>(Run->WalkDaysForFloor(*Dungeon, ChooseFloorNumber())))" in charge, (
-        "the game mode no longer charges a floor whole days of the run's effective walk")
-    assert "WalkDaysPerFloorFor" not in charge
-
-
-def test_the_walk_is_rounded_to_whole_days_where_it_is_worked_out() -> None:
-    """THE OWNER, 2026-12-21: "you can't have .x of a day ... it needs to round to the nearest whole number". The share
-    left is what makes a fraction, so the reduced figure is rounded through `UCataclysmDayClock::WholeDays` before the
-    minimum, and the stored figure is held to whole days too. A control: `WholeDays` is the floor of the figure plus a
-    half, the nearest with a half rounded up."""
-    walk = body(code(EMPIRE / "CataclysmEmpireRun.cpp"),
-                "float UCataclysmEmpireRun::EffectiveWalkDaysFor(const FCataclysmDungeon& Dungeon) const")
-    assert "return FMath::Max(Minimum, UCataclysmDayClock::WholeDays(Days));" in walk, walk
-    assert "const float Stored = UCataclysmDayClock::WholeDays(" in walk, walk
-    whole = body(code(SOURCE / "CataclysmEmpire" / "DayClock" / "CataclysmDayClock.cpp"),
-                 "float UCataclysmDayClock::WholeDays(float Days)")
-    assert "FMath::RoundToFloat(FMath::Max(0.0f, Days))" in whole, whole
-
-
-def test_the_boss_is_not_given_infinite_depths_and_every_other_dungeon_is() -> None:
-    run = code(EMPIRE / "CataclysmEmpireRun.cpp")
-    # THE BOSS'S DEPTH IS A FIXED 125 SINCE 2026-12-09 (the coordinating session's ruling for per-Cataclysm bosses
-    # slice S2), so no floors of the tree reach it, flat or Infinite Depths, in either half: the model's per-Cataclysm
-    # boss takes `_per_cataclysm_boss_floors` over whatever `_make_dungeon` gave it.
-    boss = body(run, "int32 UCataclysmEmpireRun::CataclysmDungeonFloorsNow() const")
-    assert "FCataclysmDungeon::ArenaScoredAsFloors" in boss and "FloorsAddedTo" not in boss, (
-        "the boss's floors are not the fixed 125 its arena is paid as")
-    others = re.findall(r"FloorsTheTreeAdds\s*=\s*\w+\.FloorsAddedTo\(\s*(\w+)\s*,", run)
-    assert others and set(others) == {"false"}, f"the scheduler's floors are set with {others}"
-    bonuses = body(code(EMPIRE / "CataclysmEmpireTreeBonuses.cpp"),
-                   "int32 FCataclysmEmpireTreeBonuses::FloorsAddedTo(bool bTheBoss, int32 ActiveCataclysmTypes) const")
-    assert re.search(r"bTheBoss\s*\?\s*0\s*:", bonuses), "FloorsAddedTo gives the boss Infinite Depths"
+        "the game mode no longer charges a floor its whole days of the run's effective walk")
+    floor = " ".join(body(code(EMPIRE / "CataclysmEmpireRun.cpp"),
+                          "int32 UCataclysmEmpireRun::WalkDaysForFloor(const FCataclysmDungeon& Dungeon, int32 Floor) const").split())
+    assert "const int64 Walked = FMath::Max(1, Dungeon.FloorsWalked());" in floor, floor
+    assert "return static_cast<int32>(Reached * Whole / Walked - (Reached - 1) * Whole / Walked);" in floor, floor
 
 
 def test_veterans_edge_multiplies_the_award_after_empire_points_for() -> None:

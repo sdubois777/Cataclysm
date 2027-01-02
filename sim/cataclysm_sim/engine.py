@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from . import combat, scoring
 from .config import CityTier, DungeonType, SurgeMode, TuningConfig
 from .modifiers import (CORRUPTED_STALKER, DEMONIC_GUIDE, HORDE_NEVER_DRAWS,
-                        HOLLOW_NEVER_DRAWS, pool_for)
+                        HOLLOW_NEVER_DRAWS, SIEGE_NEVER_DRAWS, pool_for)
 from .patterns import DEFAULT as PATTERN_DEFAULT, PATTERNS
 from .world import City, Empire, build_empire
 
@@ -164,10 +164,6 @@ class Dungeon:
     is_last_stand: bool = False
     source: str = ""            # which Cataclysm sent it
     times_resolved: int = 0
-    #: Of `floors`, how many the empire tree added. Negative when the tree
-    #: removed floors. Set once by `Simulation._make_dungeon`; 0 for a
-    #: dungeon built by hand and for a campaign with no tree.
-    tree_floors: int = 0
     #: The day this dungeon reached the city it stands on now. None until it
     #: first moves, and then `spawned_day` is that day.
     arrived_day: int | None = None
@@ -203,23 +199,6 @@ class Dungeon:
         """The share of an ordinary Siege's daily damage this one deals:
         `quest_scale` for a Quest dungeon, 1.0 for any other."""
         return quest_scale if self.dtype is DungeonType.QUEST else 1.0
-
-    @property
-    def natural_floors(self) -> int:
-        """The depth this dungeon has without the empire tree.
-
-        WHAT A HIT IS SIZED BY, since 2026-10-13: the depth rolled from the
-        dungeon's row, times its Cataclysm pattern's multiplier, and not
-        the floors the tree added or removed. `floors` is still the depth
-        for the walk, the timer, the power, the death chance and the
-        reward.
-
-        `floors - tree_floors` AND NOT A SECOND STORED DEPTH, so a depth
-        changed after the dungeon was made, as the Last Stand and the
-        earned boss do and as tests do, moves this with it, and only the
-        tree's part is left out.
-        """
-        return self.floors - self.tree_floors
 
     @property
     def resolves(self) -> bool:
@@ -361,7 +340,7 @@ class Simulation:
         #: The Cataclysm `trigger_surge` is making a dungeon for, read by
         #: `_make_dungeon`; empty outside that call.
         self.making_for = ""
-        #: The natural depth `_fall` gives the Fallen City it is making, read by
+        #: The depth `_fall` gives the Fallen City it is making, read by
         #: `_make_dungeon`; None outside that call. Issue #1341. An attribute
         #: rather than a parameter, as `making_for` is, so a subclass that
         #: overrides `_make_dungeon` with its old parameters still works.
@@ -504,12 +483,11 @@ class Simulation:
 
     # -- construction ----------------------------------------------------
 
-    def _make_dungeon(self, dtype: DungeonType, city: City,
-                      floors_mult: float = 1.0) -> Dungeon:
+    def _make_dungeon(self, dtype: DungeonType, city: City) -> Dungeon:
         cfg = self.cfg
         spec = cfg.spec(dtype, city.tier)
         lo, hi = spec.floors
-        floors = max(1, int(round(self.rng.randint(lo, hi) * floors_mult)))
+        floors = max(1, self.rng.randint(lo, hi))
         # A FALLEN CITY IS AS DEEP AS WHAT IT ABSORBED, since issue #1341; `_fall`
         # says how deep in `making_floors`. THE ROLL ABOVE IS STILL DRAWN AND
         # THEN DISCARDED, a labelled judgement: it keeps every later draw of the
@@ -518,33 +496,10 @@ class Simulation:
         if self.making_floors is not None:
             floors = self.making_floors
 
-        # THE NATURAL DEPTH, kept apart from what the tree does next. The
-        # Cataclysm pattern's `floors_mult` is inside it: the pattern is part
-        # of what the dungeon is, which is a labelled judgement of
-        # 2026-10-13. A hit is sized by this; see `_hit_floors`.
-        natural = floors
-
-        # Floor deltas from the tree change depth, and because this model charges
-        # one day a floor they change run time and reward at the same time. The
-        # game can separate the two; this model cannot. Until 2026-10-13 they
-        # changed the size of the dungeon's hit as well.
-        #
-        # NO CATACLYSM-TYPE DUNGEON TAKES THE PER-CATACLYSM FLOORS, since
-        # 2026-10-30. `Infinite Depths` deepens ordinary, Quest and Fallen City
-        # dungeons and not the Cataclysm boss dungeon -- the project owner, "Not
-        # to the boss dungeon" -- and the Last Stand is that dungeon moved to the
-        # Pillar (the design document's "Last Stand", lead sentence), so neither
-        # is deepened. Counting no active Cataclysms leaves the tree's flat
-        # floors (`floor_delta`) on both. `docs/DECISIONS.md`, 2026-10-30.
-        per_type = (0 if dtype is DungeonType.CATACLYSM
-                    else cfg.active_cataclysm_count())
-        # NEVER BELOW HALF ITS STARTING DEPTH, ROUNDED UP, since 2026-12-30
-        # (`TuningConfig.fewest_floors_share` quotes the owner); one floor
-        # until then. The Cataclysm boss dungeon stays as it was.
-        # `UCataclysmSurgeScheduler::MakeDungeon` and `MakeFallenCityDungeon`
-        # say the same.
-        fewest = 1 if dtype is DungeonType.CATACLYSM else cfg.fewest_floors(natural)
-        floors = max(fewest, int(round(floors + cfg.tree.floors_added(per_type))))
+        # NOTHING ADDS OR TAKES A FLOOR AFTER THE ROLL, since 2027-01-01: not the
+        # tree, not a city's upgrade, and not the Cataclysm's pattern, whose
+        # `floors_mult` would have carried a Sanctuary's dungeon past the 15
+        # floors the owner named.
 
         # Subtype and modifiers. One modifier per tier; Sacrificial starts with
         # double, which is exactly what makes it a gamble worth taking.
@@ -559,11 +514,6 @@ class Simulation:
             subtype = cfg.QUEST_SUBTYPE_BY_CATACLYSM[source]
         else:
             subtype = self._roll_subtype(dtype, city)
-        # A COW LEVEL'S FLOORS ARE NEVER LOWERED, only added to: the owner,
-        # 2026-12-27, "Cow levels aren't supposed to let you reduce the number of
-        # floors". `UCataclysmSurgeScheduler::MakeDungeon` says the same.
-        if subtype == "Cow Level":
-            floors = max(floors, natural)
         n_mods = cfg.modifiers_per_tier * cfg.tier
         if subtype == "Sacrificial":
             n_mods *= cfg.sacrificial_modifier_multiplier
@@ -584,6 +534,11 @@ class Simulation:
             pool = [row for row in pool if row[0] not in HOLLOW_NEVER_DRAWS
                     and (row[0] != DEMONIC_GUIDE
                          or cfg.tier > cfg.rift_without_the_guide_up_to_tier)]
+        # AND THE SIEGE, WAR'S: by its sender, since an ordinary dungeon can roll
+        # the Siege sub-type too.
+        the_siege = dtype is DungeonType.QUEST and source == "War"
+        if the_siege:
+            pool = [row for row in pool if row[0] not in SIEGE_NEVER_DRAWS]
         # NOR A HORDE THE ROWS THAT CANNOT WORK IN ITS ONE ARENA, 2026-12-30.
         if subtype == "Horde":
             pool = [row for row in pool if row[0] not in HORDE_NEVER_DRAWS]
@@ -631,10 +586,8 @@ class Simulation:
         # floors' enemies). Its timer is the rolled depth's unless
         # `rift_timer_from_quest_depth` is off, which takes its own floors with
         # the same variation. NO DRAW IS ADDED, so the stream does not move.
-        # THE TREE ADDS NOTHING TO IT: `tree_floors` is set to 0 below.
         strength = 0
-        shortened = a_rift and cfg.rift_floors > 0
-        if shortened:
+        if a_rift and cfg.rift_floors > 0:
             if cfg.rift_strength_from_quest_depth:
                 strength = floors
             if not cfg.rift_timer_from_quest_depth:
@@ -643,10 +596,10 @@ class Simulation:
             floors = cfg.rift_floors
 
         # A HOLLOW THE SAME WAY, since 2026-12-23: exactly `hollow_floors`, with
-        # the timer and the enemies of those floors, and no draw added.
-        if a_hollow:
-            shortened = True
-            floors = cfg.hollow_floors
+        # the timer and the enemies of those floors, and no draw added. AND THE
+        # SIEGE, since 2027-01-01, exactly `siege_floors`.
+        if a_hollow or the_siege:
+            floors = cfg.hollow_floors if a_hollow else cfg.siege_floors
             resolve = ((cfg.resolve_base_days + floors * cfg.resolve_floor_ratio)
                        * jitter + cfg.tree.resolve_bonus_days)
 
@@ -656,7 +609,6 @@ class Simulation:
             city_id=city.cid,
             city_tier=city.tier,
             floors=floors,
-            tree_floors=floors - natural,
             # Cow Level: "time to complete is doubled and cannot be reduced".
             run_days=self._walk_days(floors, subtype),
             resolve_max=int(resolve),
@@ -670,8 +622,6 @@ class Simulation:
             power_scale=1.0 + cfg.dungeon_power_escalation_per_100_days * (self.day / 100.0),
             strength_floors=strength,
         )
-        if shortened:
-            d.tree_floors = 0
         # AN ABOMINATION LAIR COUNTS THE CITIES FALLEN AS IT APPEARS (issue #51
         # slice B5). Read here, where the Cataclysm making it is known, and not
         # by the caller. NO DRAW.
@@ -730,27 +680,28 @@ class Simulation:
         remembering to add it.
         """
         if subtype == "Cow Level":
-            return max(1, int(math.ceil(floors * self.cfg.days_per_floor)) * 2)
+            return max(self.cfg.run_days_min, int(math.ceil(floors * self.cfg.days_per_floor)) * 2)
         return self.run_days_for(floors)
 
     def run_days_for(self, floors: int) -> int:
         """UNKNOWN #1, and the single most consequential formula in the game.
 
-        Flat reduction is applied first (that is how the tree reads today),
-        then the multiplicative scalar (the proposed replacement), then the
-        floor. Setting run_days_flat=0 and run_days_mult<1 models the fix.
+        The floors, a day each, less the share the tree takes off, which is its
+        nodes added up and at most half (`run_time_removed_most`). Never below
+        half the floors, rounded up, nor below `run_days_min`.
+
+        THE NEAREST WHOLE DAY, AND AN EXACT HALF GOES TO THE PLAYER, as the
+        game's `UCataclysmEmpireRun::EffectiveWalkDaysFor` gives since 2027-01-01.
+        The owner, 2026-12-21: "It's either a day or it isn't. ... it needs to
+        round to the nearest whole number", and 2027-01-01: "days are whole
+        numbers". A tenth off five floors is 4.5 days, and they are walked in 4.
         """
         cfg = self.cfg
+        removed = min(cfg.run_time_removed_most, max(0.0, cfg.tree.run_time_removed))
         base = floors * cfg.days_per_floor
-        days = base - cfg.tree.days_removed(cfg.active_cataclysm_count())
-        days *= cfg.tree.run_days_mult
-        days = max(cfg.run_days_min, min(cfg.run_days_max, days))
-        # THE NEAREST WHOLE DAY, A HALF ROUNDED UP, AND AT LEAST ONE, as the game's
-        # `UCataclysmDayClock::WholeDays` gives since the owner's rule of
-        # 2026-12-21 ("it needs to round to the nearest whole number"). Until then
-        # this rounded up. `floor(x + 0.5)` and not `round`, which rounds a half
-        # to the even neighbour.
-        return max(1, int(math.floor(days + 0.5)))
+        least = math.ceil(base * (1.0 - cfg.run_time_removed_most) - 1e-6)
+        nearest = math.ceil(base * (1.0 - removed) - 0.5 - 1e-3)
+        return int(max(cfg.run_days_min, least, min(cfg.run_days_max, nearest)))
 
     # -- power -----------------------------------------------------------
 
@@ -962,13 +913,17 @@ class Simulation:
 
         AN EMPTY-BOARD SURGE IS THE SCHEDULED SIZE PLUS
         `empty_board_surge_extra` when `empty_board_surge_larger` is on: the
-        owner's ruling of 2026-11-24 on issue #2865, "Flat +4, no stacking".
+        owner's ruling of 2026-11-24 on issue #2865, "Flat +4, no stacking", and 12
+        since 2027-01-01, when every wave tripled.
         Added before the cap and the lethality multiplier, which apply to it as
         to any wave (the coordinating session's judgement of that day).
 
-        A CITY FALL'S SURGE STARTS FROM `city_fall_surge_count`, 4, in place of
+        A CITY FALL'S SURGE STARTS FROM `city_fall_surge_count`, 12, in place of
         the scheduled size: issue #3018, 2026-12-03. Growth, the cap and the
         lethality multiplier apply to it as to any wave.
+
+        NO SURGE BRINGS MORE THAN `surge_new_dungeons_most`, 30, whatever asked
+        for more: `_fire_surge` holds it.
 
         Grows with the surge index under SWELLING/BOTH, and with the number of
         simultaneous Cataclysms in every mode.
@@ -1056,7 +1011,9 @@ class Simulation:
         pats = [PATTERNS.get(t, PATTERN_DEFAULT) for t in self.active_types]
         cmults = [p.count_mult for p in pats]
         volume = sum(cmults) ** cfg.cataclysm_volume_exponent
-        count = max(1, int(round(self.surge_count(from_empty_board, from_city_fall) * volume)))
+        # AT MOST `surge_new_dungeons_most`, after everything that makes it larger.
+        count = min(cfg.surge_new_dungeons_most,
+                    max(1, int(round(self.surge_count(from_empty_board, from_city_fall) * volume))))
         quest_chance = self.quest_chance(volume)
         # THE DAY'S, NOT THE WAVE'S, since 2026-11-25: the Quest Sieges already
         # made today by an earlier wave or a fall count. See
@@ -1142,7 +1099,7 @@ class Simulation:
 
             self.making_for = ctype
             try:
-                d = self._make_dungeon(dtype, city, floors_mult=pat.floors_mult)
+                d = self._make_dungeon(dtype, city)
             finally:
                 self.making_for = ""
             d.source = ctype
@@ -1307,7 +1264,6 @@ class Simulation:
         every = cfg.rift_spawn_every_days
         if not cfg.demonic_rifts or every <= 0:
             return
-        pat = PATTERNS.get("Demonic", PATTERN_DEFAULT)
         for d in [x for x in self.dungeons.values() if self.is_rift(x)]:
             age = self.day - d.spawned_day
             if age <= 0 or age % every:
@@ -1327,8 +1283,7 @@ class Simulation:
             target = self.rng.choices(targets, weights=weights, k=1)[0]
             self.making_for = "Demonic"
             try:
-                sent = self._make_dungeon(DungeonType.BASIC, target,
-                                          floors_mult=pat.floors_mult)
+                sent = self._make_dungeon(DungeonType.BASIC, target)
             finally:
                 self.making_for = ""
             sent.source = "Demonic"
@@ -1516,7 +1471,7 @@ class Simulation:
         # BY ITS NATURAL DEPTH, since 2026-10-13: `_hit_floors`.
         lo, hi = cfg.spec(d.dtype, d.city_tier).floors
         typical = (lo + hi) / 2.0
-        scale = self._hit_floors(d) / typical
+        scale = d.floors / typical
 
         # ABSOLUTE POINTS. `city.max_defense` is deliberately absent: while the
         # damage was a fraction of it, it divided out of how many resolves the
@@ -1583,17 +1538,13 @@ class Simulation:
                 and PATTERNS.get(d.source, PATTERN_DEFAULT).erases_cities)
 
     def _void_stacks_for(self, d: Dungeon) -> int:
-        """1, 2 or 3: which third of its row's depth the dungeon's natural
-        floors fall in, the row's range scaled by its Cataclysm pattern's
-        `floors_mult` as the roll was. Ruled by the coordinating session,
-        2026-10-16. By the natural floors, so the empire tree's added floors
-        add no stacks, as they add no damage (`_hit_floors`)."""
+        """1, 2 or 3: which third of its row's depth the dungeon's floors fall
+        in. Ruled by the coordinating session, 2026-10-16. The game's
+        `FCataclysmDungeon::VoidStacksItAdds`."""
         lo, hi = self.cfg.spec(d.dtype, d.city_tier).floors
-        mult = PATTERNS.get(d.source, PATTERN_DEFAULT).floors_mult
-        span = (hi - lo) * mult
-        if span <= 0:
+        if hi <= lo:
             return 1
-        third = int(3 * (d.natural_floors - lo * mult) / span)
+        third = 3 * (d.floors - lo) // (hi - lo)
         return 1 + min(2, max(0, third))
 
     def _void_stacks_a_clear_removes(self, d: Dungeon) -> int:
@@ -1615,38 +1566,6 @@ class Simulation:
         removed = min(city.void_stacks, max(0, stacks))
         city.void_stacks -= removed
         self.void_stacks_removed += removed
-
-    def _hit_floors(self, d: Dungeon) -> float:
-        """The depth a dungeon's hit is sized by.
-
-        ITS NATURAL FLOORS, SINCE 2026-10-13. The owner accepted the
-        coordinating session's recommendation that day, in that session's
-        words: a dungeon's hit is sized by its NATURAL floors, not the
-        floors the Explorer tree adds. Until then this was `d.floors`, so
-        the Explorer preset's 40 extra floors at difficulty tier 1 made an
-        ordinary dungeon on an Outpost hit about 4.5 times as hard: 51.5
-        floors over a typical 11.5, when an Outpost's ordinary range was 8 to
-        15 (5 to 10 since #2749).
-
-        A TREE THAT REMOVES FLOORS DOES NOT SHRINK THE HIT EITHER, which the
-        ruling's words imply and did not spell out. `Exclusionary Mapping`
-        (-1 floor a point) and a preset with a negative `floor_delta`, such
-        as `TREE_EXPLORER_VIA_FLOORS`, still make a dungeon shorter to walk,
-        poorer and quicker to come due. They no longer make it hit less.
-
-        ONLY THE HIT. The walk, the resolve timer, the power, the death
-        chance and the reward all still read `d.floors`.
-
-        `cfg.hit_scales_with_natural_floors` False is the model as it was.
-        With no tree the two are the same number and nothing changes.
-
-        THE GAME: `FCataclysmDungeon::BiteScale` divides `Floors` less
-        `UpgradeFloors`. It has no empire tree; it has two city upgrades that
-        move `Floors`, and `UpgradeFloors` holds what they moved.
-        `tools/tests/test_what_a_hit_is_scaled_by_in_the_model_and_in_the_game.py`.
-        """
-        cfg = self.cfg
-        return d.natural_floors if cfg.hit_scales_with_natural_floors else d.floors
 
     def _quest_hit(self, d: Dungeon, city: City) -> None:
         """A Quest dungeon's timer ran out on a standing city: the city is hit.
@@ -1703,7 +1622,7 @@ class Simulation:
         scale = 1.0
         if cfg.quest_hit_scales_with_depth:
             lo, hi = ordinary.floors
-            scale = self._hit_floors(d) / ((lo + hi) / 2.0)
+            scale = d.floors / ((lo + hi) / 2.0)
 
         self.quest_hits += 1
 
@@ -1851,21 +1770,16 @@ class Simulation:
         # An erased city leaves no Fallen City dungeon -- there is nothing left
         # to retake, and the lane stays open for the rest of the run.
         #
-        # AS DEEP AS THE ORDINARY DUNGEONS IT ABSORBED, since issue #1341. The
-        # design, section VIII: "Floor count equals the number of dungeons that
-        # were in the city when it fell (minimum 20/40/60 for
-        # Outpost/Bulwark/Sanctuary)". The minimum is the spec row's shallow end,
-        # which is those three; THE PILLAR'S 80 IS THE SPEC'S, since the design
-        # gives the Pillar none, a reading the game takes too. The spec's deep
-        # end is the general dungeon range and is not used for a Fallen City.
-        # Quest dungeons moved away and the one being walked stays, so neither
-        # counts, which is what `UCataclysmEmpireRun` counts. At least one, as
-        # the game's `MakeFallenCityDungeon` has it. No dungeon in this model
-        # has bosses, so the game's one boss per absorbed dungeon has no
+        # AS DEEP AS THE ORDINARY DUNGEONS IT ABSORBED, since issue #1341, and
+        # since 2027-01-01 never below its row's first number nor above its
+        # second: 8 to 10, 12 to 15 and 16 to 20 floors by ring. Quest dungeons
+        # moved away and the one being walked stays, so neither counts, which is
+        # what `UCataclysmEmpireRun` counts. No dungeon in this model has bosses,
+        # so the game's bosses for absorbed dungeons, at most five, have no
         # counterpart here.
         if not city.erased:
-            least = cfg.spec(DungeonType.FALLEN_CITY, city.tier).floors[0]
-            self.making_floors = max(1, absorbed, least)
+            least, most = cfg.spec(DungeonType.FALLEN_CITY, city.tier).floors
+            self.making_floors = min(most, max(absorbed, least))
             try:
                 self._make_dungeon(DungeonType.FALLEN_CITY, city)
             finally:
@@ -1917,11 +1831,9 @@ class Simulation:
         target = self._quest_refuge(_CARRIES_NO_SIEGE, fallen)
         if target is None:
             return
-        pat = PATTERNS.get("Death", PATTERN_DEFAULT)
         self.making_for = "Death"
         try:
-            made = self._make_dungeon(DungeonType.QUEST, target,
-                                      floors_mult=pat.floors_mult)
+            made = self._make_dungeon(DungeonType.QUEST, target)
         finally:
             self.making_for = ""
         made.source = "Death"
@@ -1959,11 +1871,9 @@ class Simulation:
         if sum(weights) <= 0:
             return
         target = self.rng.choices(targets, weights=weights, k=1)[0]
-        pat = PATTERNS.get("War", PATTERN_DEFAULT)
         self.making_for = "War"
         try:
-            made = self._make_dungeon(DungeonType.QUEST, target,
-                                      floors_mult=pat.floors_mult)
+            made = self._make_dungeon(DungeonType.QUEST, target)
         finally:
             self.making_for = ""
         made.source = "War"

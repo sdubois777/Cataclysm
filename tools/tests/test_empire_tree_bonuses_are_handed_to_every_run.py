@@ -102,16 +102,14 @@ def test_a_change_in_play_keeps_each_citys_share_and_a_load_writes_nothing() -> 
     assert "Run->SetTreeBonuses(EmpireTreeBonusesFor(WorldContext));" in loaded, (
         "a loaded run is not handed its tree through SetTreeBonuses, which writes nothing into its cities")
     assert "ChangeTreeBonuses(" not in loaded, "a loaded run's saved cities are scaled by the whole tree"
-    assert "Run->StandingDungeonsFollowTheUpgrades();" in loaded, (
-        "a loaded run's dungeons keep the floors of the tree it was saved under")
-    run = body_of(EMPIRE_RUN, "TArray<int32> UCataclysmEmpireRun::ChangeTreeBonuses(")
+    # NOTHING TO DO FOR A LOADED RUN'S DUNGEONS since 2027-01-01: the tree moves no floors, and a walk is shortened where it
+    # is charged (`UCataclysmEmpireRun::EffectiveWalkDaysFor`).
+    run = body_of(EMPIRE_RUN, "void UCataclysmEmpireRun::ChangeTreeBonuses(")
     taken = run.find("const FCataclysmCityShares Before = Map->SharesNow();")
     handed = run.find("SetTreeBonuses(Bonuses);", taken)
     kept = run.find("Map->KeepShares(Before);", handed)
     assert -1 < taken < handed < kept, (
         "ChangeTreeBonuses must take every city's share before the tree changes and put every city back at it after")
-    assert "return StandingDungeonsFollowTheUpgrades();" in run[kept:], (
-        "a tree changed in play does not reach the dungeons already on the map")
 
 
 def test_a_point_bought_and_an_option_chosen_hand_the_tree_over() -> None:

@@ -112,6 +112,13 @@ struct FCataclysmEnemyAbility
 	bool bArcsOntoItsTarget = false;
 
 	/**
+	 * For a flat projectile: whether its lane and its flight are `MaxRangeCm` long wherever the target stands, and not only as
+	 * far as the target. The Siege Commander's pistol, whose approved lane is 14 metres. 2027-01-01.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|AI")
+	bool bFliesItsWholeRange = false;
+
+	/**
 	 * Whether its wind-up draws no marker on the ground at all. Issue #2808.
 	 *
 	 * A QUICK CAST SETS IT: a flat bolt fired `QuickCastSeconds` after the
@@ -130,6 +137,10 @@ struct FCataclysmEnemyAbility
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|AI")
 	bool bDrawsNoMarker = false;
+
+	/** AND NO FLARE AT ITS HAND EITHER, for an order whose own movement says it: the Siege Commander's. 2027-01-01. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|AI")
+	bool bDrawsNoCastFlare = false;
 
 	/**
 	 * How long a quick cast takes from the decision to the bolt leaving, in

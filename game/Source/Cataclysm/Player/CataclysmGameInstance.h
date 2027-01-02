@@ -170,6 +170,9 @@ public:
 	 */
 	int32 PendingWalkDungeonId = INDEX_NONE;
 
+	/** The floor that walk begins on, above 1 only for `Cataclysm.WarSiege`. Back to 1 before the walk begins. */
+	int32 PendingWalkFloor = 1;
+
 	/**
 	 * A PRACTICE FIGHT ASKED FOR IN A LEVEL WITH NO FLOORS, carried to the dungeon level with the character as
 	 * `PendingWalkDungeonId` is, and cleared before it begins: whose boss, and at which difficulty tier. Tier 0 when none is

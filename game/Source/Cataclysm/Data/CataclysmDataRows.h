@@ -2494,30 +2494,14 @@ enum class ECataclysmEmpireTreeEffect : uint8
 
 	// Slice 4: a dungeon's walk and depth, and what a clear brings. Issue #2741.
 
-	/** A share off a dungeon's walk, compounded per point. */
-	WalkTimeCompounded,
+	/** A share of a dungeon's walk taken off, added to every other one: every dungeon; a Fallen City dungeon. Together they
+	 *  take half at the most. The owner, 2027-01-01. */
+	RunTimeRemoved,
+	RunTimeRemovedOnFallenCities,
 
-	/** A dungeon rolled with this many floors or more is made with half of them, before every floor modifier; never the
-	 *  Cataclysm boss dungeon (Tactical Entry, the owner's text and answer "50 and above" of 2026-12-17). Until then a
-	 *  dungeon of more than this many floors walked in half the days. */
-	FloorsHalvedFrom,
-
-	/** Days off a dungeon's walk: every dungeon; one alone on its city; per active Cataclysm type, to a cap; on Fallen City
-	 *  dungeons. Rapid Descent was a fifth, days off for each floor cleared, until the owner ruled it a share off on
-	 *  2026-12-04; it is `WalkTimeCompounded` now. */
-	WalkDaysFewer,
-	WalkDaysFewerWhenAlone,
-	WalkDaysFewerPerActiveType,
-	WalkDaysFewerOnFallenCities,
 
 	/** A dungeon on a city the hits scheduled over this many days would fell walks in one day. */
 	WalkOneDayWithinDaysOfFalling,
-
-	/** Floors added to a dungeon when it is made: every dungeon, the boss's count too; per active Cataclysm type, not the
-	 *  boss; for whole steps of a branch's points, to a cap. */
-	FloorsAdded,
-	FloorsAddedPerActiveType,
-	FloorsPerBranchStep,
 
 	/** The chance a clear removes another dungeon on the same city. */
 	RemoveAnotherDungeonChance,
@@ -2533,16 +2517,13 @@ enum class ECataclysmEmpireTreeEffect : uint8
 	LootQuantityIncreased,
 	MovementSpeedInDungeons,
 
-	/** Loot quantity per point for each active Cataclysm type; for each whole two days, and each whole day, a dungeon's
-	 *  walk is shorter than its default, each to a cap. */
+	/** Loot quantity per point for each active Cataclysm type; and for each percent of a dungeon's run time removed, to a
+	 *  cap. */
 	LootQuantityPerActiveType,
-	LootQuantityPerTwoDaysRemoved,
-	LootQuantityPerDayRemoved,
+	LootQuantityPerPercentRunTimeRemoved,
 
-	/** Magic find per point: for each floor added to a dungeon's default depth (Quality over Quantity, the owner's text
-	 *  of 2026-12-17; until then each floor removed); each distinct modifier on the floor being walked; each floor
-	 *  cleared in this dungeon; each whole five dungeons cleared this run. */
-	MagicFindPerFloorAdded,
+	/** Magic find per point: for each distinct modifier on the floor being walked; each floor cleared in this dungeon;
+	 *  each whole five dungeons cleared this run. */
 	MagicFindPerModifierActive,
 	MagicFindPerFloorCleared,
 	MagicFindPerFiveClears,
@@ -2561,7 +2542,7 @@ enum class ECataclysmEmpireTreeEffect : uint8
 	/** Attack and spell damage inside a dungeon, an increase, per point for each dungeon kind defeated this run. */
 	DamagePerKindDefeated,
 
-	// Slice 5b: Relentless Pursuit and the four drop rules. Issue #2741. Read by `UCataclysmEmpireTree::PlayerBonusesFor`.
+	// Slice 5b: Relentless Pursuit and the three drop rules. Issue #2741. Read by `UCataclysmEmpireTree::PlayerBonusesFor`.
 
 	/** Loot quantity per point for each dungeon cleared since the last death, to a cap. */
 	LootQuantityPerCleanClear,
@@ -2572,10 +2553,6 @@ enum class ECataclysmEmpireTreeEffect : uint8
 
 	/** The chance per point a tier 1 to 3 crafting material a kill drops is a stack of two. */
 	LowTierMaterialExtraChance,
-
-	/** The chance a Boss or Cataclysm Boss drops one more gear item of Legendary or rarer, per whole ten floors added to
-	 *  the dungeon. */
-	BossLegendaryChancePerTenFloorsAdded,
 
 	// ---- Slice 6a: the gold a kill drops, and a city upgrade's price. The coordinating session's rulings of
 	// 2026-11-20 (G1 to G3, P1, P2).
@@ -2822,11 +2799,6 @@ enum class ECataclysmEmpireTreeEffect : uint8
 	 *  days, when 100,000 tier 1 gold is paid: Treasury Guard, 0.05 a point. The owner's text of 2026-12-17. */
 	LowestDefenceRestoredEveryThirtyDays,
 
-	/** Increased character experience, inside a dungeon, for each floor added to the dungeon being walked, to the row's
-	 *  cap: Exclusionary Mapping, 0.05 a point to +100%. The owner's text of 2026-12-17 and the coordinating session's
-	 *  F4, F5 and Q1. */
-	ExperiencePerFloorAdded,
-
 	/** Increased character experience, inside a dungeon, for each active Cataclysm, with no cap: Sovereign's Haste,
 	 *  0.02 a point. The owner's text of 2026-12-17 and the coordinating session's Q2. */
 	ExperiencePerActiveType,
@@ -2847,8 +2819,59 @@ enum class ECataclysmEmpireTreeEffect : uint8
 
 	/** The share of a dungeon's Common enemies that are rolled as a higher rank instead, 0.025 a point: Hunting
 	 *  Grounds, the owner, 2026-12-30. The higher ranks take it in the rarity table's own proportion
-	 *  (`UCataclysmEnemyRarity::SpawnWeightsWithCommonsRaised`). LAST, so no earlier value's number moves. */
+	 *  (`UCataclysmEnemyRarity::SpawnWeightsWithCommonsRaised`). */
 	CommonEnemiesRaised,
+
+	// ---- The owner's new passives, 2027-01-01 (`docs/DECISIONS.md`). Every share is a fraction. ----
+
+	/** More enemies on every floor: Crowded Halls, 0.02 a point, one sum with the city's upgrade. And the share taken off
+	 *  that sum: Quality over Quantity, 0.25. Held between half and one and a half times
+	 *  (`UCataclysmEmpireTree::EnemiesTimesFor`). */
+	EnemiesMore,
+	EnemiesFewer,
+
+	/** Increased loot quantity for each finished upgrade of the city the dungeon stands on: Architectural Insight. */
+	LootQuantityPerCityUpgrade,
+
+	/** The days every other dungeon on a city waits longer when one there is cleared: Opportunist. Read by the run. */
+	DaysTheOthersWaitAtAClear,
+
+	/** Increased loot quantity for each floor of this dungeon left within `DoubleTimeSeconds`, to the row's cap. */
+	LootQuantityPerQuickFloor,
+
+	/** How many more gear items the one Legendary marked on each floor drops: Marked Prey. */
+	MarkedPreyItems,
+
+	/** More experience from an enemy for each modifier it carries: Lessons of War. */
+	ExperiencePerEnemyModifier,
+
+	/** More experience from each enemy: Quality over Quantity. And more loot, gear, materials, gems and gold: the same
+	 *  node and Architect of Greed, added. */
+	EnemyExperienceMore,
+	EnemyLootMore,
+
+	/** The share of a floor's enemies that are dead when the map shows the rest: Clean Sweep. */
+	CleanSweepShare,
+
+	/** The Collector's Decree: how many more modifiers every dungeon has (read by the run), and how many times the
+	 *  items its last boss drops. */
+	ModifiersMore,
+	LastBossItemsTimes,
+
+	/** How much stronger every dungeon is, in shares of the width of the run's tier: Architect of Greed. Read by the run. */
+	DungeonsStrongerByTierShare,
+
+	/** Held or not: The High Roller, one boss in three drops nothing and the others twice as much; Surveyor's Map, the
+	 *  stairs on the map from the start. */
+	BossDropsGambled,
+	StairsShown,
+
+	/** The chance each floor but the last ends with a boss: Lords of the Deep. */
+	FloorBossChance,
+
+	/** The chance an enemy the player killed rises again once, one rank higher, for each active Cataclysm type, to the
+	 *  row's cap: Endless Ranks. */
+	RisesAgainPerActiveType,
 };
 
 /**

@@ -153,7 +153,7 @@ FString UCataclysmEmpireStatusBar::LineFor(const FCataclysmEmpireStatusFacts& Fa
 	}
 	else
 	{
-		Surge = FString::Printf(TEXT("surge in %d days"), Facts.DaysToNextSurge);
+		Surge = TEXT("surge in ") + UCataclysmEmpireMapLayout::DaysShown(static_cast<float>(Facts.DaysToNextSurge));
 	}
 
 	const FString Cities = FString::Printf(TEXT("%d %s at risk"), Facts.CitiesAtRisk,

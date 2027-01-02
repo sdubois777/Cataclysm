@@ -216,9 +216,10 @@ bool FCataclysmCityUpgradeWhichAreBuiltTest::RunTest(const FString& Parameters)
 		ECataclysmCityUpgradeEffect::RecoverPopulationEvery,
 		ECataclysmCityUpgradeEffect::RestoreDefenceOnClear,
 		ECataclysmCityUpgradeEffect::DungeonCap,
-		ECataclysmCityUpgradeEffect::DungeonWalkDaysFewer,
-		ECataclysmCityUpgradeEffect::DungeonFloorsMore,
-		ECataclysmCityUpgradeEffect::DungeonFloorsFewer,
+		// The three Explorer upgrades since 2027-01-01, in the places of fewer days, more floors and fewer floors.
+		ECataclysmCityUpgradeEffect::DungeonsWaitLonger,
+		ECataclysmCityUpgradeEffect::DungeonEnemiesMore,
+		ECataclysmCityUpgradeEffect::DungeonEnemyHealthLess,
 		// The five a kill in a dungeon standing on the city reads, issue #2781.
 		ECataclysmCityUpgradeEffect::DungeonExperience,
 		ECataclysmCityUpgradeEffect::DungeonMagicFind,
@@ -228,18 +229,6 @@ bool FCataclysmCityUpgradeWhichAreBuiltTest::RunTest(const FString& Parameters)
 		// The cleanse, issue #2838.
 		ECataclysmCityUpgradeEffect::CleanseEveryCity,
 	};
-
-	// THE TWO EXPLORER UPGRADES ABOUT SPEED ARE DIFFERENT UPGRADES, and this is
-	// where that is written down. `DungeonFloorsFewer` buys speed by giving up
-	// depth, reward and resolve time; `DungeonWalkDaysFewer` buys speed and gives
-	// up none of them, which is what lets an invested player run a fifty floor
-	// dungeon in as few as 25 days. Both are built and neither replaces the other.
-	TestTrue(TEXT("fewer floors is built"),
-			 UCataclysmCityUpgradeRules::IsBuilt(
-				 ECataclysmCityUpgradeEffect::DungeonFloorsFewer));
-	TestTrue(TEXT("and so is fewer days to walk them"),
-			 UCataclysmCityUpgradeRules::IsBuilt(
-				 ECataclysmCityUpgradeEffect::DungeonWalkDaysFewer));
 
 	for (const ECataclysmCityUpgradeEffect Effect :
 		 UCataclysmCityUpgradeRules::AllEffects())

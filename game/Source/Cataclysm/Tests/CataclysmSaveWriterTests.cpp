@@ -1545,13 +1545,11 @@ bool FCataclysmSaveWriterWritesTheDungeons::RunTest(const FString&)
 /**
  * The floors a city upgrade moved on a dungeon survive the run record. Written 2026-10-16.
  *
- * WHY A NUMBER IS WRITTEN BY HAND. `FCataclysmDungeon::UpgradeFloors` is set in play in one place,
- * `CataclysmSurge.cpp` where a dungeon is made, and only on a city that bought one of the two upgrades that move
- * floors. A run in which nobody bought one has nought on every dungeon, so
+ * WHY A NUMBER IS WRITTEN BY HAND. nothing sets `FCataclysmDungeon::UpgradeFloors` since 2027-01-01, when
+ * the last rule that moved floors was taken out. A run saved before then can hold it, and the change to today's depths
+ * reads it once. A new run has nought on every dungeon, so
  * `Cataclysm.SaveWriter.AWrittenRunRecordCarriesTheStandingDungeons`, which compares the saved figure with the
- * live one, compares nought with nought and would pass with a file that dropped the field. Since 2026-10-13 a
- * dungeon's hit is sized by `Floors` less `UpgradeFloors`, so a restored run that lost the field would hit harder
- * than the run that was saved.
+ * live one, compares nought with nought and would pass with a file that dropped the field.
  *
  * ONE DAY IS ADVANCED, which lands the opening wave; nothing more is needed for a dungeon to stand. Seven is not a
  * figure any rule gives: it is not nought and it is not a dungeon's whole depth.

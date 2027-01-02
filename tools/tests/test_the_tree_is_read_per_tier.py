@@ -9,26 +9,29 @@ shape both times: a number that looks complete and is not.
     the branch removes 60, and crediting it with none of its depth nodes.
 
 Issue #1397 makes a third instance possible and cheap to write by accident.
-Three nodes in `docs/Empire_Development_Tree_Final.json` pay per ACTIVE CATACLYSM
-TYPE, so `EmpireTree.run_days_flat`, `.floor_delta` and `.city_damage_mult` are
-each now only the tier-INDEPENDENT half of an answer. A caller that reads one
-directly gets a smaller number and no warning:
+A node in `docs/Empire_Development_Tree_Final.json` that pays per ACTIVE
+CATACLYSM TYPE makes `EmpireTree.city_damage_mult` only the tier-INDEPENDENT
+half of an answer. A caller that reads it directly gets a smaller number and no
+warning:
 
-    days = base - cfg.tree.run_days_flat          # WRONG: misses Sovereign's Haste
-    days = base - cfg.tree.days_removed(active)   # right
+    hit = bite * cfg.tree.city_damage_mult        # WRONG: misses Unyielding Defense
+    hit = bite * cfg.tree.damage_taken(active)    # right
+
+**IT WAS THREE FIELDS UNTIL 2027-01-01.** The walk and the floors had a half
+each as well; no node takes whole days off or moves floors since then.
 
 **A TEST OF BEHAVIOUR CANNOT COVER THIS AND THAT IS WHY THIS FILE IS A SOURCE
 SEARCH.** A new call site added tomorrow in a branch nobody has written a
 campaign test for would read the raw field, be wrong at every tier above 1, and
 pass everything. `tools/tests/test_the_explorer_preset_matches_the_tree.py`
-covers the two readers that exist today, end to end through the engine; this
-covers the ones that do not exist yet.
+covers the walk, end to end through the engine; this covers the readers that do
+not exist yet.
 
 WHAT IT DELIBERATELY DOES NOT COVER. Tests, which construct trees with keyword
 arguments of the same names and legitimately assert on the raw fields, and
 `config.py` itself, which is where the accessors live. The keyword arguments are
-NOT renamed on purpose: `EmpireTree(run_days_flat=10)` still means a flat ten
-days at every tier, which is exactly what a test that writes it wants.
+NOT renamed on purpose: `EmpireTree(city_damage_mult=0.5)` still means half the
+damage at every tier, which is exactly what a test that writes it wants.
 """
 
 from __future__ import annotations
@@ -41,11 +44,9 @@ import pytest
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 #: The fields that are half an answer, and the accessor that gives the whole
-#: one. Named rather than derived, so adding a fourth per-type field without
+#: one. Named rather than derived, so adding a second per-type field without
 #: adding it here is a decision somebody makes rather than an omission.
 HALF_ANSWERS = {
-    "run_days_flat": "days_removed(active_types)",
-    "floor_delta": "floors_added(active_types)",
     "city_damage_mult": "damage_taken(active_types)",
 }
 
@@ -64,18 +65,15 @@ def production_files() -> list[pathlib.Path]:
     return files
 
 
-#: `something.run_days_flat` where `something` is not a keyword argument. A
-#: keyword argument is `run_days_flat=`, with no dot before it, so requiring the
+#: `something.city_damage_mult` where `something` is not a keyword argument. A
+#: keyword argument is `city_damage_mult=`, with no dot before it, so requiring the
 #: dot is what separates a read from a construction.
 def reads_of(text: str, field: str) -> list[str]:
     """Lines reading `<something>.<field>`, EXCEPT `self.<field>`.
 
-    `self.floor_delta` is a class reading its own attribute. `EmpireTree` does
-    that inside its accessors and is excluded from the search anyway; so does
-    `Shape` in `sim/analyse_explorer_shape.py`, which holds a floor delta of its
-    own and passes it to a tree as a keyword argument. Neither is a read OF a
-    tree. `self.tree.floor_delta` still matches, because the dot before the
-    field follows `tree` and not `self`.
+    `self.city_damage_mult` is a class reading its own attribute, which
+    `EmpireTree` does inside its accessor. `self.tree.city_damage_mult` still
+    matches, because the dot before the field follows `tree` and not `self`.
     """
     pattern = re.compile(rf"(?<!self)\.\s*{re.escape(field)}\b")
     return [line.strip() for line in text.splitlines() if pattern.search(line)]
@@ -92,7 +90,7 @@ def test_no_production_file_reads_it_directly(field, accessor):
         f"`{field}` is read directly in production code:\n"
         + "\n".join(offenders)
         + f"\n\nIt is only the tier-INDEPENDENT half of the answer since issue "
-          f"#1397. Three nodes in the design document pay per active Cataclysm "
+          f"#1397. A node in the design document pays per active Cataclysm "
           f"type, so read `EmpireTree.{accessor}` instead, passing "
           f"`cfg.active_cataclysm_count()`. Every existing call site already "
           f"has a config in scope.")
@@ -103,15 +101,15 @@ def test_the_search_finds_a_read_when_there_is_one():
     would report a clean tree, which is the failure this whole file is about.
     """
     sample = chr(10).join([
-        "days = base - cfg.tree.run_days_flat",
-        "tree = EmpireTree(name='x', run_days_flat=10)",
+        "hit = bite * cfg.tree.city_damage_mult",
+        "tree = EmpireTree(name='x', city_damage_mult=0.5)",
     ])
-    hits = reads_of(sample, "run_days_flat")
+    hits = reads_of(sample, "city_damage_mult")
 
     assert len(hits) == 1, (
         f"the search found {len(hits)} reads in a sample that holds exactly "
         "one read and one keyword argument")
-    assert "cfg.tree.run_days_flat" in hits[0]
+    assert "cfg.tree.city_damage_mult" in hits[0]
     assert "EmpireTree" not in hits[0], (
         "the search counted a constructor keyword argument as a read; those "
         "are legitimate and are how every preset and test builds a tree")
@@ -123,7 +121,7 @@ def test_the_accessors_exist_and_take_the_active_count():
 
     from cataclysm_sim.config import EmpireTree
 
-    for accessor in ("days_removed", "floors_added", "damage_taken"):
+    for accessor in ("damage_taken",):
         method = getattr(EmpireTree, accessor, None)
         assert callable(method), (
             f"EmpireTree has no {accessor}. This file's failure message tells "

@@ -1,9 +1,9 @@
-"""The empire upgrade tree's slice 5b: Relentless Pursuit's clears in a row, saved at run record version 11, and the four
+"""The empire upgrade tree's slice 5b: Relentless Pursuit's clears in a row, saved at run record version 11, and the
 drop rules a kill rolls.
 
 WHY THIS EXISTS. Issue #2741 slice 5b, the coordinating session's D5, D6 and E1 to E4 of 2026-11-19. Relentless Pursuit
 counts "each dungeon cleared without dying", read as the clears since the last death (D5), which no saved count could
-say, so the run record went to version 11. The four drop rules are chances a kill rolls (D6), on kills only (E1), and
+say, so the run record went to version 11. The drop rules are chances a kill rolls (D6), on kills only (E1), and
 Scavenger's second material is the same drop holding two (E2).
 
 WHY IT IS CHECKED FROM PYTHON. Continuous integration compiles no C++, so the `Cataclysm.EmpireTreeDrops.` automation
@@ -95,7 +95,8 @@ def test_the_count_is_saved_raised_by_a_clear_and_ended_by_a_death_and_a_new_run
 
 def test_a_kill_passes_scavengers_chance_and_rolls_the_extra_drops_after_its_gold() -> None:
     handler = body(code(ENEMY), "void ACataclysmEnemyCharacter::HandleDeath()", "CataclysmEnemyCharacter.cpp")
-    paying = handler.find("if (bPays)")
+    # `bDropsAnything` SINCE 2027-01-01: a death that pays, of anything but a boss The High Roller leaves with nothing.
+    paying = handler.find("if (bDropsAnything)")
     assert paying != -1, "the kill no longer has its paying branch"
     # THE RULES ARE ASKED BEFORE THE BRANCH, which `test_dungeon_modifier_rules_are_the_rows.py` holds to opening with the
     # drop roll; asking draws nothing from the stream.

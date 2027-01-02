@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Items/CataclysmItem.h"
 #include "UObject/ObjectKey.h"
 
 class AActor;
@@ -144,10 +145,62 @@ namespace CataclysmPlayerFigure
 		EWornHead Head = EWornHead::Seen;
 	};
 
+	/**
+	 * HOW WELL KEPT A WORN PIECE IS DRAWN, 0 beaten and rusty to 1 pristine: the `Condition` of the gear's two parents
+	 * (`tools/gear_wear.py`). THIS IS WHAT A PIECE NOBODY TOLD ANYTHING IS DRAWN AT, in the game and in every picture of the tools.
+	 */
+	inline constexpr float AsMade = 0.6f;
+
+	/**
+	 * A WORN PIECE'S CONDITION BY ITS ITEM'S QUALITY (the owner, 2026-12-31: "an everyday whatever could be beat up and rusty/chipped
+	 * while a masterful could be pristine and shiny with minimal damage"): Everyday 0, Quality 0.25, Superb 0.5, Masterful 0.8, and
+	 * Legendary and everything above it 1.
+	 */
+	CATACLYSM_API float ConditionFor(ECataclysmRarity Quality);
+
+	/** The same for an item. One whose counts no quality has is drawn as its next lower quality is, and one that carries nothing at all (no item of the game does) `AsMade`. */
+	CATACLYSM_API float ConditionOfItem(const FCataclysmItem& Item);
+
+	/** Gives a hand-made item of the picture tools the counts of the quality whose condition lies nearest: empty affixes, which do nothing. */
+	CATACLYSM_API void MakeOfCondition(FCataclysmItem& Item, float Condition);
+
+	/** AN ITEM BASE ON A FIGURE, AND HOW WELL KEPT IT IS DRAWN. A base alone is drawn `AsMade`. */
+	struct FWornBase
+	{
+		FName Base;
+		float Condition = AsMade;
+
+		FWornBase() = default;
+		FWornBase(const FName InBase, const float InCondition = AsMade)
+			: Base(InBase)
+			, Condition(InCondition)
+		{
+		}
+		bool operator==(const FWornBase& Other) const = default;
+	};
+
+	/** "Head_Helm,Chest_Cuirass@0.5" as bases: with commas, each with its own condition after an `@` or `Otherwise`. For the picture tools. */
+	CATACLYSM_API TArray<FWornBase> WornBasesFrom(const FString& Said, float Otherwise = AsMade);
+
+	/**
+	 * WHERE A MESH IS TOLD ITS CONDITION: this place of its own numbers (the engine's custom primitive data), which the gear's two
+	 * parents read. A number of the mesh and not a material of its own for each piece: no material is made, and nothing asks for it again
+	 * from picture to picture. It holds 1 + the condition, because a mesh nobody told anything holds 0 there.
+	 */
+	inline constexpr int32 ConditionIndex = 0;
+
+	/** What the mesh has been told, or `AsMade`. */
+	CATACLYSM_API float ConditionOf(const UPrimitiveComponent& Mesh);
+
+	/** Every worn piece of `Body` is drawn in the condition of the same slot's piece of `Like`: for a copy that stays while an item gets better. */
+	CATACLYSM_API void KeepLike(const AActor& Owner, const USkeletalMeshComponent& Body, const AActor& LikesOwner, const USkeletalMeshComponent& Like);
+
 	/** What a figure wears in each of the seven slots: a row of `WornMeshes`, or null for a slot that shows the underclothes. */
 	struct FWorn
 	{
 		const FWornMesh* In[static_cast<int32>(EWornSlot::Count)] = {};
+		/** HOW WELL KEPT each of them is drawn, 0 beaten to 1 pristine (`ConditionFor`). The underclothes have no such picture and stay as they are. */
+		float Condition[static_cast<int32>(EWornSlot::Count)] = {AsMade, AsMade, AsMade, AsMade, AsMade, AsMade, AsMade};
 	};
 
 	/** The row of that name, or null. */
@@ -164,10 +217,10 @@ namespace CataclysmPlayerFigure
 	CATACLYSM_API const FWornMesh* ShownFor(FName Base, bool* bOutKnown = nullptr);
 
 	/** What a figure that has those item bases on wears: each base's piece in the piece's slot, and the long handwraps where the robes' coat is not worn over them. */
-	CATACLYSM_API FWorn WornOf(TConstArrayView<FName> Bases);
+	CATACLYSM_API FWorn WornOf(TConstArrayView<FWornBase> Bases);
 
-	/** The item bases worn in the seven slots that show on a figure; none for no equipment. `WornOf` makes the pieces of them. */
-	CATACLYSM_API TArray<FName> BasesWornBy(const UCataclysmEquipmentComponent* Equipment);
+	/** The item bases worn in the seven slots that show on a figure, each with its item's condition; none for no equipment. `WornOf` makes the pieces of them. */
+	CATACLYSM_API TArray<FWornBase> BasesWornBy(const UCataclysmEquipmentComponent* Equipment);
 
 	/** Every piece a figure can wear. */
 	CATACLYSM_API TConstArrayView<FWornMesh> WornMeshes();

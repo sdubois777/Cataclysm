@@ -1,5 +1,8 @@
 """The first wave of a run has its own size; every later wave is the ordinary one.
 
+BOTH ARE 24 SINCE 2027-01-01, when dungeons became short (three times the eight of every later wave, and twice the
+opening twelve); the two settings stay apart. AND NO WAVE BRINGS MORE THAN THIRTY, the same day's rule.
+
 THE RULE, 2026-10-16. The owner asked for bigger waves ("I want surges to summon a
 lot more dungeons. Or maybe the initial surge spawns more and then the first real
 surge is 6 to 10?") and the coordinating session chose, under the owner's
@@ -22,12 +25,12 @@ def simulation(**overrides) -> Simulation:
     return Simulation(cfg, seed=0)
 
 
-def test_the_opening_wave_is_twelve_and_the_next_is_eight() -> None:
+def test_the_opening_wave_and_the_next_are_twenty_four() -> None:
     sim = simulation()
     assert sim.surge_index == 0
-    assert sim.surge_count() == 12
+    assert sim.surge_count() == 24
     sim.surge_index = 1
-    assert sim.surge_count() == 8, "CONTROL: the second wave is the ordinary one"
+    assert sim.surge_count() == 24, "CONTROL: the second wave is the ordinary one"
 
 
 def test_the_opening_wave_follows_its_own_setting_and_no_other() -> None:
@@ -38,25 +41,25 @@ def test_the_opening_wave_follows_its_own_setting_and_no_other() -> None:
 
 
 def test_the_ceiling_and_the_lethality_multiplier_reach_the_opening_wave() -> None:
-    capped = simulation(surge_opening_count=20)
-    assert capped.surge_count() == capped.cfg.surge_count_max == 14
+    capped = simulation(surge_opening_count=60)
+    assert capped.surge_count() == capped.cfg.surge_count_max == 42
 
     heretic = simulation(surge_dungeon_multiplier=1.25)
-    assert heretic.surge_count() == 15, "12 x 1.25, rounded down"
+    assert heretic.surge_count() == 30, "24 x 1.25"
 
 
 def test_swelling_growth_counts_from_the_opening_wave() -> None:
     """Under SWELLING the growth is added per wave index; the opening wave has
     index 0 and so takes none, and the second wave is the ordinary size plus one
     step."""
-    sim = simulation(surge_mode=SurgeMode.SWELLING, surge_count_growth=1.0)
-    assert sim.surge_count() == 12
+    sim = simulation(surge_mode=SurgeMode.SWELLING, surge_count_growth=1.0, surge_opening_count=30)
+    assert sim.surge_count() == 30
     sim.surge_index = 1
-    assert sim.surge_count() == 9
+    assert sim.surge_count() == 25
 
 
-def test_the_run_actually_opens_with_twelve() -> None:
-    """The first wave the day loop fires asks for twelve. The count it logs is
+def test_the_run_actually_opens_with_twenty_four() -> None:
+    """The first wave the day loop fires asks for 24. The count it logs is
     then scaled by the active Cataclysms' volume, which is not this rule."""
     sim = simulation()
     asked = []
@@ -71,15 +74,28 @@ def test_the_run_actually_opens_with_twelve() -> None:
     sim.surge_count = recording
     sim.step(lambda s, ds: None)
     assert sim.surge_log, "no wave fired on the first day"
-    assert asked[0] == 12, asked
+    assert asked[0] == 24, asked
 
 
 def test_an_ordinary_hit_is_seven_tenths_of_what_it_was() -> None:
-    """The four ordinary rows, against the figures of 2026-10-13."""
+    """The four ordinary rows, against the figures of 2026-10-13: seven tenths of them since 2026-10-16, and seven
+    tenths of that since 2027-01-01, when three times as many dungeons began to arrive."""
     cfg = TuningConfig()
     before = {CityTier.OUTPOST: (100.0, 250.0), CityTier.BULWARK: (270.0, 1000.0),
               CityTier.SANCTUARY: (640.0, 2400.0), CityTier.PILLAR: (1200.0, 4500.0)}
     for tier, (defence, people) in before.items():
         spec = cfg.spec(DungeonType.BASIC, tier)
-        assert spec.defense_damage == round(defence * 0.7, 6), tier
-        assert spec.population_damage == round(people * 0.7, 6), tier
+        assert spec.defense_damage == round(defence * 0.49, 6), tier
+        assert spec.population_damage == round(people * 0.49, 6), tier
+
+
+def test_no_wave_brings_more_than_thirty() -> None:
+    """THE RULE OF 2027-01-01: at most 30 new dungeons in one surge, after the lethality mode and the number of
+    Cataclysms have made it larger. CONTROL: with the limit moved out of the way the same wave is larger."""
+    waves = {}
+    for most in (TuningConfig().surge_new_dungeons_most, 1000):
+        sim = simulation(surge_dungeon_multiplier=1.25, surge_opening_count=42, surge_new_dungeons_most=most)
+        sim.step(lambda s, ds: None)
+        waves[most] = sim.surge_log[0][2]
+    assert waves[30] == 30, waves
+    assert waves[1000] > 30, waves

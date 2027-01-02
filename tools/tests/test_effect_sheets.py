@@ -375,7 +375,8 @@ def test_a_stone_that_is_made_anew_many_times_a_second_is_always_the_same_stone(
         enemies = editor_script("generate_enemy_effects")
     reborn = {f"{system} {name}": spec["material"] for system, emitters in {**death.SYSTEMS, **enemies.SYSTEMS}.items() for name, spec in emitters.items()
               if spec.get("material") in LIT.INSTANCES and LIT.INSTANCES[spec["material"]][0] == "Stones" and spec.get("rate", 0) >= 30 and spec["life"][1] <= 0.2}
-    assert reborn == {"NS_Death_Splinter Bone": death.FLYING_BONE, "NS_Death_Sung_Bone Bone": death.FLYING_BONE, "NS_Mortar_Flight Pitch": "MI_FX_Lump"}, reborn
+    assert reborn == {"NS_Death_Splinter Bone": death.FLYING_BONE, "NS_Death_Sung_Bone Bone": death.FLYING_BONE, "NS_Mortar_Flight Pitch": "MI_FX_Lump",
+                      "NS_Commander_Signal_Flight Ball": "MI_FX_Lump", "NS_Commander_Shell_Falls Ball": "MI_FX_Lump", "NS_Commander_Pistol_Flight Ball": "MI_FX_Lump"}, reborn
     for material in set(reborn.values()):
         assert (LIT.INSTANCES[material][1]["Variants"], LIT.INSTANCES[material][1]["Mirrors"]) == (1.0, 0.0), material
     # THE STONES THE LUMP BREAKS INTO are two emitters' pictures of the same stones: the second takes the first one's place when it lands.

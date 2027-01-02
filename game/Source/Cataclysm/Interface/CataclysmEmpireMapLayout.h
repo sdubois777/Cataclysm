@@ -358,15 +358,21 @@ public:
 	static FString CityDetailDungeonLine(const UCataclysmEmpireRun* Run, int32 DungeonId);
 
 	/**
-	 * A walk's days as the screens show them: "walk 7 days", "walk 1 day", always a whole number, rounded to the
-	 * nearest (`UCataclysmDayClock::WholeDays`); "day" only at exactly one. The owner, 2026-12-21: "you can't have .x
-	 * of a day". Until then it showed tenths ("walk 6.8 days"), ruled by the coordinating session on 2026-12-03.
+	 * A walk's days as the screens show them: "walk 7 days", "walk 1 day", always a whole number (`DaysShown`). The owner,
+	 * 2026-12-21: "you can't have .x of a day", and 2027-01-01, of a map that was to read "Day 12.5": "days are whole
+	 * numbers".
 	 */
 	static FString WalkDaysShown(float Days);
 
+	/** A number of days in words: "9 days", "1 day". Always whole, rounded to the nearest (`UCataclysmDayClock::WholeDays`). */
+	static FString DaysShown(float Days);
+
+	/** The days a dungeon has left before it hits, in words. */
+	static FString DaysLeftShown(const UCataclysmEmpireRun* Run, int32 DungeonId);
+
 	/**
 	 * `WalkDaysShown` of the days the run charges to walk this dungeon, `UCataclysmEmpireRun::EffectiveWalkDaysFor`:
-	 * after every walk node of the empire upgrade tree and every city upgrade. Empty with no run or no such dungeon.
+	 * after every run time node of the empire upgrade tree. Empty with no run or no such dungeon.
 	 * The owner, 2026-12-03, after buying Pacing and Fleet Footed and seeing nothing change: "i'm lowering the amount
 	 * of time it takes to run those 17 floors, and we don't show the time right now. Go ahead and add that line to the
 	 * dungeons then." Every screen that lists a dungeon before it is walked uses it.
@@ -755,8 +761,8 @@ public:
 
 	/**
 	 * One arena of the Cataclysm boss dungeon in the brief: its boss, its Cataclysm and what it has taken from the
-	 * ordinary dungeons defeated. "Arena 1, Gatekeeper (Death): health +15% from 7 Elite dungeons; 1 more creature per
-	 * call from 5 Horde dungeons." Issue #3037, slice S7; `CataclysmDungeonBrief` puts one for each arena after the arena
+	 * ordinary dungeons defeated. "Arena 1, The Cursed Abomination in its full form (Death): health +15% from 7 Elite
+	 * dungeons; 1 more headstone at the start, and 1 more Risen at once, from 5 Horde dungeons." Issue #3037, slice S7; `CataclysmDungeonBrief` puts one for each arena after the arena
 	 * count, in the order they are fought, so the player sees before entering what each boss has taken. Empty for an
 	 * index that is not one of the boss dungeon's arenas, and while none stands.
 	 *
@@ -769,10 +775,10 @@ public:
 	 * THE COORDINATING SESSION'S RULINGS OF 2026-12-05 (`docs/DECISIONS.md`): a percentage is the compounded one, rounded
 	 * to a whole percent (R2); a share is shown to one decimal when it is not whole (R3); a statistic two sub-types
 	 * raise gets "in all" after them (R4); Horde or Volatile short of 4 says what 4 would give, and Horde to a boss that
-	 * calls nothing is health (R5); contributions with no sub-type are "dungeons whose kind was not recorded" (R7); the
-	 * Gatekeeper is named by its row (R8); an arena that holds nothing "has taken nothing" (R10).
+	 * calls nothing is health (R5); contributions with no sub-type are "dungeons whose kind was not recorded" (R7); a boss
+	 * without a name of its own is named by its row (R8); an arena that holds nothing "has taken nothing" (R10).
 	 *
-	 * THE ABILITY LEVEL, once there is one, follows the boss's name: "Arena 1, Gatekeeper (Death), ability level 3:".
+	 * THE ABILITY LEVEL, once there is one, follows the boss's name: "Arena 1, The Psyker (Demonic), ability level 3:".
 	 * Until 2026-12-11 it was not shown, being unbuilt (R9); it is shown for every boss, though only the Death boss reads
 	 * it yet (the coordinating session's ruling C5, 2026-12-11). THE DEATH BOSS'S HORDE is not "creatures per call", since
 	 * it never calls: it is "N more headstones at the start, and N more Risen at once", which is what its fight reads.

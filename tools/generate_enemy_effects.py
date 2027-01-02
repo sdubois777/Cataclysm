@@ -9,6 +9,8 @@ the enemies' numbers only. It builds those that have no file: to build one anew,
 ONLY A FEW IN ONE EDITOR, which gives no memory back before it ends. The builder of `generate_skill_effects.py` chooses them, and reads
 `CATACLYSM_CLAIMS`, by which several editors share them out.
 
+DEATH'S BOSS, The Cursed Abomination, has the last part of this file to itself and is made of Death's own dry matter (`generate_death_effects.py`).
+
 NEVER TAKEN FOR THE PLAYER'S. Demonic's creatures burn darker and dirtier than the player does: a spell is dark red with black
 smoke, and what a machine of theirs fires is a dark lump that glows only where it is thin.
 
@@ -25,8 +27,9 @@ import unreal
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-import generate_skill_effects as skills  # noqa: E402 -- it lies beside this file, and the editor does not look there
-from generate_skill_effects import ASH, EASE, FIRE, NUMBER, OUT, ROUND  # noqa: E402
+import generate_death_effects as death  # noqa: E402 -- they lie beside this file, and the editor does not look there
+import generate_skill_effects as skills  # noqa: E402
+from generate_skill_effects import ALONG, ASH, EASE, FIRE, NUMBER, OUT, ROUND  # noqa: E402
 
 FOLDER = "/Game/Effects/Systems/Enemies"
 #: Every direction, spread evenly, where `OUT` lies flat.
@@ -303,15 +306,374 @@ SENTINEL_BACKFIRES = {
              "alpha": "0.85 * min(1.0, {age} * 6.0) * (1.0 - {age})", "grow": f"0.45 + 0.9 * {EASE}", "behind": True},
 }
 
+#: ---------------------------------------------------------------------------------------------------------------------------- THE SIEGE COMMANDER, WAR
+#: A MAN'S WEAPONS: powder that flashes pale for five frames, iron, mud, and smoke dyed the red-brown of dried blood so that his signal is never taken for a
+#: shell's own. Nothing glows after the flash. What is wider than three metres is thin after 0.35 s and gone at 0.9 (`skills.thins`), and no strike leaves
+#: anything above 50 cm after 0.3 s.
+EARTH = "lerp(float3(0.040, 0.029, 0.019), float3(0.135, 0.100, 0.066), rand(1.0))"
+#: Mud with water in it is darker and has a light side: the shared earth was black on this floor.
+MUD = "lerp(float3(0.060, 0.044, 0.030), float3(0.165, 0.124, 0.084), rand(1.0))"
+MUD_DUST = "lerp(float3(0.070, 0.055, 0.041), float3(0.190, 0.152, 0.112), rand(1.0))"
+POWDER = "float3(1.0, 0.86, 0.62)"
+POWDER_SMOKE = "lerp(float3(0.070, 0.067, 0.064), float3(0.200, 0.192, 0.180), rand(1.0))"
+SIGNAL = "lerp(float3(0.075, 0.020, 0.012), float3(0.185, 0.056, 0.034), rand(1.0))"
+IRON = "float3(0.050, 0.049, 0.050)"
+PAPER = "lerp(float3(0.250, 0.205, 0.140), float3(0.420, 0.360, 0.260), rand(1.0))"
+FADES = "1.0 - {age} * {age} * {age} * {age}"
+
+
+def powder_flash(wide: float, at: str, late: float = 0.0) -> dict:
+    """Five frames, pale and not orange."""
+    return {"material": "MI_FX_Glow", "burst": 1, "after": late, "life": (0.08, 0.08), "wide": (wide, wide), "tall": (wide * 0.7, wide * 0.7), "at": at, "front": True,
+            "colour": f"{POWDER} * 6.0", "alpha": "1.0 - 0.6 * {age}", "grow": "1.0 - 0.6 * {age}"}
+
+
+def powder_light(far: float, at: str, late: float = 0.0) -> dict:
+    return {"light": far, "burst": 1, "after": late, "life": (0.1, 0.1), "wide": (1, 1), "tall": (1, 1), "at": at, "colour": f"{POWDER} * 14.0", "alpha": "1.0 - {age}", "grow": "1.0"}
+
+
+def clods(burst: int, at: str, speed: str, wide: tuple = (7, 20), **more) -> dict:
+    return {"material": "MI_FX_Chunk", "burst": burst, "life": (0.45, 0.85), "wide": wide, "tall": (wide[0] * 1.2, wide[1] * 1.3), "at": at, "speed": speed, "falls": FALLS, "drag": 0.25,
+            "tilt": 180, "spin": 420, "colour": MUD, "alpha": FADES, "grow": "1.0 - 0.2 * {age}"} | more
+
+
+#: SPLASHES OF WET EARTH: long drops that fly and fall, which is what tells mud from dust.
+def splashes(burst: int, at: str, speed: str, **more) -> dict:
+    return {"material": "MI_FX_Chunk", "burst": burst, "life": (0.3, 0.6), "wide": (5, 11), "tall": (26, 64), "at": at, "speed": speed, "falls": FALLS, "drag": 0.4, "along": True,
+            "colour": MUD, "alpha": FADES, "grow": "1.0 - 0.3 * {age}"} | more
+
+
+#: HE FIRES UPWARD: a small flash, and the dyed smoke is driven out of the barrel straight up.
+COMMANDER_SIGNAL_FIRE = {
+    "Flash": powder_flash(85.0, "float3(0, 0, 10.0)"),
+    "Light": powder_light(260.0, "float3(0, 0, 20.0)"),
+    "Driven": {"material": "MI_FX_Smoke", "burst": 7, "life": (0.5, 0.8), "wide": (46, 78), "tall": (56, 92), "at": f"{OUT} * rand(6.0) + float3(0, 0, 12.0)",
+               "speed": f"{OUT} * rand(34.0) + float3(0.0, 0.0, 70.0 + 420.0 * frac({NUMBER} * 0.618034))", "drag": 3.2, "tilt": 180, "colour": SIGNAL,
+               "alpha": "0.55 * (1.0 - {age}) * (1.0 - {age})", "grow": f"0.4 + 0.8 * {EASE}", "behind": True},
+    "Sparks": {"material": "MI_FX_Ember", "burst": 9, "life": (0.12, 0.3), "wide": (3, 5), "tall": (16, 34), "at": "float3(0, 0, 14.0)", "speed": f"{OUT} * rand(90.0) + float3(0, 0, 240.0 + rand(380.0))",
+               "drag": 1.5, "falls": -900, "along": True, "colour": f"{POWDER} * (3.0 + rand(5.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.7 * {age}"},
+}
+#: THE SMOKING BALL, which the game carries up and down: one dark lump and a rope of the dyed smoke that stays where it was made and drifts.
+COMMANDER_SIGNAL_FLIGHT = {
+    "Ball": {"material": "MI_FX_Lump", "rate": 48, "life": (0.06, 0.06), "wide": (20, 20), "tall": (20, 20), "at": "float3(0, 0, 0)", "follows": True, "speed": "float3(0, 0, 0)",
+             "colour": IRON, "alpha": "1.0 - 0.0 * {age}", "grow": "1.0 + 0.0 * {age}"},
+    "Rope": {"material": "MI_FX_Smoke", "rate": 85, "life": (0.55, 0.9), "wide": (34, 62), "tall": (34, 62), "at": f"{AROUND} * rand(7.0)", "speed": f"{AROUND} * rand(18.0) + float3(14.0, 20.0, 10.0)",
+             "drag": 0.8, "tilt": 180, "colour": SIGNAL, "alpha": "0.55 * min(1.0, {age} * 9.0) * (1.0 - {age})", "grow": f"0.45 + 0.9 * {EASE}", "behind": True},
+    "Fuse": {"material": "MI_FX_Ember", "rate": 40, "life": (0.06, 0.14), "wide": (3, 5), "tall": (8, 18), "at": "float3(0, 0, 0)", "speed": f"{AROUND} * (60.0 + rand(90.0))", "along": True,
+             "colour": f"{POWDER} * 5.0", "alpha": "1.0 - {age}", "grow": "1.0"},
+}
+#: IT OPENS AT THE FIRST CIRCLE, 300 cm: the dyed smoke runs outward over the ground to the circle's edge and drifts off. Never so thick that the player is not seen in it.
+COMMANDER_SIGNAL_OPENS = {
+    "Flash": powder_flash(70.0, skills.on_the_floor("20.0")),
+    "Runs": skills.thrown_dust(290.0, SIGNAL, 0.34),
+    "Rises": {"material": "MI_FX_Smoke", "burst": 5, "life": (0.7, 0.9), "wide": (150, 210), "tall": (110, 150), "at": f"{OUT} * 55.0 + " + skills.on_the_floor("40.0"),
+              "speed": f"{OUT} * 40.0 + float3(30.0, 42.0, 24.0)", "drag": 1.0, "tilt": 180, "colour": SIGNAL, "alpha": skills.thins(0.8, 0.4, 0.28), "grow": f"0.5 + 0.6 * {EASE}", "behind": True},
+}
+#: A SHELL COMES DOWN: a black ball with a thin grey streak behind it, seen for a third of a second.
+COMMANDER_SHELL_FALLS = {
+    "Ball": COMMANDER_SIGNAL_FLIGHT["Ball"] | {"wide": (34, 34), "tall": (34, 34)},
+    "Streak": {"material": "MI_FX_Smoke", "rate": 120, "life": (0.14, 0.24), "wide": (20, 32), "tall": (60, 90), "at": f"{AROUND} * rand(4.0)", "speed": "float3(0, 0, 40.0)", "along": True,
+               "colour": POWDER_SMOKE, "alpha": "0.4 * (1.0 - {age})", "grow": "0.7 + 0.5 * {age}", "behind": True},
+}
+#: IT STRIKES, 300 cm: mud goes up in a crown and out to the circle's edge. The crown has fallen below 50 cm after 0.3 s; clods roll on.
+COMMANDER_SHELL_STRIKE = {
+    "Flash": powder_flash(210.0, skills.on_the_floor("30.0")),
+    "Light": powder_light(420.0, skills.on_the_floor("60.0")),
+    "Crown": splashes(34, f"{OUT} * (20.0 + rand(60.0)) + " + skills.on_the_floor("10.0"), f"{OUT} * (150.0 + rand(520.0)) + float3(0.0, 0.0, 110.0 + rand(150.0))", life=(0.28, 0.46)),
+    "Clods": clods(22, f"{OUT} * rand(50.0) + " + skills.on_the_floor("8.0"), f"{OUT} * (170.0 + rand(430.0)) + float3(0.0, 0.0, 90.0 + rand(130.0))"),
+    "Thrown": skills.thrown_dust(300.0, MUD_DUST, 0.36),
+    "Edge": clods(20, f"{OUT} * (250.0 + rand(40.0)) + " + skills.on_the_floor("4.0"), f"{OUT} * (20.0 + rand(70.0)) + float3(0.0, 0.0, 60.0 + rand(90.0))", (4, 10), after=0.07, life=(0.25, 0.45)),
+}
+#: BEFORE THE LINE OF SHIELDS, 1200 cm across its own Y: a low roll of mud it presses along, for as long as it walks. It goes with the line.
+ROW_AT = f"(frac({NUMBER} * 0.618034) - 0.5) * 1160.0"
+COMMANDER_LINE = {
+    "Roll": {"material": "MI_FX_Dust", "rate": 30, "life": (0.45, 0.7), "wide": (150, 220), "tall": (80, 120), "at": f"float3(64.0 + rand(20.0), {ROW_AT}, 0.0) + " + skills.on_the_floor("24.0"),
+             "speed": "float3(70.0, (rand(2.0) - 1.0) * 30.0, 12.0)", "follows": True, "drag": 1.5, "tilt": 180, "colour": MUD_DUST, "alpha": "0.3 * sin({age} * 3.14159)",
+             "grow": f"0.6 + 0.6 * {EASE}", "behind": True},
+    "Kicked": clods(1, f"float3(50.0 + rand(24.0), {ROW_AT}, 0.0) + " + skills.on_the_floor("5.0"), "float3(90.0 + rand(160.0), (rand(2.0) - 1.0) * 60.0, 70.0 + rand(120.0))", (4, 12),
+                    life=(0.25, 0.45), follows=True) | {"rate": 60},
+    "Pressed": splashes(1, f"float3(46.0, {ROW_AT}, 0.0) + " + skills.on_the_floor("4.0"), "float3(140.0 + rand(150.0), (rand(2.0) - 1.0) * 40.0, 50.0 + rand(70.0))", life=(0.18, 0.3),
+                        follows=True) | {"rate": 46},
+}
+for _part in ("Kicked", "Pressed"):
+    del COMMANDER_LINE[_part]["burst"]
+#: A SHIELD STRIKES SOMEBODY: dull and broad, chips of its paint and mud off the one struck, no fire.
+COMMANDER_LINE_HITS = {
+    "Ring": {"material": "MI_FX_Ring", "burst": 1, "life": (0.14, 0.14), "wide": (105, 105), "tall": (150, 150), "at": "float3(0, 0, 0)", "speed": "float3(0, 0, 0)", "colour": POWDER_SMOKE,
+             "alpha": "0.5 * (1.0 - {age})", "grow": f"0.4 + 0.6 * {EASE}"},
+    "Chips": clods(16, f"{AROUND} * 18.0", f"{AROUND} * (120.0 + rand(210.0)) + float3(120.0, 0.0, 60.0)", (4, 10), life=(0.3, 0.55), colour=IRON),
+    "Mud": splashes(12, f"{AROUND} * 22.0", f"{AROUND} * (110.0 + rand(200.0)) + float3(150.0, 0.0, 30.0)"),
+}
+#: THE PISTOL: a flash at the mouth, smoke that is driven flat along the lane, and a ball one can follow with its thin grey thread.
+COMMANDER_PISTOL_FIRE = {
+    "Flash": powder_flash(120.0, "float3(16.0, 0, 0)"),
+    "Light": powder_light(320.0, "float3(30.0, 0, 10.0)"),
+    "Tongue": {"material": "MI_FX_FlameDeep", "burst": 3, "life": (0.05, 0.09), "wide": (20, 30), "tall": (70, 110), "at": "float3(30.0, 0, 0)", "speed": "float3(300.0, 0, 0)", "along": True,
+               "colour": f"{POWDER} * 2.4", "alpha": "1.0 - {age}", "grow": "0.7 + 0.3 * {age}"},
+    "Flat": {"material": "MI_FX_Smoke", "burst": 8, "life": (0.4, 0.75), "wide": (60, 100), "tall": (40, 62), "at": f"float3(20.0, 0, 0) + {ACROSS} * rand(5.0)",
+             "speed": f"float3(90.0 + 620.0 * frac({NUMBER} * 0.618034), 0, 8.0) + {ACROSS} * rand(26.0)", "drag": 3.4, "tilt": 180, "colour": POWDER_SMOKE,
+             "alpha": "0.5 * (1.0 - {age}) * (1.0 - {age})", "grow": f"0.45 + 0.9 * {EASE}", "behind": True},
+}
+COMMANDER_PISTOL_FLIGHT = {
+    "Ball": COMMANDER_SIGNAL_FLIGHT["Ball"] | {"wide": (18, 18), "tall": (18, 18)},
+    "Hot": {"material": "MI_FX_Glow", "rate": 48, "life": (0.05, 0.05), "wide": (44, 44), "tall": (30, 30), "at": "float3(-8.0, 0, 0)", "follows": True, "speed": "float3(0, 0, 0)",
+            "colour": f"{POWDER} * 0.9", "alpha": "1.0 - 0.3 * {age}", "grow": "1.0", "behind": True},
+    "Thread": {"material": "MI_FX_Smoke", "rate": 190, "life": (0.2, 0.34), "wide": (11, 19), "tall": (11, 19), "at": f"{AROUND} * 1.5", "speed": f"{AROUND} * rand(9.0)", "tilt": 180,
+               "colour": POWDER_SMOKE, "alpha": "0.5 * (1.0 - {age})", "grow": "0.7 + 0.7 * {age}", "behind": True},
+}
+#: Made for a radius of 50 cm.
+COMMANDER_PISTOL_STRIKE = {
+    "Sparks": {"material": "MI_FX_Ember", "burst": 16, "life": (0.12, 0.32), "wide": (3, 6), "tall": (18, 40), "at": f"{AROUND} * 4.0", "speed": f"{AROUND} * (160.0 + rand(300.0)) + float3(-120.0, 0, 60.0)",
+               "drag": 1.6, "falls": -900, "along": True, "colour": f"{POWDER} * (3.0 + rand(5.0))", "alpha": "1.0 - {age} * {age}", "grow": "1.0 - 0.7 * {age}"},
+    "Chips": clods(14, f"{AROUND} * 6.0", f"{AROUND} * (90.0 + rand(210.0)) + float3(-90.0, 0, 90.0)", (4, 10), life=(0.3, 0.6)),
+}
+#: HIS KICK, 300 cm: a fan of mud off his boot, and the ground round him jumps as far as the blow reaches.
+COMMANDER_KICK = {
+    "Fan": splashes(26, "float3(40.0, (rand(2.0) - 1.0) * 26.0, 0.0) + " + skills.on_the_floor("8.0"), "float3(330.0 + rand(430.0), (rand(2.0) - 1.0) * 330.0, 60.0 + rand(130.0))", life=(0.28, 0.5)),
+    "Clods": clods(14, "float3(50.0, (rand(2.0) - 1.0) * 30.0, 0.0) + " + skills.on_the_floor("6.0"), "float3(260.0 + rand(330.0), (rand(2.0) - 1.0) * 240.0, 80.0 + rand(130.0))"),
+    "Round": clods(24, f"{OUT} * (90.0 + rand(190.0)) + " + skills.on_the_floor("3.0"), f"{OUT} * (40.0 + rand(90.0)) + float3(0.0, 0.0, 50.0 + rand(80.0))", (4, 10), life=(0.25, 0.4)),
+    "Thrown": skills.thrown_dust(290.0, MUD_DUST, 0.3),
+}
+#: THE MAP TEARS: scraps of old paper that turn over as they sink, and the dust of the paper.
+COMMANDER_MAP_TORN = {
+    "Scraps": {"material": "MI_FX_Chunk", "burst": 18, "life": (0.9, 1.6), "wide": (5, 13), "tall": (6, 17), "at": f"{AROUND} * (6.0 + rand(18.0))", "speed": f"{AROUND} * (30.0 + rand(90.0)) + float3(0, 0, 50.0)",
+               "drag": 2.6, "falls": -150, "tilt": 180, "spin": 320, "colour": PAPER, "alpha": FADES, "grow": "1.0 - 0.1 * {age}"},
+    "Fibres": {"material": "MI_FX_Chunk", "burst": 14, "life": (0.3, 0.6), "wide": (1.5, 3), "tall": (5, 11), "at": f"{AROUND} * rand(10.0)", "speed": f"{AROUND} * (60.0 + rand(110.0))", "drag": 3.0, "falls": -90,
+               "tilt": 180, "spin": 500, "colour": PAPER, "alpha": "1.0 - {age}", "grow": "1.0"},
+}
+#: THE GREAT WEAPON GOES OFF behind the hill, its mouth 2.5 m wide: the largest flash of the game on this field, and smoke driven out over the hill. It stands
+#: outside the field, where it hides nobody.
+COMMANDER_WEAPON_FIRES = {
+    "Flash": powder_flash(900.0, "float3(90.0, 0, 20.0)"),
+    "Light": powder_light(2600.0, "float3(200.0, 0, 120.0)"),
+    "Tongue": {"material": "MI_FX_FlameDeep", "burst": 6, "life": (0.08, 0.14), "wide": (150, 230), "tall": (360, 560), "at": "float3(140.0, 0, 20.0)", "speed": "float3(900.0, 0, 120.0)", "along": True,
+               "colour": f"{POWDER} * 2.0", "alpha": "1.0 - {age}", "grow": "0.6 + 0.5 * {age}"},
+    "Smoke": {"material": "MI_FX_Smoke", "burst": 14, "life": (1.0, 1.7), "wide": (280, 430), "tall": (240, 360), "at": f"float3(110.0, 0, 20.0) + {ACROSS} * rand(60.0)",
+              "speed": f"float3(120.0 + 980.0 * frac({NUMBER} * 0.618034), 0, 40.0 + rand(60.0)) + {ACROSS} * rand(110.0)", "drag": 2.4, "tilt": 180, "colour": POWDER_SMOKE,
+              "alpha": "0.55 * (1.0 - {age}) * (1.0 - {age})", "grow": f"0.4 + 0.8 * {EASE}", "behind": True},
+}
+#: A STRIP GOES UP, one quarter of it: 1300 cm along its X and 1200 across, and the game plays four of them one after another down the strip. A wall of mud that stands
+#: for the blink of an eye and has fallen below the knee after 0.3 s.
+FIELD_AT = f"float3((frac({NUMBER} * 0.7548777) - 0.5) * 1260.0, (frac({NUMBER} * 0.5698403) - 0.5) * 1160.0, 0.0)"
+COMMANDER_STRIP_STRUCK = {
+    "Flash": powder_flash(620.0, skills.on_the_floor("40.0")),
+    "Light": powder_light(1100.0, skills.on_the_floor("90.0")),
+    "Wall": splashes(70, f"{FIELD_AT} + " + skills.on_the_floor("6.0"), "float3((rand(2.0) - 1.0) * 190.0, (rand(2.0) - 1.0) * 190.0, 150.0 + rand(130.0))", life=(0.26, 0.42), wide=(8, 17), tall=(44, 105)),
+    "Clods": clods(54, f"{FIELD_AT} + " + skills.on_the_floor("6.0"), "float3((rand(2.0) - 1.0) * 260.0, (rand(2.0) - 1.0) * 260.0, 90.0 + rand(150.0))", (9, 26)),
+    "Mud": {"material": "MI_FX_Dust", "burst": 16, "life": (0.75, 0.88), "wide": (330, 430), "tall": (150, 200), "at": f"{FIELD_AT} + " + skills.on_the_floor("34.0"),
+            "speed": "float3((rand(2.0) - 1.0) * 120.0, (rand(2.0) - 1.0) * 120.0, 20.0)", "drag": 3.0, "tilt": 30, "spin": 10, "colour": MUD_DUST, "alpha": skills.thins(0.82, 0.5, 0.26),
+            "grow": f"0.55 + 0.55 * {EASE}", "behind": True},
+}
+#: A POLE WITH ITS BLACK CLOTHS SHOOTS UP out of the dyed smoke: a small puff at its foot and the earth it breaks.
+COMMANDER_CLOTHS_RISE = {
+    "Puff": {"material": "MI_FX_Smoke", "burst": 4, "life": (0.5, 0.8), "wide": (95, 135), "tall": (75, 105), "at": f"{OUT} * 16.0 + " + skills.on_the_floor("26.0"), "speed": f"{OUT} * 50.0 + float3(12.0, 18.0, 44.0)",
+             "drag": 1.6, "tilt": 180, "colour": SIGNAL, "alpha": "0.5 * (1.0 - {age}) * (1.0 - {age})", "grow": f"0.5 + 0.7 * {EASE}", "behind": True},
+    "Broken": clods(12, f"{OUT} * 8.0 + " + skills.on_the_floor("3.0"), f"{OUT} * (50.0 + rand(90.0)) + float3(0.0, 0.0, 120.0 + rand(130.0))", (4, 12), life=(0.3, 0.55)),
+}
+COMMANDER = {"NS_Commander_Signal_Fire": COMMANDER_SIGNAL_FIRE, "NS_Commander_Signal_Flight": COMMANDER_SIGNAL_FLIGHT, "NS_Commander_Signal_Opens": COMMANDER_SIGNAL_OPENS,
+             "NS_Commander_Shell_Falls": COMMANDER_SHELL_FALLS, "NS_Commander_Shell_Strike": COMMANDER_SHELL_STRIKE, "NS_Commander_Line": COMMANDER_LINE,
+             "NS_Commander_Line_Hits": COMMANDER_LINE_HITS, "NS_Commander_Pistol_Fire": COMMANDER_PISTOL_FIRE, "NS_Commander_Pistol_Flight": COMMANDER_PISTOL_FLIGHT,
+             "NS_Commander_Pistol_Strike": COMMANDER_PISTOL_STRIKE, "NS_Commander_Kick": COMMANDER_KICK, "NS_Commander_Map_Torn": COMMANDER_MAP_TORN,
+             "NS_Commander_Weapon_Fires": COMMANDER_WEAPON_FIRES, "NS_Commander_Strip_Struck": COMMANDER_STRIP_STRUCK, "NS_Commander_Cloths_Rise": COMMANDER_CLOTHS_RISE}
+
+
+# DEATH'S BOSS, THE CURSED ABOMINATION (`docs/Enemy_Looks.md`, "Death's boss and its graveyard"). Grave earth, grey dust, old dark blood, and pale green only
+# for its light. Each attack has an effect of its own. All but the threads and the two streams are played once, on the floor under the place they are for.
+#: DUST OF THE FLOOR'S HUE, grey as all of Death's is.
+GRAVE_DUST = f"{death.GREY_DUST} * (0.92 + rand(0.16))"
+#: OLD BLOOD: brown and nearly black. NEVER RED, which is the warnings'.
+OLD_BLOOD = "lerp(float3(0.022, 0.009, 0.007), float3(0.075, 0.026, 0.019), rand(1.0))"
+#: Dead flesh, and the rags it was buried in.
+FLESH = "lerp(float3(0.040, 0.021, 0.017), float3(0.120, 0.072, 0.058), rand(1.0))"
+RAGS = "lerp(float3(0.040, 0.036, 0.031), float3(0.150, 0.136, 0.115), rand(1.0))"
+#: The light in its chest, weak. It covers and does not shine, as every light of Death.
+SOUL = "float3(0.235, 0.415, 0.310)"
+STAYS = "1.0 - {age} * {age} * {age} * {age}"
+
+
+def blood(burst: int, life: tuple, at: str, speed: str, **more) -> dict:
+    """Drops of old blood, thrown and falling."""
+    return {"material": death.DROP, "burst": burst, "life": life, "wide": (6, 13), "tall": (15, 36), "at": at, "speed": speed, "falls": -980, "drag": 0.3, "along": True,
+            "colour": OLD_BLOOD, "alpha": STAYS, "grow": "1.0 - 0.3 * {age}"} | more
+
+
+def pieces(burst: int, life: tuple, wide: tuple, tall: tuple, colour: str, at: str, speed: str, **more) -> dict:
+    """What is torn off it and tumbles: flesh, rags, and with `MI_Death_Chip` bone or stone."""
+    return death.earth(burst, life, at, speed, wide=wide, tall=tall, colour=colour, spin=520) | more
+
+
+def bone(burst: int, life: tuple, at: str, speed: str, **more) -> dict:
+    return pieces(burst, life, (4, 10), (10, 26), death.BONE, at, speed, material=death.CHIP) | more
+
+
+def outward(slowest: float, more: float, up: float, up_more: float) -> str:
+    return f"{OUT} * ({slowest} + rand({more})) + float3(0.0, 0.0, {up} + rand({up_more}))"
+
+
+def round_it(nearest: float, more: float, high: str) -> str:
+    return f"{OUT} * ({nearest} + rand({more})) + {skills.on_the_floor(high)}"
+
+
+def staggered(spec: dict, over: float) -> dict:
+    """Each of them only from its own moment within so many seconds."""
+    return spec | {"alpha": f"(Particles.Age < {ALONG} * {over} ? 0.0 : 1.0) * ({spec['alpha']})"}
+
+
+def comes_loose(spec: dict, over: float) -> dict:
+    """What hangs on a body and lets go one after another within so many seconds. ALL OF THEM BEGIN AT ONCE, so each rises unseen to where it hangs and is there, at rest,
+    at its own moment. It needs `falls` and may have no drag."""
+    waits, pulls = f"({ALONG} * {over})", -spec["falls"]
+    return staggered({key: value for key, value in spec.items() if key != "drag"} | {
+        "at": f"{spec['at']} - float3(0.0, 0.0, {pulls / 2} * {waits} * {waits} / {skills.S})", "speed": f"{spec['speed']} + float3(0.0, 0.0, {pulls}.0 * {waits} / {skills.S})"}, over)
+
+
+def from_the_left(emitters: dict) -> dict:
+    """The same blow with the other arm: what went from its right to its left goes from its left to its right."""
+    return {name: spec | {word: f"({spec[word]}) * float3(1.0, -1.0, 1.0)" for word in ("at", "speed")} for name, spec in emitters.items()}
+
+
+#: THE SWEEP, made for 400 cm: the arm drags through half a circle from its right to its left in `SWEEP_RUN` seconds. Dust is torn up along it, and earth, rags and
+#: bone are dragged on the way the arm goes. The scars in the floor are the game's (`ACataclysmGroundLook::TearARing`).
+SWEEP_HALF, SWEEP_RUN = 1.45, 0.2
+ABOMINATION_SWEEP = {
+    "Dust": skills.rising(skills.torn(44, 320.0, SWEEP_HALF, SWEEP_RUN, 40.0, 250.0, material=death.DUSTY, life=(0.4, 0.6), wide=(50, 86), tall=(40, 68), drag=2.6,
+                                      colour=GRAVE_DUST, alpha="0.5 * (1.0 - {age})", grow=f"0.4 + 0.7 * {EASE}", behind=True), "rand(20.0)"),
+    "Clods": death.swath(80, SWEEP_HALF, SWEEP_RUN, 110.0, 370.0, "8.0", "WAY * (150.0 + rand(300.0)) + float3(0.0, 0.0, 110.0 + rand(200.0))", material="MI_FX_Chunk",
+                         life=(0.45, 0.8), wide=(7, 20), tall=(8, 24), falls=-980, drag=0.4, tilt=180, spin=420, colour=death.EARTH, alpha=STAYS, grow="1.0 - 0.2 * {age}"),
+    "Rags": death.swath(16, SWEEP_HALF, SWEEP_RUN, 220.0, 380.0, "14.0", "WAY * (220.0 + rand(260.0)) + float3(0.0, 0.0, 60.0 + rand(130.0))", material="MI_FX_Chunk",
+                        life=(0.5, 0.8), wide=(5, 13), tall=(16, 40), falls=-620, drag=0.9, tilt=180, spin=300, colour=RAGS, alpha=STAYS, grow="1.0 - 0.2 * {age}"),
+    "Bones": death.swath(14, SWEEP_HALF, SWEEP_RUN, 180.0, 380.0, "10.0", "WAY * (260.0 + rand(320.0)) + float3(0.0, 0.0, 80.0 + rand(150.0))", material=death.CHIP,
+                         life=(0.45, 0.75), wide=(4, 9), tall=(10, 24), falls=-980, drag=0.4, tilt=180, spin=520, colour=death.BONE, alpha=STAYS, grow="1.0 - 0.1 * {age}"),
+}
+#: THE FALL, made for 550 cm: its whole weight comes down. Grave earth flies outward, and A SOUL BREATH is pressed out of its chest and runs forward along the floor
+#: under the knee. The slabs of the floor are the game's.
+ABOMINATION_FALL = {
+    "Thrown": skills.thrown_dust(550.0, GRAVE_DUST),
+    "Clods": death.earth(110, (0.5, 0.95), round_it(70.0, 190.0, "8.0"), outward(180.0, 640.0, 90.0, 190.0), wide=(8, 27), tall=(9, 32), drag=0.9),
+    "Chips": pieces(46, (0.5, 0.9), (5, 15), (7, 22), death.STONE, round_it(60.0, 160.0, "10.0"), outward(160.0, 560.0, 100.0, 220.0), material=death.CHIP, drag=0.6),
+    "Breath": {"material": death.BREATH, "burst": 16, "after": 0.06, "life": (0.6, 0.85), "wide": (34, 58), "tall": (110, 180),
+               "at": f"float3(90.0 + 60.0 * {ALONG}, (rand(2.0) - 1.0) * 80.0, 0.0) + {skills.on_the_floor('24.0')}",
+               "speed": "float3(300.0 + rand(260.0), (rand(2.0) - 1.0) * 130.0, 4.0)", "drag": 1.5, "follows": True, "along": True, "colour": SOUL,
+               "alpha": "0.45 * sin({age} * 3.14159)", "grow": f"0.6 + 0.7 * {EASE}"},
+}
+#: THE HARVEST'S FALL, made for 1000 cm: the same weight on the stone bier, WITH ALL THAT WAS DRAWN THERE crushed under it: bones, rags and old blood leap up out of the
+#: middle. Its dust lies farther out.
+ABOMINATION_HARVEST = {
+    "Thrown": skills.thrown_dust(1000.0, GRAVE_DUST),
+    "Clods": death.earth(130, (0.6, 1.0), round_it(80.0, 260.0, "8.0"), outward(220.0, 980.0, 110.0, 230.0), wide=(9, 28), tall=(10, 34), drag=0.8),
+    "Bones": bone(80, (0.7, 1.15), round_it(40.0, 200.0, "30.0"), outward(90.0, 330.0, 260.0, 330.0), wide=(5, 13), tall=(14, 40)),
+    "Rags": pieces(34, (0.7, 1.1), (7, 18), (18, 48), RAGS, round_it(40.0, 190.0, "30.0"), outward(80.0, 280.0, 220.0, 280.0), falls=-720, drag=0.8),
+    "Blood": blood(50, (0.5, 0.9), round_it(30.0, 190.0, "20.0"), outward(120.0, 380.0, 160.0, 260.0)),
+}
+#: WHILE IT WAITS ON THE BIER WITH ITS CHEST OPEN, dust and grit slide inward over ten metres of floor. Thin: the one who is drawn there must see his feet.
+ABOMINATION_PULLS = {
+    "Dust": {"material": death.DUSTY, "rate": 30, "life": (0.7, 0.9), "wide": (80, 110), "tall": (60, 80), "at": round_it(330.0, 620.0, "14.0"), "speed": f"{OUT} * -380.0",
+             "colour": GRAVE_DUST, "alpha": "0.3 * sin({age} * 3.14159)", "grow": f"0.6 + 0.5 * {EASE}", "behind": True},
+    "Grit": {"material": "MI_FX_Chunk", "rate": 90, "life": (0.5, 0.8), "wide": (4, 10), "tall": (5, 12), "at": round_it(300.0, 680.0, "3.0"),
+             "speed": f"{OUT} * (-340.0 - rand(260.0))", "tilt": 180, "spin": 260, "colour": death.EARTH, "alpha": "sin({age} * 3.14159)", "grow": "1.0 - 0.1 * {age}"},
+}
+#: A THREAD, made for 400 cm along X: from the hole in its chest to one that it eats from, and as long as that is far. What it is made of runs TO THE HOLE.
+#: Three strands that wind round each other, thinnest at both ends.
+WINDS = f"(sin({ALONG} * 3.14159) * 17.0 * {skills.BESIDE})"
+STRAND = f"({ALONG} * 8.0 + 2.0944 * fmod({NUMBER}, 3.0))"
+ABOMINATION_THREAD = {
+    "Strands": {"material": death.BREATH, "rate": 84, "life": (0.45, 0.6), "wide": (10, 17), "tall": (84, 130), "size": f"float2({skills.THICK}, {skills.S})",
+                "at": f"float3(20.0 + 370.0 * {ALONG}, {WINDS} * sin({STRAND}), {WINDS} * cos({STRAND}))", "speed": "float3(-150.0, 0.0, 0.0)", "follows": True, "along": True,
+                "colour": f"{SOUL} * (0.8 + rand(0.4))", "alpha": "0.6 * sin({age} * 3.14159)", "grow": "1.0 - 0.3 * {age}"},
+    "Motes": {"material": death.CHIP, "rate": 26, "life": (0.5, 0.7), "wide": (3, 6), "tall": (5, 10), "size": skills.THICK,
+              "at": f"float3(150.0 + 240.0 * {ALONG}, {WINDS} * sin({STRAND}), {WINDS} * cos({STRAND}))", "speed": "float3(-230.0, 0.0, 0.0)", "follows": True, "tilt": 180,
+              "spin": 300, "colour": "float3(0.300, 0.330, 0.290) * (0.7 + rand(0.5))", "alpha": "sin({age} * 3.14159)", "grow": "1.0 - 0.5 * {age}"},
+}
+#: ONE OF THE DEAD HAS ARRIVED AND GOES INTO THE HOLE. Made for a body 180 cm high, played at its middle, and turned AWAY from the one who eats, so -X is the way in.
+ABOMINATION_EATEN = {
+    "Flakes": staggered(pieces(64, (0.5, 0.75), (5, 13), (8, 22), FLESH, f"{OUT} * rand(26.0) + float3(0.0, 0.0, -75.0 + rand(150.0))",
+                               "float3(-300.0 - rand(190.0), (rand(2.0) - 1.0) * 50.0, 70.0 + rand(150.0))", falls=0, drag=0.1, follows=True), 0.12),
+    "Bones": staggered(bone(16, (0.5, 0.7), f"{OUT} * rand(22.0) + float3(0.0, 0.0, -65.0 + rand(130.0))",
+                            "float3(-320.0 - rand(150.0), (rand(2.0) - 1.0) * 40.0, 80.0 + rand(130.0))", falls=0, drag=0.1, follows=True), 0.12),
+    "Breath": {"material": death.BREATH, "burst": 14, "life": (0.4, 0.6), "wide": (16, 28), "tall": (90, 150), "at": f"{OUT} * rand(20.0) + float3(0.0, 0.0, -50.0 + rand(120.0))",
+               "speed": "float3(-330.0 - rand(120.0), 0.0, 90.0 + rand(60.0))", "follows": True, "along": True, "colour": SOUL, "alpha": "0.6 * sin({age} * 3.14159)",
+               "grow": "1.0 - 0.5 * {age}"},
+    "Falls": death.earth(26, (0.4, 0.7), f"{OUT} * rand(30.0) + float3(0.0, 0.0, -70.0 + rand(120.0))", f"{OUT} * rand(50.0)"),
+}
+#: THE THROW: the tear at its shoulder, what runs off the corpse as it flies, and the burst where it lands, made for 250 cm.
+ABOMINATION_TEAR = {
+    "Blood": blood(40, (0.5, 0.95), f"{OUT} * rand(22.0) + float3(0.0, 0.0, rand(30.0))", outward(50.0, 190.0, 20.0, 190.0)),
+    "Rags": pieces(18, (0.6, 1.0), (7, 17), (18, 46), RAGS, f"{OUT} * rand(26.0)", outward(40.0, 150.0, 20.0, 160.0), falls=-620, drag=0.8),
+    "Flesh": pieces(16, (0.5, 0.9), (7, 18), (9, 24), FLESH, f"{OUT} * rand(20.0)", outward(50.0, 160.0, 10.0, 160.0)),
+}
+ABOMINATION_FLIES = {
+    "Drips": {key: value for key, value in blood(1, (0.35, 0.7), f"{OUT} * rand(34.0)", f"{OUT} * rand(70.0)").items() if key != "burst"} | {"rate": 120},
+    "Rags": {key: value for key, value in pieces(1, (0.4, 0.7), (6, 14), (14, 34), RAGS, f"{OUT} * rand(36.0)", f"{OUT} * rand(60.0)", falls=-420, drag=0.8).items()
+             if key != "burst"} | {"rate": 36},
+}
+ABOMINATION_BURST = {
+    "Thrown": skills.thrown_dust(250.0, GRAVE_DUST),
+    "Blood": blood(70, (0.4, 0.75), round_it(10.0, 40.0, "22.0"), outward(110.0, 400.0, 90.0, 220.0)),
+    "Flesh": pieces(34, (0.5, 0.85), (8, 22), (10, 30), FLESH, round_it(10.0, 40.0, "20.0"), outward(90.0, 320.0, 110.0, 220.0)),
+    "Bones": bone(30, (0.5, 0.9), round_it(10.0, 40.0, "20.0"), outward(100.0, 360.0, 110.0, 230.0)),
+    # SINGLE DROPS ON THE FLOOR, close together in the middle and fewer farther out. No pool: a floor of its own colour would be taken for one that hurts.
+    "Spots": {"material": death.DROP, "burst": 34, "after": 0.12, "life": (1.6, 2.6), "wide": (7, 22), "tall": (8, 26), "at": f"{OUT} * (20.0 + rand(210.0) * rand(1.0)) + float3(0.0, 0.0, 1.0)",
+              "floor": True, "tilt": 180, "colour": OLD_BLOOD, "alpha": STAYS, "grow": f"0.7 + 0.3 * {EASE}", "behind": True},
+}
+#: GRAVE GRASP: where its arm goes into the floor, made for 150 cm; and what runs under the floor to the wall, 1,500 cm a second and 110 cm to either side, out of
+#: which the hands come (`FCataclysmDeathBelow::ArmsPassOn`).
+ABOMINATION_ARM_IN = {
+    "Thrown": skills.thrown_dust(150.0, GRAVE_DUST),
+    "Column": death.earth(64, (0.5, 0.9), round_it(10.0, 60.0, "8.0"), outward(60.0, 190.0, 200.0, 250.0), wide=(7, 20), tall=(8, 25)),
+    "Chips": pieces(26, (0.5, 0.85), (5, 14), (7, 21), death.STONE, round_it(20.0, 60.0, "10.0"), outward(120.0, 260.0, 120.0, 220.0), material=death.CHIP),
+}
+ABOMINATION_RUNS = {
+    "Clods": {"material": "MI_FX_Chunk", "rate": 190, "life": (0.4, 0.7), "wide": (6, 18), "tall": (7, 22), "at": round_it(0.0, 110.0, "8.0"), "speed": outward(20.0, 110.0, 150.0, 200.0),
+              "falls": -980, "drag": 0.3, "tilt": 180, "spin": 420, "colour": death.EARTH, "alpha": STAYS, "grow": "1.0 - 0.2 * {age}"},
+    "Dust": {"material": death.DUSTY, "rate": 40, "life": (0.4, 0.5), "wide": (80, 110), "tall": (64, 88), "at": round_it(0.0, 80.0, "18.0"), "speed": f"{OUT} * rand(60.0)", "drag": 2.0,
+             "colour": GRAVE_DUST, "alpha": "0.3 * (1.0 - {age})", "grow": f"0.6 + 0.5 * {EASE}", "behind": True},
+}
+#: IT RISES, or gets up out of the heap, made for its 540 cm: what lay on it runs off it for a second, and it stands in the dust of that.
+ABOMINATION_SHEDS = {
+    "Clods": comes_loose(death.earth(130, (1.5, 1.8), f"{OUT} * (40.0 + rand(110.0)) + {skills.on_the_floor('(80.0 + rand(400.0))')}", f"{OUT} * rand(60.0)", wide=(8, 26), tall=(9, 31),
+                                   falls=-760), 0.7),
+    "Rags": comes_loose(pieces(24, (1.9, 2.3), (8, 18), (20, 52), RAGS, f"{OUT} * (50.0 + rand(100.0)) + {skills.on_the_floor('(120.0 + rand(360.0))')}", f"{OUT} * rand(70.0)", falls=-320), 0.7),
+    "Thrown": skills.thrown_dust(260.0, GRAVE_DUST, after=0.5),
+}
+#: IT ROARS at the third phase, made for its 540 cm: one low torn front of dust runs outward from its feet. No stones: nothing heavy lands.
+ABOMINATION_ROARS = {
+    "Front": death.dust(40, (0.45, 0.6), (70, 110), f"{OUT} * 110.0 + {skills.on_the_floor('20.0')}", f"{OUT} * (1180.0 + rand(200.0))", "0.3 * (1.0 - {age})", after=0.8, drag=2.4,
+                        colour=GRAVE_DUST),
+}
+#: THE REAPING'S BLOWS on the crypt's steps, made for 300 cm. The cracks that run from them over the yard are the game's (`ACataclysmGroundLook::OpenALine`).
+ABOMINATION_STEPS = {
+    "Thrown": skills.thrown_dust(300.0, f"{death.STONE} * 0.75"),
+    "Chips": pieces(84, (0.5, 0.95), (6, 20), (8, 29), death.STONE, round_it(40.0, 130.0, "20.0"), outward(140.0, 480.0, 130.0, 260.0), material=death.CHIP, drag=0.5),
+    "Splinters": bone(14, (0.5, 0.8), round_it(30.0, 90.0, "30.0"), outward(90.0, 260.0, 150.0, 220.0)),
+}
+#: IT DIES, made for its 540 cm: what held it together runs out of it for as long as it breaks down, the breath goes out of its chest, and it is heavy to the last. The
+#: single corpses that fall off it are models of the game's.
+ABOMINATION_DIES = {
+    "Clods": comes_loose(death.earth(150, (2.6, 2.9), f"{OUT} * (30.0 + rand(130.0)) + {skills.on_the_floor('(60.0 + 380.0 * (1.0 - ' + ALONG + ') + rand(60.0))')}", f"{OUT} * rand(70.0)",
+                                   wide=(8, 24), tall=(9, 29), falls=-560), 1.5),
+    "Flesh": comes_loose(pieces(50, (2.6, 2.9), (8, 22), (10, 30), FLESH, f"{OUT} * (30.0 + rand(110.0)) + {skills.on_the_floor('(80.0 + 340.0 * (1.0 - ' + ALONG + ') + rand(60.0))')}",
+                              f"{OUT} * rand(90.0)", falls=-560), 1.5),
+    "Breath": staggered({"material": death.BREATH, "burst": 26, "life": (2.4, 2.8), "wide": (30, 50), "tall": (90, 150), "at": f"{OUT} * rand(50.0) + {skills.on_the_floor('(150.0 + rand(120.0))')}",
+                         "speed": f"{OUT} * (14.0 + rand(40.0)) + float3(0.0, 0.0, -16.0 - rand(30.0))", "along": True, "colour": SOUL, "alpha": "0.4 * sin({age} * 3.14159)",
+                         "grow": "1.0 - 0.4 * {age}"}, 1.2),
+    "Thrown": skills.thrown_dust(420.0, GRAVE_DUST, after=1.5),
+}
+
 SYSTEMS = {"NS_Soulfire_Gather": SOULFIRE_GATHER, "NS_Soulfire_Flight": SOULFIRE_FLIGHT, "NS_Soulfire_Strike": SOULFIRE_STRIKE,
            "NS_SiegeBolt_Glow": SIEGE_GLOW, "NS_SiegeBolt_Fire": SIEGE_FIRE, "NS_SiegeBolt_Flight": SIEGE_FLIGHT,
            "NS_SiegeBolt_Strike": SIEGE_STRIKE, "NS_Mortar_Fire": MORTAR_FIRE, "NS_Mortar_Flight": MORTAR_FLIGHT, "NS_Mortar_Strike": MORTAR_STRIKE,
-           "NS_Sentinel_Backfires": SENTINEL_BACKFIRES}
+           "NS_Sentinel_Backfires": SENTINEL_BACKFIRES,
+           "NS_Abomination_Sweep": ABOMINATION_SWEEP, "NS_Abomination_Fall": ABOMINATION_FALL, "NS_Abomination_Harvest": ABOMINATION_HARVEST, "NS_Abomination_Pulls": ABOMINATION_PULLS,
+           "NS_Abomination_Thread": ABOMINATION_THREAD, "NS_Abomination_Eaten": ABOMINATION_EATEN, "NS_Abomination_Tear": ABOMINATION_TEAR, "NS_Abomination_Flies": ABOMINATION_FLIES,
+           "NS_Abomination_Burst": ABOMINATION_BURST, "NS_Abomination_ArmIn": ABOMINATION_ARM_IN, "NS_Abomination_Runs": ABOMINATION_RUNS, "NS_Abomination_Sheds": ABOMINATION_SHEDS,
+           "NS_Abomination_Roars": ABOMINATION_ROARS, "NS_Abomination_Steps": ABOMINATION_STEPS, "NS_Abomination_Dies": ABOMINATION_DIES} | COMMANDER
 #: THE SAME MATTER AND THE SAME RULES AS THE PLAYER'S (the coordinating session, 2026-12-31: "the player sees the enemies' blows as often as their
 #: own"): smoke and dust are the simulated clouds (`MI_FX_Smoke`, `MI_FX_Dust`) and no longer the drawn billow, and there is no small cloud
 #: (`generate_skill_effects.without_leaves`). A mark on the floor that warns stays as it is; only the matter changed. THE MORTAR'S BALL STAYS TOO: it is
 #: no small cloud (2.7 m), and its line "thick smoke" was approved as it is drawn (`M_FX_Puff`).
 SYSTEMS = skills.without_leaves(SYSTEMS)
+#: TURNED OVER AFTER THE RULES, which read the way an arc goes.
+SYSTEMS["NS_Abomination_Sweep_Left"] = from_the_left(SYSTEMS["NS_Abomination_Sweep"])
 
 
 class EnemySystem(skills.System):

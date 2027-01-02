@@ -1,10 +1,10 @@
 """The Death boss's phase change, The Grave, is the proposal's row 8. Its slice of the Death boss.
 
-WHY THIS EXISTS. `docs/Proposal_Death_Cataclysm_Boss.md`, row 8 of the attack table: "It drives its hammer down and
-channels for 2.9 s, taking 90% less. At 70% two headstones become active at once, and at 35% three ... A soul ember flies
+WHY THIS EXISTS. `docs/Proposal_Death_Cataclysm_Boss.md`, row 8 of the attack table: "At 70% it rises to its full
+height, and at 35% it roars, for 2.9 s, taking 90% less. At 70% two headstones become active at once, and at 35% three ... A soul ember flies
 from it to each of those headstones during the channel, and each grave is marked; the graves open as the channel ends",
-on `Subjugation` 2.867. The coordinating session accepted the plan on 2026-12-10: the channel is the Death boss's own
-length and every other creature keeps 2 s; the clip plays at its made speed, so it must fit inside the channel; the 90%
+on `Rises` and `Up_Roars` since 2027-01-01. The coordinating session accepted the plan on 2026-12-10: the channel is the Death boss's own
+length and every other creature keeps 2 s; each clip plays at its made speed, so it must fit inside the channel; the 90%
 is every phase change's and is not restated; and the marked graves open on the frame the channel ends.
 
 WHY IT IS CHECKED FROM PYTHON. Continuous integration compiles no C++, so the automation tests never run on a pull
@@ -63,20 +63,28 @@ def attack(name: str) -> float:
 
 def test_the_proposal_still_says_what_the_code_was_built_from():
     text = PROPOSAL.read_text(encoding="utf-8")
-    for said in ("It drives its hammer down and channels for 2.9 s, taking 90% less",
+    for said in ("At 70% it rises to its full height, and at 35% it roars, for 2.9 s, taking 90% less",
                  "At 70% two headstones become active at once, and at 35% three",
                  "A soul ember flies from it to each of those headstones during the channel, and each grave is marked; "
                  "the graves open as the channel ends",
-                 "| Subjugation | 2.867 |", "| The Grave, for each 2.9 s channel | 0.1 |"):
+                 "| Rises 2.0; Up_Roars 2.9 |", "| The Grave, for each 2.9 s channel | 0.1 |"):
         assert said in text, f"the proposal no longer says {said!r}; the code was built from it"
 
 
-def test_the_channel_and_its_clip_are_the_proposals_and_the_clip_fits_inside_it():
+def move(name: str, clip: str) -> tuple[float, float]:
+    """A movement's length and its blow, from the table of the boss's movements."""
+    table = code(SOURCE / "Character" / "CataclysmAbominationMoves.h")
+    match = re.search(rf'FMove {name}\{{TEXT\("{clip}"\), ([0-9.]+)f, ([0-9.]+)f', table)
+    assert match, f"no longer has {clip}"
+    return float(match.group(1)), float(match.group(2))
+
+
+def test_the_channel_is_the_proposals_and_its_two_movements_fit_inside_it():
     assert attack("GraveChannelSeconds") == 2.9
-    assert round(attack("GraveClipSeconds"), 3) == 2.867
-    # A clip is never slowed down, so at its made speed it must end inside the channel.
-    assert attack("GraveClipSeconds") <= attack("GraveChannelSeconds")
-    assert "static_assert(GraveClipSeconds <= GraveChannelSeconds" in code(RULE_H)
+    # A clip is never slowed down, so at its made speed each must end inside the channel.
+    assert move("Rises", "Rises") == (2.0, 0.0)
+    assert move("UpRoars", "Up_Roars") == (2.9, 0.0)
+    assert "static_assert(FCataclysmAbominationMoves::Rises.Seconds <= GraveChannelSeconds" in code(RULE_H)
 
 
 def test_only_the_death_boss_channels_longer_and_the_tenth_is_every_phase_changes():
@@ -93,10 +101,11 @@ def test_only_the_death_boss_channels_longer_and_the_tenth_is_every_phase_change
     assert "Super::DamageTakenShareFromItsOwnMechanics()" in share
 
 
-def test_the_grave_plays_subjugation_at_its_made_speed():
-    clip = braced(code(GRAVE_CPP), "void ACataclysmGraveGatekeeperCharacter::PlayPhaseChangeClip(")
-    assert "PlayOneShot(CallAnimation.Get())" in clip, "at its made speed: no length to stretch it over"
-    assert "WindingUpAbility != INDEX_NONE" in clip, "never over a wind-up it has begun"
+def test_a_rise_or_a_roar_never_breaks_an_attack_off():
+    """What falls due during an attack is done right after it. `Cataclysm.Abomination.AtHalfItsHealth...` checks it."""
+    body = code(SOURCE / "Character" / "CataclysmAbominationBody.cpp")
+    clip = braced(body, "void ACataclysmAbominationBodyCharacter::PlayPhaseChangeClip(")
+    assert "StepItsPosture();" in clip, "the phase change and the step after an attack must go the same way"
 
 
 def test_the_marked_graves_open_on_the_frame_the_channel_ends_not_on_the_beat():

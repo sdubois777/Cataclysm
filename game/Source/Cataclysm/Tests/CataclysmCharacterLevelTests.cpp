@@ -735,7 +735,7 @@ bool FCataclysmLevelFromAKillTest::RunTest(const FString&)
 
 	// A BOSS, as the kill test makes one: worth something wherever the sandbox's floor sits.
 	constexpr int32 BossStep = 4;
-	const int32 Worth = UCataclysmEnemyScore::ScoreFor(UCataclysmEnemyScore::FloorIn(World), BossStep);
+	const int32 Worth = UCataclysmEnemyScore::ExperienceForAKill(UCataclysmEnemyScore::FloorIn(World), BossStep);
 	int32 ExpectedLevel = 1;
 	int64 ExpectedExperience = ToSecond - 1;
 	UCataclysmExperience::Grant(Worth, ExpectedLevel, ExpectedExperience);

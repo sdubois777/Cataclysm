@@ -218,6 +218,13 @@ public:
 	/** How many followers of `Player` that walk have `Enemy` as their target, `Except` not counted. */
 	int32 HowManyGoFor(const AActor* Enemy, const AActor* Player, const AActor* Except = nullptr) const;
 
+	/**
+	 * Whether `Enemy` is a weapon of War's siege whose edge is farther from `Player` than the leash's resume distance. NO MINION OF HIS GOES TO
+	 * ONE, neither because it hit him nor by its threat: it shoots across the field and never comes, so they would leave him for it. Nearer
+	 * than that it is an enemy like any other. A Quarry order, which he gives himself, still sends them.
+	 */
+	static bool IsAWeaponTooFarFrom(const AActor* Enemy, const AActor* Player);
+
 	/** `RetaliationSeconds`, or `GuardTheMasterRetaliationSeconds` for a player holding Guard the Master. */
 	static float RetaliationSecondsFor(const AActor* Player);
 

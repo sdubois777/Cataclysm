@@ -11,6 +11,7 @@
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 #include "AbilitySystem/CataclysmSwingTiming.h"
 #include "AbilitySystem/CataclysmWarSpearLooks.h"
@@ -935,7 +936,7 @@ void UCataclysmMinionBodyComponent::BeginTheNextStrike(TWeakObjectPtr<const AAct
 	UAnimSequence* const Swing = Clip(Body->Clips.Strikes);
 	if (bEnded || !Swing || !Enemy || UCataclysmSkillEffects::IsDead(Enemy) || UCataclysmSkillEffects::IsDead(Owner)
 		|| UCataclysmSkillEffects::CannotAct(Owner)
-		|| FVector::Dist2D(Enemy->GetActorLocation(), Owner->GetActorLocation()) - Enemy->GetSimpleCollisionRadius()
+		|| FVector::Dist2D(Enemy->GetActorLocation(), Owner->GetActorLocation()) - UCataclysmTargeting::BodyRadiusToward(Enemy, Owner->GetActorLocation())
 			> Owner->AttackReachCm() + CataclysmMinionBodyComponentFile::ReachesForCm)
 	{
 		return;

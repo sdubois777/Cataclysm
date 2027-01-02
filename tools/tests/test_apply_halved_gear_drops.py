@@ -25,10 +25,12 @@ import sys
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 SCRIPT = REPO_ROOT / "tools" / "apply_halved_gear_drops.py"
 
-if str(REPO_ROOT / "sim") not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT / "sim"))
+for folder in ("sim", "tools"):
+    if str(REPO_ROOT / folder) not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT / folder))
 
 from cataclysm_sim import loot  # noqa: E402
+from generate_datatables import SHORT_DUNGEON_PAY  # noqa: E402
 
 
 def load():
@@ -48,10 +50,12 @@ def test_the_new_figures_are_half_the_old_and_are_the_csvs_and_the_simulations()
     table = committed_csv()
     for rarity, (old, new) in script.GEAR_DROPS.items():
         assert new == old / 2, rarity
-        assert float(table[rarity]["GearDrops"]) == new, (
-            f"game/Data/EnemyDrops.csv gives a {rarity} {table[rarity]['GearDrops']} gear, not the {new} the script "
-            "writes into the workbook")
-        assert loot.ENEMY_GEAR_DROPS[rarity] == new, rarity
+        # FOUR THIRDS OF THE WORKBOOK'S SINCE 2027-01-01, a Cataclysm boss's apart: `SHORT_DUNGEON_PAY` in the generator.
+        paid = round(new * (1.0 if rarity == "Cataclysm Boss" else SHORT_DUNGEON_PAY), 6)
+        assert float(table[rarity]["GearDrops"]) == paid, (
+            f"game/Data/EnemyDrops.csv gives a {rarity} {table[rarity]['GearDrops']} gear, not the {paid} that follows "
+            f"from the {new} the script writes into the workbook")
+        assert loot.ENEMY_GEAR_DROPS[rarity] == paid, rarity
     assert set(script.GEAR_DROPS) == set(loot.ENEMY_GEAR_DROPS)
 
 

@@ -912,7 +912,7 @@
   "Cataclysm.RarityByTier.ARolledItemArrivesAtItsRarityTiersLevelAndAGivenOneAtItsGate": 2.31,
   "Cataclysm.RarityByTier.ATierOneItemRollCountsTheModelsSharesAndArrivesAtPlusZero": 10.27,
   "Cataclysm.RarityByTier.EveryRarityDropsAtEveryTierAtAnyMagicFind": 1.4,
-  "Cataclysm.RarityByTier.TheHighRollersItemIsLegendaryOrRarerAtEveryTier": 0.52,
+  "Cataclysm.RarityByTier.AnItemOfALowestRarityIsThatOrRarerAtEveryTier": 0.52,
   "Cataclysm.ReadyAfterTheSwing.EveryNoCooldownSkillHeldBeginsAgainAsItsSwingEndsAtAttackSpeedOne": 1.62,
   "Cataclysm.ReadyAfterTheSwing.EveryNoCooldownSkillHeldBeginsAgainAsItsSwingEndsAtAttackSpeedThree": 0.87,
   "Cataclysm.ReadyAfterTheSwing.EveryNoCooldownSkillHeldBeginsAgainAsItsSwingEndsAtAttackSpeedTwo": 0.76,

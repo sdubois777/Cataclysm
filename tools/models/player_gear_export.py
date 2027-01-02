@@ -139,13 +139,15 @@ def net_of(piece):
     return uv, (float(round_[-1]) if closes else None)
 
 
-def measure(points, corners, places) -> tuple:
-    """How many centimetres one step of a picture's first and of its second coordinate is on the pieces that read it."""
+def measure(points, corners, places, even: bool = False) -> tuple:
+    """How many centimetres one step of a picture's first and of its second coordinate is on the pieces that read it. `even`: the picture was laid out with
+    as many points a centimetre both ways, and its many small pieces, turned all ways, must not be asked for each way apart (the iron's mail and skirt came
+    out at a quarter of their height)."""
     a, b = corners[:, [0, 1, 2]].ravel(), corners[:, [1, 2, 0]].ravel()
     long = ((points[a] - points[b]) ** 2).sum(axis=1)
     step = (places.reshape(-1, 2) - places[:, [1, 2, 0]].reshape(-1, 2)) ** 2
     found, *_ = np.linalg.lstsq(step, long, rcond=None)
-    if (found <= 1e-9).any():                    # a strip that never turns says nothing of its other direction
+    if even or (found <= 1e-9).any():            # a strip that never turns says nothing of its other direction
         both = float(np.sqrt(long.sum() / max(step.sum(), 1e-12)))
         return both, both
     return float(np.sqrt(found[0])), float(np.sqrt(found[1]))
@@ -177,7 +179,7 @@ def groups_of(look, work, sex: str, some: list) -> list:
                 flat = [(some[n]["corners"], corners, places) for n, corners, places in group["members"] if some[n].get("on") is None]
                 starts = np.cumsum([0] + [len(points) for points, _, _ in flat])
                 per = measure(np.vstack([points for points, _, _ in flat]), np.vstack([corners + start for (_, corners, _), start in zip(flat, starts, strict=False)]),
-                              np.vstack([places for _, _, places in flat]))
+                              np.vstack([places for _, _, places in flat]), getattr(look, "EVEN", False))
                 wide, tall = png_size(look.picture(work, sex, group["picture"])["colour"])
                 most = (max(POINT, round((box[2] - box[0]) * wide)), max(POINT, round((box[3] - box[1]) * tall)))
             else:
@@ -376,6 +378,26 @@ def painted(look, work, sex: str, group, dense: float, seed: int) -> dict:
     return {"Color": color, "Normal": normal, "Masks": masks}
 
 
+def cover_of(material: str, times: int, colour, rough: float, side: int = 1024) -> dict:
+    """A cover's three pictures from a photographed material, `times` by `times` over the body's own picture places: its light and grain about the cover's
+    colour and roughness, and its relief."""
+    import real_surfaces as rs
+    from PIL import Image
+
+    files, small = rs.files(material), side // times
+    read = {kind: np.asarray(Image.open(files[kind]).convert("F" if kind == "height" else "RGB").resize((small, small), Image.BOX), float) for kind in ("colour", "rough", "height")}
+    light = to_linear(read["colour"]) @ (0.2126, 0.7152, 0.0722)
+    light = np.clip(light / light.mean(), 0.4, 1.9)[..., None]
+    grain = read["rough"].mean(axis=2) / 255.0
+    height = (read["height"] - read["height"].min()) / max(1e-6, float(np.ptp(read["height"])))
+    dx, dy = (np.roll(height, -1, axis) - np.roll(height, 1, axis) for axis in (1, 0))
+    way = np.stack((-2.0 * dx, 2.0 * dy, np.ones_like(dx)), -1)
+    way /= np.linalg.norm(way, axis=2, keepdims=True)
+    parts = {"Color": np.concatenate((to_shown(light * np.asarray(colour)), np.full((small, small, 1), 255)), axis=2),
+             "Normal": np.rint(127.5 + 127.5 * way), "Masks": np.stack((np.full((small, small), 255.0), 255.0 * np.clip(rough + grain - grain.mean(), 0.3, 1.0), np.zeros((small, small))), -1)}
+    return {kind: np.tile(np.asarray(part).astype(np.uint8), (times, times, 1)) for kind, part in parts.items()}
+
+
 def pictures(look, work: pathlib.Path, to: pathlib.Path) -> dict:
     """Every slot's picture sets and the covers' colours as files; what `<Look>.json` says of them and of the meshes."""
     from PIL import Image
@@ -407,8 +429,11 @@ def pictures(look, work: pathlib.Path, to: pathlib.Path) -> dict:
                   + ", ".join(f"{group['picture'] or '/'.join(group['key'][1:])} {group['rect'][2]}x{group['rect'][3]}" for group in groups if group["key"][0] != "point"), flush=True)
     for slot, (colour, rough) in look.COVERS.items():
         for kind, value in (("Color", (*to_shown(colour).tolist(), 255)), ("Normal", BLANK["Normal"]), ("Masks", (255, round(255 * rough), 0))):
-            Image.fromarray(np.zeros((POINT, POINT, len(value)), np.uint8) + np.array(value, np.uint8)).save(to / f"T_{look.NAME}_{slot}_Cover_{kind}.png")
-            told["pictures"][f"T_{look.NAME}_{slot}_Cover_{kind}"] = {"side": POINT}
+            one = np.zeros((POINT, POINT, len(value)), np.uint8) + np.array(value, np.uint8)
+            if slot in getattr(look, "COVER_OF", {}):
+                one = cover_of(*look.COVER_OF[slot], colour, rough)[kind]
+            Image.fromarray(one).save(to / f"T_{look.NAME}_{slot}_Cover_{kind}.png")
+            told["pictures"][f"T_{look.NAME}_{slot}_Cover_{kind}"] = {"side": one.shape[0]}
         told["covers"][slot] = {"look": f"MI_{look.NAME}_{slot}_Cover", "pictures": {kind: f"T_{look.NAME}_{slot}_Cover_{kind}" for kind in KINDS}}
         if getattr(look, "DEEPER", 0.0):
             told["covers"][slot]["deeper"] = look.DEEPER

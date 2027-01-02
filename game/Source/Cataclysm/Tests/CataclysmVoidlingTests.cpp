@@ -494,7 +494,7 @@ CATACLYSM_VOIDLING_TEST(FCataclysmVoidlingClingsTest,
 	}
 	// OR "IT PAID NOTHING" WOULD SAY NOTHING: an Enemy Score of zero or less pays nothing for a kill either.
 	const int32 AKillPays =
-		UCataclysmEnemyScore::ScoreFor(UCataclysmEnemyScore::FloorIn(Scene.World), Voidling->RarityStep);
+		UCataclysmEnemyScore::ExperienceForAKill(UCataclysmEnemyScore::FloorIn(Scene.World), Voidling->RarityStep);
 	if (!TestTrue(FString::Printf(TEXT("set-up: a kill of its rung pays here, %d"), AKillPays), AKillPays > 0))
 	{
 		return false;

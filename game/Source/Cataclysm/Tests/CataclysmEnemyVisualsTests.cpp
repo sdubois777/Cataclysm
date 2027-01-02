@@ -18,12 +18,14 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Animation/Skeleton.h"
+#include "Character/CataclysmAbominationLooks.h"
 #include "Character/CataclysmBruteCharacter.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmHellhoundCharacter.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmShieldbearerCharacter.h"
+#include "Character/CataclysmSiegeCommanderCharacter.h"
 #include "Character/CataclysmSuccubusCharacter.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -187,8 +189,22 @@ bool FCataclysmEnemyVisualsRowsTest::RunTest(const FString&)
 	for (const FCataclysmEnemyVisual& Row : FVisuals::Table())
 	{
 		const FString What = FString::Printf(TEXT("%s, %s, %s"), Row.Owner, Row.Name, Row.Path);
+		TestTrue(What + TEXT(": at least one may be seen"), Row.MostAtOnce > 0);
+		TestTrue(What + TEXT(": what is sized by a figure says how large it was made"),
+				 Row.Size == ECataclysmEnemyVisualSize::Made || Row.MadeSizeCm > 0.0f);
+		TestEqual(What + TEXT(": it stays for a time exactly when it stays"), Row.StaysSeconds > 0.0f, Row.Moment == EMoment::Stays);
+		if (FName(Row.Owner) == FName(FCataclysmAbominationLooks::Owner))
+		{
+			// DEATH'S BOSS HAS NO ROW OF THIS NAME in the creature table, and its looks say where each is drawn.
+			TestTrue(What + TEXT(": its looks draw it where a blow lands"), Row.Moment == EMoment::Strike);
+			continue;
+		}
 		ACataclysmEnemyCharacter*& Creature = Creatures.FindOrAdd(FName(Row.Owner));
-		const TSubclassOf<ACataclysmEnemyCharacter> Class = FCataclysmSaveApply::ClassForArchetype(FName(Row.Owner));
+		// NOR HAS THE SIEGE COMMANDER: his floor makes him by his class.
+		const bool bTheCommander = FName(Row.Owner) == FName(TEXT("Siege_Commander"));
+		const TSubclassOf<ACataclysmEnemyCharacter> Class = bTheCommander
+			? TSubclassOf<ACataclysmEnemyCharacter>(ACataclysmSiegeCommanderCharacter::StaticClass())
+			: FCataclysmSaveApply::ClassForArchetype(FName(Row.Owner));
 		if (!Creature && Class)
 		{
 			Creature = World->SpawnActor<ACataclysmEnemyCharacter>(Class, FVector(50.0f * M * Creatures.Num(), 0.0f, 0.0f), FRotator::ZeroRotator);
@@ -197,13 +213,12 @@ bool FCataclysmEnemyVisualsRowsTest::RunTest(const FString&)
 		{
 			continue;
 		}
+		// WHAT ONE OF HIS ORDERS DOES is drawn when it comes, and is no attack of his hands.
+		const bool bWhatAnOrderDoes = bTheCommander
+			&& TSet<FName>{TEXT("Signal"), TEXT("Shell"), TEXT("Line"), TEXT("Weapon"), TEXT("Strip"), TEXT("Cloths"), TEXT("Map")}.Contains(FName(Row.Name));
 		TestTrue(What + TEXT(": it has such an attack, or it is a death"),
-				 FName(Row.Name) == FName(FVisuals::Swing) || Row.Moment == EMoment::Dies
+				 FName(Row.Name) == FName(FVisuals::Swing) || Row.Moment == EMoment::Dies || bWhatAnOrderDoes
 					 || Creature->EnemyAbilities().ContainsByPredicate([&Row](const FCataclysmEnemyAbility& A) { return A.Name == FName(Row.Name); }));
-		TestTrue(What + TEXT(": at least one may be seen"), Row.MostAtOnce > 0);
-		TestTrue(What + TEXT(": what is sized by a figure says how large it was made"),
-				 Row.Size == ECataclysmEnemyVisualSize::Made || Row.MadeSizeCm > 0.0f);
-		TestEqual(What + TEXT(": it stays for a time exactly when it stays"), Row.StaysSeconds > 0.0f, Row.Moment == EMoment::Stays);
 	}
 	// NONE IS HALF NEW: the old flare, glow and burst are drawn for each moment that has no row, and would stand beside the new ones.
 	const auto Has = [](FName Owner, FName Attack, EMoment Moment)

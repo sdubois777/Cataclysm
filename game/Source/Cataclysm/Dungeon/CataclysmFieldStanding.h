@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Dungeon/CataclysmFieldPlan.h"
 #include "Dungeon/CataclysmGroundSolid.h"
+#include "Dungeon/CataclysmSiege.h"
 
 struct FCataclysmFieldPieceRow;
 struct FCataclysmFloorPlan;
@@ -55,6 +56,15 @@ struct FCataclysmFieldStood
 	bool bOnABank = false;
 };
 
+/** One of the siege's weapons, which is a creature's body and no piece of the field: the game mode puts it there. */
+struct FCataclysmFieldWeapon
+{
+	ECataclysmSiegeWeapon Kind = ECataclysmSiegeWeapon::Bombard;
+
+	/** From the middle of the floor, in centimetres. */
+	FVector Where = FVector::ZeroVector;
+};
+
 /** One solid thing of a War field: a block that stops a body. */
 struct FCataclysmFieldSolid : FCataclysmGroundSolid
 {
@@ -89,6 +99,12 @@ struct CATACLYSM_API FCataclysmFieldStanding
 	/** How far before a trench's brim the middle of the great sword lies: its guard and its hilt then stop a body before the way, a cell from it, and its blade goes over the way. */
 	static constexpr float SwordBeforeTheBrimCm = 110.0f;
 
+	/** How thick the bank of a pit is that one walks into: a narrower one beside the long trebuchet. */
+	static constexpr double OpenBankThickCm(bool bTrebuchet) { return bTrebuchet ? 130.0 : 190.0; }
+
+	/** How far from the middle of such a pit its bank begins to stop a body: a hand behind where one sees it begin. */
+	static constexpr double BankStopsFromCm(bool bTrebuchet) { return 620.0 - OpenBankThickCm(bTrebuchet); }
+
 	/** The trebuchet is eight metres high: nobody comes nearer to it on the way. */
 	static constexpr float TrebuchetFromTheWayCm = 600.0f;
 
@@ -102,6 +118,9 @@ struct CATACLYSM_API FCataclysmFieldStanding
 
 	/** The engine of each of the plan's pits, as `CataclysmFieldPieces::All` counts them. */
 	TArray<int32> Engines;
+
+	/** On a weapons' floor of War's siege, one in each of the plan's pits, in their order. Empty on every other field. */
+	TArray<FCataclysmFieldWeapon> Weapons;
 
 	/** The cells of walked ground that something stands in: no way leads over them. Those of the groups that stand, the sword's guard and hilt, the table. */
 	TArray<FIntPoint> Taken;

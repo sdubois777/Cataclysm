@@ -378,17 +378,23 @@ FCataclysmLoadReport FCataclysmSaveLoad::CharacterAndRun(UWorld& World, ACatacly
 			// means: that floor is not the saved one, so nothing of the saved one belongs on it. 2026-12-23.
 			Report.bStartedOnAHollowsNewFloor = Restored != nullptr && Restored->IsHollow() && AsWritten != nullptr
 				&& AsWritten->HollowFrom > 0;
+			// AND SO DOES A QUEST DUNGEON OF WAR SAVED BEFORE IT WAS THE SIEGE. 2027-01-01.
+			Report.bStartedOnASiegesNewFloor = Restored != nullptr && Restored->IsTheSiege() && AsWritten != nullptr
+				&& UCataclysmEmpireRun::IsAnOldSiege(*AsWritten);
 			ResumeFloor = Report.bStartedAtTheFirstArena ? 1
 				: Report.bStartedOnAHollowsNewFloor
 					? UCataclysmEmpireRun::FloorOfAnOldHollow(SavedRun->Floor.Floor, AsWritten->Floors)
+				: Report.bStartedOnASiegesNewFloor
+					? UCataclysmEmpireRun::FloorOfAnOldSiege(SavedRun->Floor.Floor, AsWritten->Floors)
 					: SavedRun->Floor.Floor;
-			if (Report.bStartedOnAHollowsNewFloor)
+			if (Report.OnAConvertedFloor())
 			{
 				UE_LOG(LogCataclysm, Log,
-					   TEXT("Cataclysm.LoadCharacter: the walk was saved on floor %d of %d of Hollow %d. It goes on at floor "
+					   TEXT("Cataclysm.LoadCharacter: the walk was saved on floor %d of %d of %s %d. It goes on at floor "
 							"%d of its new %d: the saved floor's %d creatures are dropped and its %d items lie at the "
 							"entrance."),
-					   SavedRun->Floor.Floor, AsWritten->Floors, SavedRun->CurrentDungeonId, ResumeFloor,
+					   SavedRun->Floor.Floor, AsWritten->Floors,
+					   Report.bStartedOnASiegesNewFloor ? TEXT("War's Quest dungeon") : TEXT("Hollow"), SavedRun->CurrentDungeonId, ResumeFloor,
 					   Restored->Floors, SavedRun->Floor.Creatures.Num(), SavedRun->Floor.GroundItems.Num());
 			}
 			if (Report.bStartedAtTheFirstArena)
@@ -446,7 +452,7 @@ FCataclysmLoadReport FCataclysmSaveLoad::CharacterAndRun(UWorld& World, ACatacly
 				// AND WHAT THE FLOOR'S RULE CREATURES LEFT, without any death's reward or cost again. Issue #753, 3c-1.
 				DungeonMode->RestoreFloorRuleState(OnlyTheFloor.RuleState);
 			}
-			else if (Report.bStartedOnAHollowsNewFloor && DungeonMode->CurrentFloor)
+			else if (Report.OnAConvertedFloor() && DungeonMode->CurrentFloor)
 			{
 				// THE ITEMS THAT LAY ON THE OLD FLOOR, in rings of eight around the new floor's entrance.
 				for (int32 Index = 0; Index < OnlyTheFloor.GroundItems.Num(); ++Index)
@@ -794,7 +800,7 @@ bool FCataclysmSaveLoad::LookOf(const FGuid& CharacterId, int32 UserIndex, FCata
 	return true;
 }
 
-bool FCataclysmSaveLoad::WornBasesOf(const FGuid& CharacterId, int32 UserIndex, TArray<FName>& OutBases, FString& OutWhy)
+bool FCataclysmSaveLoad::WornBasesOf(const FGuid& CharacterId, int32 UserIndex, TArray<CataclysmPlayerFigure::FWornBase>& OutBases, FString& OutWhy)
 {
 	const UCataclysmCharacterSave* Record = CharacterRecordForItsLook(CharacterId, UserIndex, OutWhy);
 	if (!Record)
@@ -804,7 +810,7 @@ bool FCataclysmSaveLoad::WornBasesOf(const FGuid& CharacterId, int32 UserIndex, 
 	OutBases.Reset();
 	for (const FCataclysmWornItem& Worn : Record->WornGear)
 	{
-		OutBases.Add(Worn.Item.Base);
+		OutBases.Emplace(Worn.Item.Base, CataclysmPlayerFigure::ConditionOfItem(Worn.Item));
 	}
 	return true;
 }

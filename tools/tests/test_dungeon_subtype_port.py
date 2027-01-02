@@ -375,8 +375,8 @@ class TestWhatACowLevelCosts:
         """Not the multiplier but the other half of the rule. The model's
         `run_days_for` is where the empire tree's reduction is applied, and the
         Cow Level branch does not call it -- which is what "cannot be reduced"
-        means. Unreal skips the city upgrade in the same place and for the same
-        reason.
+        means. Unreal takes no share from a Cow Level before it reads the tree, in
+        `UCataclysmEmpireRun::RunTimeRemovedFrom`, for the same reason.
 
         IT READS `Simulation._walk_days`, WHICH USED TO BE WRITTEN OUT INLINE.
         Issue #1315 moved it into a named helper because the earned Cataclysm
@@ -405,7 +405,7 @@ class TestWhatACowLevelCosts:
 
         assert "run_days_for" not in branch.group(1), (
             "the model now runs a Cow Level's walk through run_days_for, which "
-            "applies the tree's reduction; Unreal still skips the city upgrade")
+            "applies the tree's reduction; Unreal still skips it")
 
         assert "self._walk_days(floors, subtype)" in source, (
             "Simulation._make_dungeon no longer routes through _walk_days, so "

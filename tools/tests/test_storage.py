@@ -656,67 +656,17 @@ def test_it_says_what_happens_to_an_item_that_will_not_fit(storage):
         "worth a slot. Issue #323.")
 
 
-def test_it_says_a_stash_stands_in_every_dungeon_by_default(storage):
-    """The part that was actually missing.
-
-    The three Field Depot keystones already existed in the Explorer branch of
-    the empire upgrade tree. What did not exist was any answer for a player who
-    has spent no points there, on a dungeon a hundred floors deep.
+def test_no_stash_stands_in_a_dungeon_and_the_document_says_so(storage):
+    """The owner, 2027-01-01: "I guess that means we need to replace those keystones
+    that add stashes to dungeons as well". Three nodes did; none does. The one the
+    document promised on every dungeon's middle floor went with them, by the
+    coordinating session's ruling of the same day: a dungeon has 5 to 15 floors.
     """
-    assert "at the entrance to its middle floor" in storage, (
-        "the Storage section does not say that a dungeon holds a Stash without "
-        "any empire upgrade. Without one, a player with no Explorer investment "
-        "has no answer to a full inventory and cannot leave. Issue #323.")
-
-    assert "with no empire upgrade needed" in storage, (
-        "the Storage section describes a Stash inside a dungeon without saying "
-        "whether it is the default or bought. It is the default. Issue #323.")
-
-
-def test_it_names_the_explorer_nodes_that_already_exist(storage):
-    """Named rather than described, so the document and the tree cannot drift.
-
-    All three are keystones in Empire_Development_Tree_Final.json and none of
-    them was added for this: Field Depot I every 30 floors, II every 15, III
-    every 5.
-    """
-    for node in ("Field Depot I", "Field Depot II", "Field Depot III"):
-        assert node in storage, (
-            f"the Storage section does not name {node}, which already exists in "
-            f"the Explorer branch of the empire upgrade tree and is how a player "
-            f"gets more Stashes in a dungeon. Issue #323.")
-
-    assert "stack with the middle-floor default rather than replacing it" in storage, (
-        "the Storage section does not say whether the Field Depot keystones "
-        "replace the default Stash or add to it. They add. Issue #323.")
-
-
-def test_the_named_nodes_and_their_intervals_match_the_empire_tree(storage):
-    """The document names three nodes and their floor intervals. The tree owns
-    both, so they are read out of it rather than restated here.
-
-    THE FAILURE THIS EXISTS FOR is somebody renaming a node or retuning an
-    interval in Empire_Development_Tree_Final.json and leaving the design
-    document describing the old one. Nothing else compares the two.
-    """
-    tree = REPO_ROOT / "docs" / "Empire_Development_Tree_Final.json"
-    if not tree.is_file():
-        pytest.skip("the empire tree is not present")
-
-    nodes = {node["data"]["name"]: (node["data"].get("description") or "")
-             for node in json.loads(tree.read_text(encoding="utf-8"))["nodes"]}
-
-    wanted = {"Field Depot I": "30", "Field Depot II": "15", "Field Depot III": "5"}
-    for name, floors in wanted.items():
-        assert name in nodes, (
-            f"{name} is no longer a node in the empire upgrade tree, and the "
-            f"Storage section names it as how a player gets more Stashes in a "
-            f"dungeon. Issue #323.")
-        assert floors in nodes[name], (
-            f"{name} in the empire tree no longer mentions {floors} floors: "
-            f"{nodes[name]!r}. The Storage section says it is every {floors}. "
-            f"Issue #323.")
-        assert f"every\n{floors} floors" in storage or f"every {floors} floors" in storage, (
-            f"the Storage section does not say {name} puts a Stash every "
-            f"{floors} floors, which is what the empire tree says it does. "
-            f"Issue #323.")
+    tree = json.loads((REPO_ROOT / "docs" / "Empire_Development_Tree_Final.json").read_text(encoding="utf-8"))
+    said = [node["data"]["name"] for node in tree["nodes"]
+            if "a stash appears" in (node["data"].get("description") or "").lower()]
+    assert not said, f"{said} put a Stash in a dungeon again"
+    flat = " ".join(storage.split())
+    assert "No Stash stands in a dungeon" in flat
+    assert "middle floor" not in flat
+    assert "Field Depot" not in storage

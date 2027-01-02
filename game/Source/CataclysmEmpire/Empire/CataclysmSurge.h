@@ -313,8 +313,7 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	 * `Map->Find(CityId)->Tier` instead.
 	 *
 	 * WHY IT MUST NOT MOVE. `BiteScale` is the only thing that reads it, and it
-	 * divides the floors the dungeon was rolled with (`Floors` less
-	 * `UpgradeFloors`) by the midpoint of `SpecFor(Type, CityTier)`. Both halves
+	 * divides `Floors` by the midpoint of `SpecFor(Type, CityTier)`. Both halves
 	 * of that division have to name the same specification row, and `Floors`
 	 * does not move. `RelocateQuestDungeon` used to assign the new host's tier
 	 * here, which made a relocated dungeon read as shallower or deeper than it
@@ -330,44 +329,35 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	 * IT DECIDES WHAT THE DUNGEON IS WORTH AND WHEN IT BITES. Its resolve timer
 	 * is set from this, so a deeper dungeon is worth more and is slower to bite.
 	 *
-	 * IT IS NOT THE WALK COST, THOUGH IT STARTS EQUAL TO IT. One floor costs one
-	 * day as a starting rate and `WalkDays` below is where that lands, so a city
-	 * upgrade can make the walk shorter while this stays where it is.
+	 * WHAT IT WAS ROLLED WITH, AND NOTHING MOVES IT since 2027-01-01: no passive and no city upgrade adds or takes a
+	 * floor. The owner: "dungeons on the layer closest to the center can get up to 15 floors, the next layer up to 10,
+	 * and the next up to 5." What a player invests in is the walk, `UCataclysmEmpireRun::EffectiveWalkDaysFor`.
+	 *
+	 * A HORDE HAS TWO WAVES FOR EACH OF THESE, `HordeWaves`, and is one floor in every other way: its walk, its timer, its
+	 * strength and its pay all read this.
 	 */
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int32 Floors = 1;
 
 	/**
-	 * How many of those floors the host city's two floor upgrades added, or
-	 * removed when it is negative.
-	 *
-	 * WHAT IT IS FOR. `BiteScale` sizes a dungeon's hit by `Floors` less this,
-	 * which is the depth the dungeon was rolled with. So `DungeonFloorsMore`
-	 * and `DungeonFloorsFewer` move the depth, the walk and the resolve timer,
-	 * and neither changes what the dungeon takes from its city. The model's
-	 * field is `Dungeon.tree_floors` in `sim/cataclysm_sim/engine.py`.
-	 *
-	 * WHAT THE UPGRADES MOVED AND NOT A SECOND DEPTH, so that nought is right
-	 * for every dungeon nobody set it on: one built by hand in a test, a Fallen
-	 * City, and one read from a save written before this field existed. Each
-	 * of those is sized by all of its floors, as it was before.
-	 *
-	 * TAKEN AFTER THE CLAMP AT ONE FLOOR. `MakeDungeon` stores the floors it
-	 * ended with less the floors it rolled, and not "more less fewer": an
-	 * upgrade that would take 500 floors off a 12 floor dungeon moved 11.
-	 *
-	 * Rulings of 2026-10-13, `docs/DECISIONS.md`.
+	 * Whether it was made under the depths of 2027-01-01 (`UCataclysmSurgeScheduler::SpecFor`). False is a dungeon from a
+	 * run saved before that day, of up to 60 floors, whose Horde counts a wave as a floor.
+	 * `UCataclysmEmpireRun::GiveOldDungeonsTodaysDepth` cuts it, unless the player is inside it.
 	 */
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
-	int32 UpgradeFloors = 0;
+	bool bShortDepth = false;
 
 	/**
-	 * The depth it was rolled with, before Tactical Entry halved it, so that a standing dungeon can be halved, or whole
-	 * again, when that node is taken or given back (`UCataclysmEmpireRun::StandingDungeonsFollowTheUpgrades`). Nought on
-	 * one made before 2026-12-31 or built by hand, whose starting depth, `BaseFloors`, is read in its place.
+	 * The two that say what a dungeon from a run saved before 2027-01-01 was rolled with, for
+	 * `UCataclysmEmpireRun::GiveOldDungeonsTodaysDepth` and nothing else: the roll itself, nought where that run did not
+	 * know it, and the floors the tree and the city's upgrades had moved it by since. Both nought on every dungeon made
+	 * since that day.
 	 */
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int32 FloorsRolled = 0;
+
+	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
+	int32 UpgradeFloors = 0;
 
 	/**
 	 * Nought on every dungeon made since 2026-12-23. Above nought only in a run saved before that day, where it is the
@@ -386,21 +376,14 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	/**
 	 * How many days walking the whole dungeon costs.
 	 *
-	 * SEPARATE FROM THE FLOOR COUNT, AND THAT IS THE WHOLE POINT. One floor
-	 * costs one day to begin with, so this starts equal to `Floors`. City
-	 * upgrades and the empire tree lower it **while the floor count stays where
-	 * it is**, which is what lets a player who has invested walk a fifty floor
-	 * dungeon in as few as 25 days, half its starting depth. The dungeon is still
-	 * fifty floors deep, still worth what fifty floors are worth, and still bites
-	 * on the same schedule; only the time to walk it moved.
+	 * BEFORE THE EMPIRE TREE: one day a floor, and two on a Cow Level. What the tree's run time nodes leave of it is
+	 * `UCataclysmEmpireRun::EffectiveWalkDaysFor`; the floors, the worth and the timer do not move with it.
 	 *
 	 * ZERO MEANS NOBODY SET IT, and then a floor costs the ordinary one day. A
 	 * dungeon built by hand in a test, or one from before this field existed,
 	 * behaves exactly as it did.
 	 *
-	 * NEVER BELOW ONE once it is set, which is what "to a minimum of 1" in the
-	 * City Upgrades sheet says. A dungeon that cost no time at all would be free,
-	 * and the empire layer's whole tension is that nothing is.
+	 * NEVER BELOW ONE once it is set: a dungeon that cost no time at all would be free.
 	 */
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
 	float WalkDays = 0.0f;
@@ -414,12 +397,11 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	 *
 	 * A FALLEN CITY IS THE STATED EXCEPTION AND NOT A VIOLATION OF THAT RULE.
 	 * It carries one boss per dungeon that was standing on the city when it
-	 * fell, which is the same count its floors are taken from, so losing a
-	 * heavily besieged city is visibly worse than losing a quiet one. The final
-	 * floor still carries one of them. Decided by the project owner on
-	 * 2026-09-06, verbatim "One per dungeon that was standing when it fell",
-	 * against the alternatives of a flat number and a share of the floors;
-	 * issue #1324 records the question and the answer.
+	 * fell, so losing a heavily besieged city is visibly worse than losing a
+	 * quiet one. The final floor still carries one of them. Decided by the
+	 * project owner on 2026-09-06, verbatim "One per dungeon that was standing
+	 * when it fell"; issue #1324. AT MOST FIVE since 2027-01-01
+	 * (`UCataclysmSurgeScheduler::MostFallenCityBosses`), because a surge brings three times the dungeons.
 	 *
 	 * WHERE THEY ACTUALLY STAND IS NOT DECIDED HERE. This is the strategy
 	 * layer's count. Placing them on floors is the dungeon runtime's work,
@@ -430,7 +412,8 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 
 	/**
 	 * The floors the player walks in this dungeon: one per arena for a Cataclysm
-	 * dungeon that has arenas, and `Floors` for every other dungeon.
+	 * dungeon that has arenas, one per wave for a Horde (`HordeWaves`), and
+	 * `Floors` for every other dungeon.
 	 *
 	 * ONE RULE FOR THE WALK CHARGE AND THE FLOORS BUILT (per-Cataclysm bosses,
 	 * 2026-12-09). A per-Cataclysm boss dungeon is 125 floors deep and walks one
@@ -439,26 +422,13 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	 */
 	int32 FloorsWalked() const;
 
-	/**
-	 * The dungeon's base depth: the floors it was rolled with, after Tactical Entry's halving, before every floor
-	 * modifier. `Floors` less `UpgradeFloors`, never below one; the arenas walked for a Cataclysm boss dungeon.
-	 *
-	 * THE OWNER, 2026-12-17, of Tactical Entry: "it's reduced to half before any floor addition/subtractions." So the
-	 * base is what the minimum walk is half of, and floors a city upgrade or the tree removes later never lower it.
-	 * SINCE 2026-12-30 THE FLOORS STOP AT THE SAME HALF (`UCataclysmSurgeScheduler::FewestFloorsFor`): until then the
-	 * owner's sentence stood, "So you can lower it down to 1 floor and it would still take 25 days to run." A dungeon
-	 * made before that day keeps the floors it has.
-	 *
-	 * A BOSS DUNGEON IS ITS ARENAS, the coordinating session's ruling of 2026-12-17: it is 125 floors deep and walks
-	 * one arena, so half its depth would be a 63-day minimum for a one-floor walk.
-	 */
-	int32 BaseFloors() const;
+	/** The waves of a Horde: two for each floor, and one in a run saved before 2027-01-01. 0 for any other dungeon. */
+	int32 HordeWaves() const;
 
 	/**
-	 * The fewest days walking it can cost once anything reduces it: half its base depth, rounded up to a whole day
-	 * (`BaseFloors`). The owner's text of 2026-12-17 ("Min run time capped at half of the dungeons floors"), for every
-	 * reduction, city upgrades included; rounded up by the coordinating session's ruling the same day. One day for a
-	 * one-floor dungeon, as before.
+	 * The fewest days walking it can cost, whatever reduces it: half its floors, rounded up to a whole day, and never below
+	 * one. The owner's text of 2026-12-17, "Min run time capped at half of the dungeons floors"; rounded up by the
+	 * coordinating session's ruling of the same day. Five floors are 3 days at the least.
 	 */
 	float MinimumWalkDays() const;
 
@@ -543,14 +513,8 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	 * A DUNGEON ROLLED DEEPER HITS HARDER, in proportion to how deep it was
 	 * rolled against a typical one of its kind on that tier of city.
 	 * `Simulation._resolve` computes it as
-	 * `natural_floors / ((least + most) / 2)`, so a dungeon rolled at exactly
+	 * `floors / ((least + most) / 2)`, so a dungeon rolled at exactly
 	 * typical depth scales by one.
-	 *
-	 * THE FLOORS A CITY UPGRADE ADDED OR REMOVED ARE NOT COUNTED. It reads
-	 * `Floors` less `UpgradeFloors`. A dungeon made deeper by
-	 * `DungeonFloorsMore` hits as hard as it would have without the upgrade,
-	 * and one made shallower by `DungeonFloorsFewer` hits no less. Rulings of
-	 * 2026-10-13, `docs/DECISIONS.md`.
 	 *
 	 * IT SCALES POINTS AND NOT A SHARE, since issue #1331. The name is the
 	 * event -- a dungeon biting a city -- rather than the old fraction.
@@ -579,22 +543,12 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	 * How many Void stacks this dungeon adds when its timer runs out: 1, 2 or 3,
 	 * by which third of its row's floor range its natural floors fall in.
 	 *
-	 * A PORT OF `Simulation._void_stacks_for`, `1 + clamp(int(3 x (natural -
+	 * A PORT OF `Simulation._void_stacks_for`, `1 + clamp(int(3 x (floors -
 	 * least) / (most - least)), 0, 2)`, and 1 when the range is a single depth.
 	 * Ruled by the coordinating session on 2026-10-16.
 	 *
-	 * THE ROW'S PLAIN RANGE, AND THE MODEL'S IS 1.25 TIMES IT. The model rolls a
-	 * Void dungeon's depth from the row times the Void pattern's `floors_mult`
-	 * and reads the thirds of that same scaled range. The game rolls the Void's
-	 * dungeons from the plain row, because no Cataclysm's depth multiplier is
-	 * ported (#53), so the thirds are of the range the depth was rolled from.
-	 * Ruled by the coordinating session on 2026-10-22: the multiplier stays with
-	 * issue #53.
-	 *
-	 * BY THE NATURAL FLOORS, `Floors` less `UpgradeFloors`, the depth
-	 * `BiteScale` reads: a city's floor upgrades move no stacks, as they move no
-	 * damage. A depth outside the row, which only a dungeon built by hand has,
-	 * is clamped into 1 to 3.
+	 * THE ROW'S OWN RANGE, so 3, 4 and 5 floors on an Outpost add 1, 2 and 3. A depth outside the row, which only a dungeon
+	 * built by hand or saved before 2027-01-01 has, is clamped into 1 to 3.
 	 */
 	int32 VoidStacksItAdds() const;
 
@@ -638,6 +592,16 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	 * being walked (the four altars, slice B1), and the map's Rifts (slice B2) are the dungeons answering true here.
 	 */
 	bool IsARift() const;
+
+	/**
+	 * Whether this is the siege: War's Quest dungeon, eight floors on War's battlefield. The army on the first three, four
+	 * siege weapons on each of the next four, the commander on the last (`UCataclysmSurgeScheduler::SiegePartOfFloor`). The
+	 * owner, 2026-12-22: "War just needs... a purpose. Like break the siege kinda thing and without being a ton of floors."
+	 *
+	 * BY ITS SENDER, as `IsARift`. It carries the Siege sub-type, which an ordinary dungeon can roll too, so the sub-type
+	 * alone cannot say which is this one; what that sub-type does to its city is as it was.
+	 */
+	bool IsTheSiege() const;
 
 	/**
 	 * Days it has stood on the city it stands on now, on `Day`: from `ArrivedDay`, or from `SpawnedDay` when it has
@@ -910,37 +874,26 @@ public:
 	 * Dungeons in every surge after the first, before any escalation.
 	 * `config.surge_dungeon_count`. The first is `OpeningDungeonsPerSurge`.
 	 *
-	 * 8 SINCE 2026-10-20, 5 FROM 2026-10-13, AND 4 UNTIL THEN. The model went
-	 * to 8 on 2026-10-16 and the game followed in its own layer. The owner,
-	 * 2026-10-16, verbatim: "I want surges to summon a lot more dungeons. Or
-	 * maybe the initial surge spawns more and then the first real surge is 6
-	 * to 10? Idk, but 6 is boring." and "the obvious solution here is to
-	 * adjust the damage dungeons do." The coordinating session chose 8, with
-	 * an opening wave of 12 and every ordinary row of `SpecFor` at 0.7 of its
-	 * damage, under the owner's delegation of numbers. `docs/DECISIONS.md`,
-	 * 2026-10-16, has the measurement, and 2026-10-20 the game's layer.
+	 * 24 SINCE 2027-01-01, 8 from 2026-10-20, 5 from 2026-10-13 and 4 until then. Dungeons became a third as deep that
+	 * day, and the owner: "then we'd spawn more dungeons per surge to counter that", to "apply more pressure on the
+	 * empire map so players would have to actually choose between crafting/quests/saving a city." Each ordinary row of
+	 * `SpecFor` hits for 0.7 of what it did. `docs/DECISIONS.md`, 2027-01-01, has the measurement.
 	 *
-	 * ON HERETIC THAT IS trunc(8 x 1.25) = 10, a quarter more exactly. At 5
-	 * it was trunc(6.25) = 6, a fifth more. See `HereticDungeonMultiplier`.
+	 * ON HERETIC THAT IS 24 x 1.25 = 30, which is also `MostNewDungeonsInOneSurge`.
 	 */
-	static constexpr int32 DungeonsPerSurge = 8;
+	static constexpr int32 DungeonsPerSurge = 24;
 
 	/**
 	 * Dungeons in the first surge of a run, the one the design's "A Surge is
 	 * triggered at run start" fires. `config.surge_opening_count`.
 	 *
-	 * 12 SINCE 2026-10-20; UNTIL THEN THE FIRST WAVE WAS `DungeonsPerSurge`
-	 * LIKE EVERY OTHER. The owner's words of 2026-10-16 are quoted on
-	 * `DungeonsPerSurge` above, among them "maybe the initial surge spawns
-	 * more". The coordinating session chose 12 under the owner's delegation
-	 * of numbers, and the model has had it since that day.
+	 * 24 SINCE 2027-01-01, as many as every later one; 12 from 2026-10-20, when the owner had said "maybe the initial
+	 * surge spawns more", against 8 later.
 	 *
 	 * READ AT `SurgeIndex` 0 AND AT NO OTHER, as `Simulation.surge_count`
-	 * reads it at `surge_index` 0. The ceiling `MostDungeonsPerSurge` and the
-	 * lethality mode's multiplier apply to it as to any wave, so a Heretic run
-	 * opens with trunc(12 x 1.25) = 15.
+	 * reads it at `surge_index` 0.
 	 */
-	static constexpr int32 OpeningDungeonsPerSurge = 12;
+	static constexpr int32 OpeningDungeonsPerSurge = 24;
 
 	/**
 	 * What an accelerating surge multiplies the gap by each time.
@@ -957,10 +910,18 @@ public:
 	static constexpr float LeastIntervalDays = 25.0f;
 
 	/** Dungeons a swelling surge adds each time. `config.surge_count_growth`. */
-	static constexpr float CountGrowthPerSurge = 0.5f;
+	static constexpr float CountGrowthPerSurge = 1.5f;
 
 	/** The most a surge ever brings, before the lethality mode. `config.surge_count_max`. */
-	static constexpr int32 MostDungeonsPerSurge = 14;
+	static constexpr int32 MostDungeonsPerSurge = 42;
+
+	/**
+	 * At most this many new dungeons in one surge, whatever brought it: after the growth, the empty board's extra, the
+	 * cap above and the lethality mode. `config.surge_new_dungeons_most`. 30 SINCE 2027-01-01, a ruling of the
+	 * coordinating session, so that the map stays readable. What is cut off is gone and nothing hits harder for it: that
+	 * was measured and would have been a rule a player had to find out.
+	 */
+	static constexpr int32 MostNewDungeonsInOneSurge = 30;
 
 	/**
 	 * Whether a city falling fires a surge of its own.
@@ -1014,41 +975,33 @@ public:
 	/**
 	 * How many dungeons more a surge fired by an empty board brings than the
 	 * scheduled one would: the owner's ruling of 2026-11-24 on issue #2865,
-	 * chosen option verbatim "Flat +4, no stacking". The scheduled count plus 4,
-	 * 8 + 4 = 12 today, never grown from the previous wave. It superseded the
-	 * ruling of 2026-11-23, "the previous surge's dungeon count plus 4", after the
-	 * simulation showed that version compounding to waves of 20 to 45.
+	 * chosen option verbatim "Flat +4, no stacking", never grown from the
+	 * previous wave. 12 SINCE 2027-01-01, half a scheduled wave as the 4 was.
+	 * So that wave asks for 36 and brings `MostNewDungeonsInOneSurge`, 30.
 	 *
 	 * ADDED BEFORE THE CAP AND THE LETHALITY MULTIPLIER, which then apply to it as
-	 * to any wave: the coordinating session's judgement of 2026-11-24, "apply both
-	 * after the +4, as for any wave". So `MostDungeonsPerSurge` caps it and
-	 * Heretic makes 12 into 15. `Simulation.surge_count(from_empty_board=True)`
-	 * adds `empty_board_surge_extra`, which `tools/tests/test_surge_port.py` holds
+	 * to any wave. `Simulation.surge_count(from_empty_board=True)` adds
+	 * `empty_board_surge_extra`, which `tools/tests/test_surge_port.py` holds
 	 * equal.
 	 */
-	static constexpr int32 ExtraDungeonsOnEmptyBoard = 4;
+	static constexpr int32 ExtraDungeonsOnEmptyBoard = 12;
 
 	/**
 	 * How many dungeons a surge fired by a city's fall starts from, in place of
 	 * `DungeonsPerSurge` (or `OpeningDungeonsPerSurge` at `SurgeIndex` 0).
 	 * `config.city_fall_surge_count`. Issue #3018.
 	 *
-	 * 4 SINCE 2026-12-03; UNTIL THEN A FALL'S WAVE WAS THE SCHEDULED SIZE, 8.
-	 * Every fall still brings a wave, as the owner ruled on 2026-11-24 ("surges
-	 * from cities falling should happen regardless"); only its size changed.
-	 * The coordinating session ruled 4 under the owner's delegation of numbers,
-	 * after the owner's playtest report of 2026-12-02, "the amount of dungeons
-	 * standing seems to have gotten out of hand": each fall's wave of 8 hit more
-	 * cities, which fell and brought 8 more. Measured in the simulation at
-	 * difficulty tier 1 with no empire tree, the mean standing fell from 21.5 to
-	 * 15.7 and the win rate did not move. `docs/DECISIONS.md`, 2026-12-03.
+	 * HALF THE SCHEDULED SIZE: 12 since 2027-01-01, 4 from 2026-12-03. Every fall
+	 * still brings a wave, as the owner ruled on 2026-11-24 ("surges from cities
+	 * falling should happen regardless"). Smaller than a scheduled one since the
+	 * owner's playtest report of 2026-12-02, "the amount of dungeons standing
+	 * seems to have gotten out of hand": each fall's wave hit more cities, which
+	 * fell and brought more. `docs/DECISIONS.md`, 2026-12-03.
 	 *
-	 * GROWTH, THE CAP AND THE LETHALITY MULTIPLIER APPLY TO IT AS TO ANY WAVE, the
-	 * same structure as `ExtraDungeonsOnEmptyBoard`, so Heretic makes it
-	 * trunc(4 x 1.25) = 5. Both are judgements of the same day, and only the
-	 * shipped `Static` mode at Standard was measured.
+	 * GROWTH, THE CAP AND THE LETHALITY MULTIPLIER APPLY TO IT AS TO ANY WAVE, so
+	 * Heretic makes it 15.
 	 */
-	static constexpr int32 DungeonsOnCityFall = 4;
+	static constexpr int32 DungeonsOnCityFall = 12;
 
 	/**
 	 * What Heretic multiplies a wave by. "Surges spawn 25% more dungeons."
@@ -1095,14 +1048,26 @@ public:
 	static constexpr float VoidTargetPullAtFull = 1.0f;
 
 	/**
-	 * How many floors a Hollow has, whatever the city's floor upgrades and the empire tree would add, as a Rift's
-	 * `RiftFloors`. The owner, 2026-12-23, "Your picks work", on the page that offered four floors in place of
+	 * How many floors a Hollow has, as a Rift's `RiftFloors`. The owner, 2026-12-23, "Your picks work", on the page that offered four floors in place of
 	 * 20 to 50 that shrank by one a day. `config.hollow_floors`.
 	 *
 	 * A COPY, AND THE SIMULATION IS THE ORIGINAL, as are the two below.
 	 * `tools/tests/test_the_hollow_in_the_model_and_in_the_game.py` compares all three with the model's.
 	 */
 	static constexpr int32 HollowFloors = 4;
+
+	/**
+	 * How many floors the siege has, War's Quest dungeon: exactly so many, as a Hollow has its four. The owner, 2026-12-23, "Yes, all six", on the page with eight floors. `config.siege_floors`.
+	 * A copy, and the simulation is the original; `tools/tests/test_wars_siege_in_the_model_and_in_the_game.py` compares.
+	 */
+	static constexpr int32 SiegeFloors = 8;
+
+	/** And how many of them, from the first, hold the army, and how many after those hold the siege weapons. */
+	static constexpr int32 SiegeArmyFloors = 3;
+	static constexpr int32 SiegeWeaponFloors = 4;
+
+	/** What floor `FloorNumber` of the siege, counted from 1, asks of the player. `None` for a number it does not have. */
+	static ECataclysmSiegePart SiegePartOfFloor(int32 FloorNumber);
 
 	/** The most Void stacks one hit of a Hollow adds: 1, then 2, then this. `config.hollow_most_stacks_a_hit`. */
 	static constexpr int32 HollowMostStacksAHit = 3;
@@ -1275,10 +1240,7 @@ public:
 	 * What Cow Level multiplies the walk by.
 	 *
 	 * THE DESIGN DOCUMENT: "Time to complete is doubled and cannot be reduced."
-	 * Both halves are rules. `MakeDungeon` applies this to the depth's own walk
-	 * cost rather than to the reduced one, so a city that bought
-	 * `DungeonWalkDaysFewer` gets no discount here -- which is what "cannot be
-	 * reduced" says, and is why the multiplication is not simply applied last.
+	 * Both halves are rules: the empire tree's run time nodes do not reach it (`UCataclysmEmpireRun::EffectiveWalkDaysFor`).
 	 */
 	static constexpr float CowLevelWalkMultiplier = 2.0f;
 
@@ -1563,6 +1525,15 @@ public:
 	static FCataclysmDungeonSpec SpecFor(ECataclysmDungeonType Type,
 										 ECataclysmCityTier Tier);
 
+	/** The waves of a Horde that are one floor: one day of walking, and one floor's strength and pay. Since 2027-01-01. */
+	static constexpr int32 HordeWavesAFloor = 2;
+
+	/**
+	 * The floors a dungeon of a run saved before 2027-01-01 has now: as far along today's range of its kind and its city's
+	 * tier as `RolledThen` was along the range of that time. An Outpost's 5 to 10 floors become 3 to 5.
+	 */
+	static int32 TodaysFloorsFor(ECataclysmDungeonType Type, ECataclysmCityTier Tier, int32 RolledThen);
+
 	/**
 	 * How long a Fallen City dungeon's timer runs. `config.DUNGEON_SPECS`.
 	 *
@@ -1656,21 +1627,9 @@ public:
 	 *
 	 * NOT ROLLED, UNLIKE EVERY OTHER DUNGEON. A wave rolls a depth out of the
 	 * spec's range; this one is determined by what the city was carrying.
-	 * `docs/Cataclysm_GDD_v2.md` section VIII: "Floor count equals the number of
-	 * dungeons that were in the city when it fell (minimum 20/40/60 for
-	 * Outpost/Bulwark/Sanctuary)". Those three minimums are exactly the shallow
-	 * end of the Fallen City rows in `SpecFor`, so the floor is read from there
-	 * rather than written twice.
-	 *
-	 * SO THE SPEC'S DEEP END IS UNUSED FOR THIS KIND, and deliberately: a
-	 * besieged city can exceed it and a quiet one never reaches the shallow end.
-	 *
-	 * THE MODEL FOLLOWS THE SAME RULE, since issue #1341. `Simulation._fall`
-	 * counts the ordinary dungeons it absorbs and gives the Fallen City the
-	 * larger of that and the spec's shallow end, as this does; until then it
-	 * rolled the spec's whole range. `tools/tests/test_surge_port.py` drives
-	 * the model's fall and compares its depth with the two `FMath::Max` lines
-	 * here.
+	 * As deep as the dungeons it absorbed, and never below nor above its row of `SpecFor`: 8 to 10 floors on an Outpost,
+	 * 12 to 15 on a Bulwark, 16 to 20 on a Sanctuary, since 2027-01-01 (at least 20, 40 and 60 with no most until then).
+	 * `Simulation._fall` holds the same two limits; `tools/tests/test_surge_port.py` compares them.
 	 *
 	 * IT TAKES NOTHING FROM THE CITY EVER AGAIN. The city has already fallen and
 	 * there is nothing left to bite.
@@ -1687,7 +1646,10 @@ public:
 	 */
 	static FCataclysmDungeon MakeFallenCityDungeon(
 		int32 DungeonId, const FCataclysmCity& City, int32 Day,
-		int32 DungeonsAbsorbed, int32 FloorsAdded = 0, int32 HalveFloorsFrom = 0);
+		int32 DungeonsAbsorbed);
+
+	/** The most bosses a Dungeon City holds, however many dungeons it absorbed. Since 2027-01-01. */
+	static constexpr int32 MostFallenCityBosses = 5;
 
 	/**
 	 * The Cataclysm boss dungeon a run has earned, as it is the moment it opens.
@@ -1829,8 +1791,8 @@ public:
 	 *                         `ExtraDungeonsOnEmptyBoard` more, before the cap and
 	 *                         the lethality multiplier. Issue #2865.
 	 * @param bFromCityFall    true for a surge a city's fall fires, which starts
-	 *                         from `DungeonsOnCityFall`, 4, in place of the
-	 *                         scheduled `DungeonsPerSurge`, 8; growth, the cap and
+	 *                         from `DungeonsOnCityFall`, 12, in place of the
+	 *                         scheduled `DungeonsPerSurge`, 24; growth, the cap and
 	 *                         the lethality multiplier then apply. Issue #3018.
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
@@ -1862,55 +1824,8 @@ public:
 	/** `GapBonusDays` once a surge has fired, and nothing before the first. */
 	float GapBonusDaysNow() const;
 
-	/**
-	 * Floors the empire upgrade tree adds to every dungeon this scheduler makes: its flat floor nodes and Infinite
-	 * Depths for the run's active Cataclysm types. Set by `UCataclysmEmpireRun::SetTreeBonuses` and `Begin`, which know
-	 * the active types; not saved, as the tree is not. Issue #2741 slice 4, W3.
-	 *
-	 * ADDED WHEN A DUNGEON IS MADE, to the city's own floor upgrades, so they are counted in `UpgradeFloors`: the
-	 * dungeon's timer grows with them and its hit does not, as the simulation's `_make_dungeon` adds the tree's floors
-	 * after the natural depth. A dungeon already standing follows a change of them since 2026-12-31:
-	 * `UCataclysmEmpireRun::StandingDungeonsFollowTheUpgrades`.
-	 */
-	UPROPERTY(Transient, BlueprintReadOnly, Category = "Cataclysm|Empire")
-	int32 FloorsTheTreeAdds = 0;
-
-	/**
-	 * Tactical Entry: a dungeon rolled with this many floors or more is made with half of them, rounded up, before the
-	 * city's and the tree's floors are added; 0 without the node. Set beside `FloorsTheTreeAdds`; not saved, as the tree
-	 * is not. THE OWNER'S TEXT OF 2026-12-17 AND ANSWER "50 and above". The rolled depth is halved, so the dungeon's hit,
-	 * its timer and its worth are halved with it (the coordinating session's ruling F3 of 2026-12-17). Not a Rift's,
-	 * whose depth no floor modifier moves, and never the Cataclysm boss dungeon, which this scheduler does not roll.
-	 */
-	UPROPERTY(Transient, BlueprintReadOnly, Category = "Cataclysm|Empire")
-	int32 HalveFloorsFrom = 0;
-
-	/** `Floors` halved, rounded up, when `HalveFloorsFrom` is set and `Floors` reaches it; `Floors` otherwise. */
-	static int32 HalvedByTacticalEntry(int32 Floors, int32 HalveFloorsFrom);
-
-	/**
-	 * The fewest floors a dungeon of this starting depth can be made with, however many floors the city's upgrades and
-	 * the empire tree take off together: half of it, rounded up, and never less than one. THE OWNER, 2026-12-30: "limiting
-	 * how many floors you can reduce dungeons to". The starting depth is the one `FCataclysmDungeon::MinimumWalkDays`
-	 * reads: the roll, halved first by Tactical Entry. So an Outpost's 5 to 10 floors are 3 to 5 at the shortest.
-	 *
-	 * IT REPLACES the owner's sentence of 2026-12-17, "So you can lower it down to 1 floor and it would still take 25
-	 * days to run": the walk's minimum is unchanged, and the floors now stop at the same half. `MakeDungeon` and
-	 * `MakeFallenCityDungeon` both ask it. NOT ASKED for a Cow Level (never lowered at all), a Rift or a Hollow (fixed
-	 * floors) or the Cataclysm boss dungeon. A dungeon that stood on a map before that day with fewer keeps them.
-	 */
-	static int32 FewestFloorsFor(int32 StartingDepth);
-
-	/**
-	 * The floors a dungeon of this starting depth has under the upgrades held now: the empire tree's (`FloorsTheTreeAdds`)
-	 * and `City`'s own two, all together, never below `FewestFloorsFor`, and a Cow Level never below its own depth. No
-	 * city for a Fallen City's, which no city upgrade reaches. `MakeDungeon` asks it, and so does a standing dungeon when
-	 * the upgrades change. Not for a Rift, a Hollow or the Cataclysm boss dungeon, whose floors are fixed.
-	 */
-	int32 UpgradedFloors(int32 StartingDepth, ECataclysmDungeonSubType SubType, const FCataclysmCity* City) const;
-
-	/** The `WalkDays` a dungeon of this many floors on this city is made with; the tree's cuts are taken when it is read. */
-	static float WalkDaysAsMade(int32 Floors, ECataclysmDungeonSubType SubType, const FCataclysmCity& City);
+	/** The `WalkDays` a dungeon of this many floors is made with; the tree's cut is taken when it is read. */
+	static float WalkDaysAsMade(int32 Floors, ECataclysmDungeonSubType SubType);
 
 	/**
 	 * How many days it has been since a surge last fired.
@@ -1958,7 +1873,7 @@ public:
 	 * model did from issue #1432; the model's `city_fall_surge_braked` gives that rule back there, and ships off.
 	 *
 	 * SO TWO CITIES FALLING ON ONE DAY BRING TWO WAVES, and a fall on a day the clock has already surged brings one
-	 * more. Each fall's wave starts from `DungeonsOnCityFall`, 4, where the clock's starts from `DungeonsPerSurge`, 8
+	 * more. Each fall's wave starts from `DungeonsOnCityFall`, 12, where the clock's starts from `DungeonsPerSurge`, 24
 	 * (`DungeonsInNextSurge(false, true)`; issue #3018, 2026-12-03; until then a fall's wave was the scheduled size),
 	 * and each advances the escalation counter (`bCityFallAdvancesEscalation`). The city falls and becomes a Dungeon
 	 * City first either way.
@@ -2062,25 +1977,16 @@ public:
 	/**
 	 * One dungeon, rolled for a city.
 	 *
-	 * THE CITY'S OWN UPGRADES SHAPE IT. Two of them change the floor count, and
-	 * the timer follows from the floor count rather than being adjusted
-	 * separately: a deeper dungeon is worth more and slower to bite, and a
-	 * shallower one is poorer and bites sooner. Depth and reward are the same
-	 * axis and that trade must not be worked around.
-	 *
-	 * DEPTH AND TIME ARE A DIFFERENT MATTER. A third upgrade lowers `WalkDays`
-	 * alone, leaving the floor count, the reward and the timer where they are.
-	 * A fifty floor dungeon that costs 25 days to walk is still fifty floors
-	 * deep and still bites on the same schedule.
+	 * ITS DEPTH IS A ROLL IN THE ROW OF ITS CITY'S TIER, and the timer follows from the floors: a deeper dungeon is worth
+	 * more and slower to bite, and a shallower one is poorer and bites sooner. Depth and reward are the same axis and that
+	 * trade must not be worked around. No city upgrade moves either since 2027-01-01.
 	 *
 	 * WHAT A QUEST DUNGEON DOES DIFFERENTLY, and it is less than it looks. Its
 	 * floors come from the Quest row of `SpecFor` rather than the Basic one.
 	 * Its timer comes from its depth like any dungeon's, jitter and all; until
 	 * 2026-10-19 it was a flat 25 days, and the owner ruled on 2026-10-16 that
-	 * it follow the depth. Everything else is the same code: the city's floor
-	 * upgrades still move its floors and so its timer, it still takes the
-	 * sub-type draw, its walk still costs a day a floor less whatever the city
-	 * bought, and it still carries the design's one boss on the final floor.
+	 * it follow the depth. Everything else is the same code: it still takes the
+	 * sub-type draw, and it still carries the design's one boss on the final floor.
 	 * Giving it its own maker would have been two copies of the shared rules.
 	 *
 	 * AND ONE THING MORE SINCE 2026-10-21: ITS SUB-TYPE. A Quest dungeon sent by
@@ -2254,8 +2160,7 @@ public:
 	// `tools/tests/test_demonic_rifts_port.py` holds the two halves equal.
 
 	/**
-	 * How many floors a Rift has: exactly four, one altar on each, whatever the city's floor upgrades and the empire
-	 * tree would add. The owner, 2026-11-24, "let's make them 4 floors?", and of the altars, "One per floor". A port
+	 * How many floors a Rift has: exactly four, one altar on each. The owner, 2026-11-24, "let's make them 4 floors?", and of the altars, "One per floor". A port
 	 * of `TuningConfig.rift_floors`.
 	 */
 	static constexpr int32 RiftFloors = 4;

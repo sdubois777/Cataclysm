@@ -29,7 +29,10 @@ float InsideTheEdgeCm(const AActor* Mover)
 	return FMath::Min(UCataclysmTargeting::BodyRadiusOf(Mover) + 2.0f, 190.0f);
 }
 
-/** Whether `Mover`'s capsule, put at `At`, would be inside a living hostile creature's. No for a mover with no capsule. */
+/**
+ * Whether `Mover`'s capsule, put at `At`, would be inside a living hostile creature's. No for a mover with no capsule. Of a weapon of War's
+ * siege its blocks are asked, which are longer than its capsule (`BodyRadiusToward`).
+ */
 bool WouldOverlapAnEnemy(const AActor* Mover, const FVector& At)
 {
 	const ACharacter* Body = Cast<ACharacter>(Mover);
@@ -41,10 +44,8 @@ bool WouldOverlapAnEnemy(const AActor* Mover, const FVector& At)
 	const float MyRadius = Body->GetCapsuleComponent()->GetScaledCapsuleRadius();
 	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(World, Mover, At, MyRadius + 200.0f))
 	{
-		const ACharacter* Theirs = Cast<ACharacter>(Enemy);
-		const float TheirRadius = Theirs && Theirs->GetCapsuleComponent()
-			? Theirs->GetCapsuleComponent()->GetScaledCapsuleRadius() : 0.0f;
-		if (!UCataclysmSkillEffects::IsDead(Enemy) && FVector::Dist2D(At, Enemy->GetActorLocation()) < MyRadius + TheirRadius)
+		if (!UCataclysmSkillEffects::IsDead(Enemy)
+			&& FVector::Dist2D(At, Enemy->GetActorLocation()) < MyRadius + UCataclysmTargeting::BodyRadiusToward(Enemy, At))
 		{
 			return true;
 		}
@@ -315,8 +316,9 @@ FVector UCataclysmMovement::SpotBehind(const AActor* Mover, const AActor* Creatu
 			Facing = FVector::ForwardVector;
 		}
 	}
-	const float Apart = UCataclysmTargeting::BodyRadiusOf(Mover) + UCataclysmTargeting::BodyRadiusOf(Creature)
-		+ BehindGapCm;
+	// ASKED FROM FAR BEHIND IT: a siege weapon is longer one way than the other, and its edge there is the one to stand before.
+	const float Apart = UCataclysmTargeting::BodyRadiusOf(Mover)
+		+ UCataclysmTargeting::BodyRadiusToward(Creature, Creature->GetActorLocation() - Facing * 2000.0f) + BehindGapCm;
 	const FVector Behind = Creature->GetActorLocation() - Facing * Apart;
 	return FVector(Behind.X, Behind.Y, Mover->GetActorLocation().Z);
 }

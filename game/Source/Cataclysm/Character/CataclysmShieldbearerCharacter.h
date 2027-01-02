@@ -101,6 +101,31 @@ public:
 	virtual float AttackReachCm() const override { return DesignedMeleeReachCm; }
 	virtual float RoamRadiusCm() const override { return ShieldbearerRoamRadiusCm; }
 
+	// ---- One of the eight of the Siege Commander's Forward -------------------------------------------------------------
+
+	/**
+	 * From here on it is moved by the line and not by its brain: it begins no attack, and nothing but its death takes it out of
+	 * its place. It passes through its own side, whose men stand aside for the line.
+	 */
+	void JoinALine();
+
+	/** Its place in the line now, on the floor, facing down the field (-X). `SpeedCmPerSecond` 0: it stands and waits. */
+	void WalkInTheLine(const FVector& OnTheFloor, float SpeedCmPerSecond);
+
+	/** An ordinary soldier again, of no squad. */
+	void LeaveTheLine();
+
+	bool IsInALine() const { return bInALine; }
+	virtual bool IsChannellingItsOwnAttack() const override { return bInALine || Super::IsChannellingItsOwnAttack(); }
+	virtual FVector GetVelocity() const override;
+
 	static const TCHAR* BodyMeshPathInUse;
 	static const TCHAR* AnimationFolderPath;
+
+private:
+	void StandAsideForIt(bool bStandAside);
+
+	bool bInALine = false;
+	FVector LineVelocity = FVector::ZeroVector;
+	TArray<TWeakObjectPtr<ACataclysmEnemyCharacter>> StoodAside;
 };

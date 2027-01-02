@@ -96,6 +96,14 @@ struct CATACLYSM_API FCataclysmFloorMapObjectives
 	/** Each thing that must be slain or destroyed before the stairs open, where it stands, in cell coordinates. */
 	TArray<FVector2D> Marks;
 
+	/** The weapons of War's siege, from the moment one is on the floor: where each stands or stood, and whether it is destroyed. */
+	struct FWeapon
+	{
+		FVector2D Where = FVector2D::ZeroVector;
+		bool bDestroyed = false;
+	};
+	TArray<FWeapon> Weapons;
+
 	/** The most creatures still to be slain under a rule that holds the stairs by a count; nought when none does. */
 	int32 StillNeeded = 0;
 
@@ -330,8 +338,9 @@ public:
 	 */
 	static constexpr float StairsRevealSeconds = 300.0f;
 
-	/** Whether the stairs are drawn: they stand, and their cell has been seen or the floor's clock has reached the figure. */
-	static bool ShowsTheStairs(bool bStairsStand, bool bCellSeen, float SecondsOnTheFloor);
+	/** Whether the stairs are drawn: they stand, and their cell has been seen, the floor's clock has reached the figure, or
+	 *  the empire tree's Surveyor's Map shows them from the floor's first second. */
+	static bool ShowsTheStairs(bool bStairsStand, bool bCellSeen, float SecondsOnTheFloor, bool bFromTheStart = false);
 
 	/**
 	 * The stairs as the map draws them, read from the game mode: from the stairs actor where it stands, which on an
@@ -372,6 +381,24 @@ public:
 	/** The mark's colour, Death's grey-green, and its size on a screen 1080 high. Judgements. */
 	static const TCHAR* ProcessionHex;
 	static constexpr float ProcessionMarkerPxAt1080 = 26.0f;
+
+	/**
+	 * THE EMPIRE TREE'S MARKED PREY, 2027-01-01: where this floor's marked enemy stands now, seen or not, while it lives;
+	 * false on a floor without one. A gunsight, so that it is read as somebody to hunt: no other mark of the map has that
+	 * shape or its pale blue. Eight line ends: four strokes towards the middle, which a small filled square marks.
+	 */
+	static bool MarkedPreyToMark(const ACataclysmDungeonGameMode& Mode, FVector2D& OutCellPosition);
+	static void GunsightEnds(const FVector2D& Centre, float SizePx, FVector2D OutEnds[8]);
+	static const TCHAR* MarkedPreyHex;
+	static constexpr float MarkedPreyMarkerPxAt1080 = 30.0f;
+	static constexpr float MarkedPreyMiddlePxAt1080 = 6.0f;
+
+	/** THE EMPIRE TREE'S CLEAN SWEEP: where every enemy of the floor still standing is, once its share of them is dead; empty
+	 *  until then. Small filled squares in a green no other mark has, since there can be a score of them. Marked Prey is
+	 *  left out, which has its own. */
+	static TArray<FVector2D> TheRestToMark(const ACataclysmDungeonGameMode& Mode);
+	static const TCHAR* TheRestHex;
+	static constexpr float TheRestMarkerPxAt1080 = 10.0f;
 
 	/** Where Supply Lines' wagon is, seen or not, from the moment the floor begins and until it is destroyed. */
 	static bool SupplyWagonToMark(const ACataclysmDungeonGameMode& Mode, FVector2D& OutCellPosition);

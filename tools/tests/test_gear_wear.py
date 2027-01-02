@@ -129,3 +129,63 @@ def test_beaten_iron_is_dark_and_beaten_wool_is_still_the_pale_thing(engine):
     assert iron > wool * 0.9
     iron, wool = (light(worn(0.0, clean, soft, place, **neglect)[0]) for clean, soft, neglect in ((IRON, False, RUSTED), (WOOL, True, YELLOWED)))
     assert wool > 2.5 * iron and wool > 0.5 * light(WOOL)
+
+
+@pytest.mark.parametrize("soft, clean", [(True, LEATHER), (False, IRON)])
+def test_what_the_mesh_is_told_goes_before_the_material_s_own_condition_and_zero_is_told_nothing(engine, soft, clean):
+    """The game tells a worn piece 1 + its condition (`CataclysmPlayerFigure::ConditionIndex`); a mesh nobody told anything holds 0."""
+    for condition in (0.0, 0.25, 0.5, 0.8, 1.0):
+        by_mesh, by_material = worn(0.6, clean, soft, ConditionTold=1.0 + condition), worn(condition, clean, soft)
+        assert all(np.allclose(a, b, atol=1e-9) for a, b in zip(by_mesh, by_material, strict=True)), condition
+    untold, default = worn(0.6, clean, soft, ConditionTold=0.0), worn(0.6, clean, soft)
+    assert all(np.allclose(a, b, atol=1e-9) for a, b in zip(untold, default, strict=True))
+
+
+def test_gilt_iron_goes_to_the_iron_under_it_and_not_to_bright_steel(engine):
+    """Where a picture says gold lies (an alpha of 0) and a look names what is `Under` it, rubbing takes the gold and shows dark iron."""
+    gold, rubbed = np.array((0.40, 0.26, 0.12)), (0.95, 0.0, 0.0)
+    under = {"Under": (0.08, 0.07, 0.06, 1.0)}
+    shown = worn(0.0, gold, False, (*rubbed, 0.0), **under)[0]
+    assert np.allclose(shown, (0.08, 0.07, 0.06), atol=1e-6)
+    assert light(shown) < 0.3 * light(worn(0.0, gold, False, (*rubbed, 0.0))[0])
+    assert np.allclose(worn(0.0, IRON, False, (*rubbed, 1.0), **under)[0], worn(0.0, IRON, False, (*rubbed, 1.0))[0])       # bare iron is rubbed bright as ever
+
+
+def test_polished_steel_loses_its_stains_above_a_half_and_only_there(engine):
+    """A look that names `Polished`: at condition 1 two places of unlike brightness are nearly one, its gold is lighter; at 0.5 and below nothing changes."""
+    dark, pale, gold = 0.6 * IRON, 1.5 * IRON, np.array((0.29, 0.20, 0.10))
+    steel = {"Polished": (0.115, 0.109, 0.101, 0.68)}
+    for condition in (0.0, 0.25, 0.5):
+        for clean in (dark, pale, gold):
+            assert all(np.allclose(a, b, atol=1e-9) for a, b in zip(worn(condition, clean, False, **steel), worn(condition, clean, False), strict=True))
+    apart = light(worn(1.0, pale, False, **steel)[0]) - light(worn(1.0, dark, False, **steel)[0])
+    assert apart < 0.35 * (light(pale) - light(dark))
+    assert light(worn(1.0, gold, False, (0.0, 0.0, 0.0, 0.0), **steel)[0]) > 1.2 * light(gold)
+    assert float(worn(1.0, pale, False, **steel)[1]) < float(worn(1.0, pale, False)[1]) - 0.05          # and its highlight is sharper
+
+
+@pytest.mark.parametrize("soft", (True, False))
+def test_a_parent_just_made_lacks_nothing_and_one_from_before_is_made_anew(engine, soft):
+    """`lacks` asks for what `laid_on` makes: a name asked for and never made would have the parent's nodes made anew at every import."""
+    made = set()
+
+    class Names(Numbers):
+        def node(self, kind, **properties):
+            made.add(properties.get("parameter_name"))
+            return super().node(kind, **properties)
+
+    gear_wear.laid_on(Names(Condition=0.6, Wear=(0.5, 0.5, 0.5, 1.0)), None, soft, IRON, 0.5, 0.0 if soft else 1.0)
+    for name in {*made, None} - {""}:
+        have = [one for one in made if one not in (None, name)]
+        library = types.SimpleNamespace(get_texture_parameter_names=lambda _, have=have: have, get_scalar_parameter_names=lambda _: [],
+                                        get_vector_parameter_names=lambda _: [], get_static_switch_parameter_names=lambda _: [])
+        assert gear_wear.lacks(types.SimpleNamespace(LIBRARY=library), None, soft) == ([] if name is None else [f"the parameter {name}"])
+
+
+def test_the_game_tells_a_mesh_its_condition_where_the_parents_read_it():
+    """`ConditionIndex` and `AsMade` of the game are this module's `TOLD_AT` and `STARTS`."""
+    import re
+
+    header = (TOOLS.parent / "game/Source/Cataclysm/Character/CataclysmPlayerFigure.h").read_text(encoding="utf-8")
+    assert int(re.search(r"ConditionIndex = (\d+);", header).group(1)) == gear_wear.TOLD_AT
+    assert float(re.search(r"AsMade = ([\d.]+)f;", header).group(1)) == gear_wear.STARTS

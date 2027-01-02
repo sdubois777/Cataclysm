@@ -359,29 +359,30 @@ int32 UCataclysmDungeonModifierEffects::PactOfChoice(FName ChoiceKey)
 	return INDEX_NONE;
 }
 
-FString UCataclysmDungeonModifierEffects::PactButtonLabel(int32 Pact)
+FString UCataclysmDungeonModifierEffects::PactButtonLabel(int32 Pact, int32 CurseStacks)
 {
+	const auto Curse = [CurseStacks](float OneStack) { return FMath::RoundToInt(OneStack * FMath::Max(1, CurseStacks)); };
 	switch (Pact)
 	{
 	case PactWrath:
 		return FString::Printf(TEXT("Pact of Wrath: %d%% more damage next floor; %d%% less maximum health for the dungeon"),
-							   FMath::RoundToInt(PactWrathDamageMorePercent), FMath::RoundToInt(PactWrathMaxHealthLessPercent));
+							   FMath::RoundToInt(PactWrathDamageMorePercent), Curse(PactWrathMaxHealthLessPercent));
 	case PactHaste:
 		return FString::Printf(TEXT("Pact of Haste: %d%% more attack and movement speed next floor; %d less to every "
 									"resistance for the dungeon"),
-							   FMath::RoundToInt(PactHasteSpeedMorePercent), FMath::RoundToInt(PactHasteCurseResistance));
+							   FMath::RoundToInt(PactHasteSpeedMorePercent), Curse(PactHasteCurseResistance));
 	case PactBulwark:
 		return FString::Printf(TEXT("Pact of the Bulwark: +%d to every resistance next floor; %d%% less movement speed "
 									"for the dungeon"),
-							   FMath::RoundToInt(PactBulwarkResistance), FMath::RoundToInt(PactBulwarkSpeedLessPercent));
+							   FMath::RoundToInt(PactBulwarkResistance), Curse(PactBulwarkSpeedLessPercent));
 	case PactGreed:
 		return FString::Printf(TEXT("Pact of Greed: +%d magic find next floor; creatures deal %d%% more damage for the "
 									"dungeon"),
-							   FMath::RoundToInt(PactGreedMagicFind), FMath::RoundToInt(PactGreedCreatureDamagePercent));
+							   FMath::RoundToInt(PactGreedMagicFind), Curse(PactGreedCreatureDamagePercent));
 	case PactBlood:
 		return FString::Printf(TEXT("Pact of Blood: %d%% more damage next floor; %d%% less healing received for the "
 									"dungeon"),
-							   FMath::RoundToInt(PactBloodDamageMorePercent), FMath::RoundToInt(PactBloodHealingLessPercent));
+							   FMath::RoundToInt(PactBloodDamageMorePercent), Curse(PactBloodHealingLessPercent));
 	default:
 		return FString();
 	}
@@ -909,7 +910,7 @@ ECataclysmModifierBuilt UCataclysmDungeonModifierEffects::BuiltStateOf(FName Row
 		// #1820 and #41.
 		|| RowKey == FName(FCataclysmDungeonFloorRules::RuleOfChaosKey)
 		// THOSE IN THE DARK, BUILT 2026-10-09 IN TWO LAYERS: chasms a player falls into, and the dark floor a fall leads
-		// to, ten floors deeper or the final floor. See the key and `ThoseInTheDarkFloorsDeeper`. Issues #1820, #41.
+		// to, two floors deeper or the final floor. See the key and `ThoseInTheDarkFloorsDeeper`. Issues #1820, #41.
 		|| RowKey == FName(ThoseInTheDarkKey)
 		// FRAGMENTED REALITY, BUILT 2026-10-09 ON THE FLOOR'S SECTIONS: on a Halls floor in sections one section that
 		// does not hold the entrance is Fragmented, and entering it draws one of four pairs of stat changes that
@@ -3350,7 +3351,8 @@ int32 UCataclysmDungeonModifierEffects::SiegeLinesOnAField(const FCataclysmFloor
 	OutBarricaded.Reset();
 	OutGaps.Reset();
 	OutStrips = FCataclysmFloorSections();
-	if (Plan.Layout != ECataclysmFloorLayout::WarField || Plan.Field.Trenches.IsEmpty())
+	// NOR ON THE SIEGE COMMANDER'S FIELD, whose one trench has no way over it.
+	if (Plan.Layout != ECataclysmFloorLayout::WarField || Plan.Field.Trenches.IsEmpty() || Plan.Field.bCommanders)
 	{
 		return 0;
 	}

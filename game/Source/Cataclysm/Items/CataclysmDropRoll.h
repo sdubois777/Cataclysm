@@ -663,8 +663,8 @@ public:
 	 * ordinary roll's own shares (`RarityDistribution`) for `Lowest` and every
 	 * rung above it, renormalized to one, and one draw over them. So among the
 	 * rungs it can reach, each is as likely against the others as the ordinary
-	 * roll makes it. The High Roller's "extra Legendary+ item", issue #2741 slice
-	 * 5b (D6). `Lowest` itself when every rung from it up has no share at this
+	 * roll makes it. Clean Sweep's item, "of Superb quality or better", is one.
+	 * `Lowest` itself when every rung from it up has no share at this
 	 * tier, the one answer the words leave.
 	 *
 	 * Everyday is the ordinary roll, `RollRarity`, with no extra draw.
@@ -1426,8 +1426,8 @@ public:
 	 *        rows; null draws no damage types for them, which is what every
 	 *        caller but the drop spawner passes
 	 * @param LowestRarity  the lowest rarity it may roll, through
-	 *        `RollRarityAtLeast`; Everyday, every caller but The High Roller's,
-	 *        is the ordinary roll and draws exactly what it drew before
+	 *        `RollRarityAtLeast`; Everyday, every caller's but an item of a given
+	 *        rarity and Clean Sweep's, is the ordinary roll and draws exactly what it drew before
 	 * @param HighestRarity  the rarest it may roll, through `RollRarityAtLeast`; Cataclysmic, every caller's but a
 	 *        placed Boss's guaranteed items (issue #3047), is no limit
 	 * @param RarityTier  the difficulty tier whose rarity chances the rarity is rolled at, and nothing else;

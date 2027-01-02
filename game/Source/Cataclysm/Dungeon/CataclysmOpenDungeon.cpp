@@ -158,14 +158,40 @@ FString FCataclysmOpenDungeon::OpenAPlace(UWorld* World, ECataclysmDungeonPlace 
 	return OpenAs(World, AsAnyOther, Place);
 }
 
-FString FCataclysmOpenDungeon::OpenAs(UWorld* World, const TArray<FString>& Words, ECataclysmDungeonPlace Place)
+FString FCataclysmOpenDungeon::SiegeUsageText()
+{
+	return FString::Printf(TEXT("Write Cataclysm.WarSiege <floor 1 to %d> [tier %d to %d] [seed] yes."), UCataclysmSurgeScheduler::SiegeFloors,
+						   ACataclysmGameMode::LowestDifficultyTier, ACataclysmGameMode::HighestDifficultyTier);
+}
+
+FString FCataclysmOpenDungeon::OpenTheSiege(UWorld* World, const TArray<FString>& Words)
+{
+	const int32 Floor = !Words.IsEmpty() && IsAWholeNumberInTheLine(Words[0]) ? FCString::Atoi(*Words[0]) : 0;
+	if (Floor < 1 || Floor > UCataclysmSurgeScheduler::SiegeFloors)
+	{
+		return SiegeUsageText();
+	}
+	TArray<FString> AsAnyOther = Words;
+	AsAnyOther[0] = UCataclysmRoster::NameFor(ECataclysmType::War).ToString();
+	return OpenAs(World, AsAnyOther, ECataclysmDungeonPlace::WarField, Floor);
+}
+
+FString FCataclysmOpenDungeon::OpenTheSiegeCommander(UWorld* World, const TArray<FString>& Words)
+{
+	TArray<FString> OnHisFloor = {FString::FromInt(UCataclysmSurgeScheduler::SiegeFloors)};
+	OnHisFloor.Append(Words);
+	return OpenTheSiege(World, OnHisFloor).Replace(*SiegeUsageText(),
+		*FString::Printf(TEXT("Write Cataclysm.SiegeCommander [tier %d to %d] [seed] yes."), ACataclysmGameMode::LowestDifficultyTier, ACataclysmGameMode::HighestDifficultyTier));
+}
+
+FString FCataclysmOpenDungeon::OpenAs(UWorld* World, const TArray<FString>& Words, ECataclysmDungeonPlace Place, int32 SiegeFloor)
 {
 	const bool bAPlace = Place != ECataclysmDungeonPlace::Carved;
 	FRequest Request;
 	const FString NotUnderstood = Read(Words, Request);
 	if (!NotUnderstood.IsEmpty())
 	{
-		return bAPlace ? NotUnderstood.Replace(*UsageText(), *PlaceUsageText(Place)) : NotUnderstood;
+		return bAPlace ? NotUnderstood.Replace(*UsageText(), SiegeFloor > 0 ? *SiegeUsageText() : *PlaceUsageText(Place)) : NotUnderstood;
 	}
 
 	UCataclysmGameInstance* Instance = World ? Cast<UCataclysmGameInstance>(World->GetGameInstance()) : nullptr;
@@ -214,11 +240,29 @@ FString FCataclysmOpenDungeon::OpenAs(UWorld* World, const TArray<FString>& Word
 				[DungeonId](const FCataclysmDungeon& Each) { return Each.DungeonId == DungeonId; }))
 		{
 			Marked->Place = Place;
+			if (SiegeFloor > 0)
+			{
+				// WAR'S QUEST DUNGEON, GIVEN ITS EIGHT FLOORS AS A SAVED ONE OF BEFORE 2027-01-01 IS, which needs it off the field.
+				Marked->Type = ECataclysmDungeonType::Quest;
+				Marked->SubType = ECataclysmDungeonSubType::Siege;
+				Marked->Place = ECataclysmDungeonPlace::Carved;
+				Run->GiveOldSiegesEightFloors();
+			}
 			// AND ITS MODIFIERS ARE DRAWN AGAIN, out of those that work in the place.
 			Run->GiveModifiers(*Marked);
 		}
 	}
+	// IN THE CAPITAL THE WALK BEGINS ONCE THE TRIP IS OVER; here it has begun when `Walk` answers.
+	Instance->PendingWalkFloor = Mode == nullptr ? FMath::Max(1, SiegeFloor) : 1;
 	const FString Refusal = FCataclysmWalkFromTheScreen::Walk(Run, Mode, DungeonId, Capital);
+	if (!Refusal.IsEmpty())
+	{
+		Instance->PendingWalkFloor = 1;
+	}
+	else if (Mode != nullptr && SiegeFloor > 1)
+	{
+		Mode->GoToFloor(SiegeFloor);
+	}
 	const FCataclysmDungeon* Dungeon = Run->FindDungeon(DungeonId);
 	if (!Refusal.IsEmpty() || Dungeon == nullptr)
 	{
@@ -270,6 +314,28 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmWarField(
 		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
 		{
 			Ar.Log(FCataclysmOpenDungeon::OpenAPlace(World, ECataclysmDungeonPlace::WarField, Args));
+		}));
+
+static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmSiegeCommander(
+	TEXT("Cataclysm.SiegeCommander"),
+	TEXT("Fight the Siege Commander, the boss of War's Quest dungeon, on his own field: Cataclysm.SiegeCommander [tier 1-8] "
+		 "[seed] yes. It is the last of the siege's eight floors, as Cataclysm.WarSiege 8 opens it. Everything else is as Cataclysm.OpenDungeon does it: IT THROWS "
+		 "AWAY THE RUN IN PROGRESS, and does nothing without the word yes while there is one."),
+	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
+		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
+		{
+			Ar.Log(FCataclysmOpenDungeon::OpenTheSiegeCommander(World, Args));
+		}));
+
+static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmWarSiege(
+	TEXT("Cataclysm.WarSiege"),
+	TEXT("Walk War's Quest dungeon, the siege, from any of its eight floors: 1 to 3 its army, 4 to 7 its weapons, 8 its "
+		 "commander. Cataclysm.WarSiege <floor 1-8> [tier 1-8] [seed] yes. Everything else is as Cataclysm.OpenDungeon does "
+		 "it: IT THROWS AWAY THE RUN IN PROGRESS, and does nothing without the word yes while there is one."),
+	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
+		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
+		{
+			Ar.Log(FCataclysmOpenDungeon::OpenTheSiege(World, Args));
 		}));
 
 static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmLavaIslands(

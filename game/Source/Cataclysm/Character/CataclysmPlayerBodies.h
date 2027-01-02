@@ -28,7 +28,8 @@ class USkeletalMesh;
  * `-CataclysmPlayerBodiesButtons` the small pictures on the buttons of the character's screen: every face, beard and hairstyle
  * from one camera in the dark hall (`TheButtons`).
  * `-CataclysmPlayerBodiesGear` people in gear: the thinnest and the heaviest of both sexes in the whole iron set, and a man and a
- * woman in the helm alone, the chest piece alone and the boots alone (`TheGear`).
+ * woman in the helm alone, the chest piece alone and the boots alone (`TheGear`). `-CataclysmPlayerBodiesCondition=0.5` draws every piece
+ * that well kept, 0 beaten to 1 pristine (`CataclysmPlayerFigure::ConditionFor`), and puts `_c0.5` into the pictures' names; without it 0.6.
  */
 namespace CataclysmPlayerBodies
 {

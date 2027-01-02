@@ -1178,13 +1178,12 @@ bool FCataclysmCityScreenWalkTest::RunTest(const FString& Parameters)
 	Tree.Add(FName(TEXT("keystone_0000002b")), 1); // Fleet Footed
 	const FCataclysmEmpireTreeBonuses Held = UCataclysmEmpireTree::CityBonusesFor(
 		UCataclysmEmpireTree::LoadNodeTable(), UCataclysmEmpireTree::LoadEffectTable(), Tree);
-	if (!TestEqual(TEXT("set-up: they leave 0.99^10 x 0.88 of a walk"), Held.WalkTimeFactor,
-				   FMath::Pow(0.99f, 10.0f) * 0.88f, 0.0001f))
+	if (!TestEqual(TEXT("set-up: together they take a fifth of a walk away"), Held.RunTimeRemoved, 0.2f, 0.0001f))
 	{
 		return false;
 	}
 	Run->ChangeTreeBonuses(Held);
-	// IN WHOLE DAYS SINCE THE OWNER'S RULE OF 2026-12-21: 17.51, 3.18 and 23.88, rounded to the nearest day.
+	// IN WHOLE DAYS, the owner's rule: 17.6 and 3.2 rounded to the nearest.
 	Check(TEXT("Pacing and Fleet Footed"), { TEXT("walk 18 days"), TEXT("walk 3 days"), TEXT("walk 24 days") });
 	TestEqual(TEXT("the ordinary line in full, its days until it bites unmoved"),
 			  UCataclysmCityScreenLayout::DungeonLinesFor(Run, CityId)[0],

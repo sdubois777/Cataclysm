@@ -22,8 +22,6 @@ import sys
 REPO = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "sim"))
 
-from cataclysm_sim import loot  # noqa: E402
-
 HEADER = REPO / "game" / "Source" / "Cataclysm" / "Items" / "CataclysmHoard.h"
 SCRIPT = REPO / "sim" / "analyse_boss_room_loot.py"
 #: The header's constant for each creature rarity's materials.
@@ -71,7 +69,7 @@ def test_the_hoards_items_and_upgrades_are_the_scripts():
 def test_the_hoards_materials_are_the_floors_split_by_the_rarity_that_drops_them():
     script = _script()
     killed = script["kills"](script["TODAY"], script["KILL_SHARE"])
-    shares = {rarity: count * loot.expected_material_drops(rarity) for rarity, count in killed.items() if count > 0.0}
+    shares = {rarity: count * script["materials_of"](rarity) for rarity, count in killed.items() if count > 0.0}
     assert set(shares) == set(MATERIAL_CONSTANTS), (
         f"The floors' materials now come from {sorted(shares)}; the header splits them by {sorted(MATERIAL_CONSTANTS)}.")
     assert sum(shares.values()) == script["MATERIALS_KILLED"]
@@ -86,7 +84,7 @@ def test_rounding_each_rarity_on_its_own_would_lose_a_material():
     """CONTROL: why the split is by largest remainder. Each rarity rounded alone gives 1,684, not the floors' 1,685."""
     script = _script()
     killed = script["kills"](script["TODAY"], script["KILL_SHARE"])
-    shares = {rarity: count * loot.expected_material_drops(rarity) for rarity, count in killed.items() if count > 0.0}
+    shares = {rarity: count * script["materials_of"](rarity) for rarity, count in killed.items() if count > 0.0}
     alone = sum(round(value) for value in shares.values())
     assert alone != round(script["MATERIALS_KILLED"]), (
         "Rounding each rarity alone now adds to the whole; the largest remainder split is no longer what tells them apart.")

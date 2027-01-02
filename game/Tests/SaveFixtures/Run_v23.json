@@ -25,6 +25,7 @@
 			"Floors": 12,
 			"UpgradeFloors": 0,
 			"FloorsRolled": 12,
+			"bShortDepth": true,
 			"HollowFrom": 16,
 			"ResolveDays": 33.5,
 			"WalkDays": 12.0,
@@ -153,6 +154,8 @@
 				"MaxEnergyShield": 0,
 				"bRisenFromTheDead": true,
 				"bFromAHollowsWave": true,
+				"bIsMarkedPrey": true,
+				"bRoseOneRankHigher": true,
 				"bCommandedByThePlayer": false,
 				"bSecondSelf": false,
 				"ReservedFervour": 0,
@@ -184,6 +187,7 @@
 				},
 				"bIsMoraleLeader": true,
 				"bIsPanicked": false,
+				"bOfTheSiegesArmy": true,
 				"bPlagueHarbinger": true,
 				"HarbingerPatches": [
 					{
@@ -231,6 +235,8 @@
 				"MaxEnergyShield": 121,
 				"bRisenFromTheDead": false,
 				"bFromAHollowsWave": false,
+				"bIsMarkedPrey": false,
+				"bRoseOneRankHigher": false,
 				"bCommandedByThePlayer": true,
 				"bSecondSelf": true,
 				"ReservedFervour": 30,
@@ -262,6 +268,7 @@
 				},
 				"bIsMoraleLeader": false,
 				"bIsPanicked": true,
+				"bOfTheSiegesArmy": false,
 				"bPlagueHarbinger": false,
 				"HarbingerPatches": [],
 				"HarbingerLastPatchAt": {
@@ -405,6 +412,8 @@
 			"CorruptedStalkerSecondsOnFloor": 41.25,
 			"ConsumptionDoubleSecondsOnFloor": 22.5,
 			"FloorSecondsOnThisFloor": 187.25,
+			"bCleanSweepPaid": true,
+			"EndlessRanksAsked": 37,
 			"bQuarantineBroken": true,
 			"QuarantinePatches": [
 				{
@@ -540,6 +549,11 @@
 			"RiftAltarsDestroyed": [
 				0,
 				2
+			],
+			"SiegeArmyAtTheStart": 143,
+			"SiegeWeaponsDestroyed": [
+				1,
+				3
 			],
 			"HollowSealSecondsHeld": [
 				120,
@@ -721,6 +735,7 @@
 			0
 		],
 		"PactsTaken": 3,
+		"QuickFloors": 4,
 		"BloodDebtPaid": 1,
 		"BloodPriceStacks": 2,
 		"InfernalBeaconStacks": 1,

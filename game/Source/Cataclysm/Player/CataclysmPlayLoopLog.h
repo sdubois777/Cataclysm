@@ -206,13 +206,6 @@ struct CATACLYSM_API FCataclysmPlayLoopLog
 	 */
 	static FString TreeRespecLine(int32 PointsBack, double Banked, int32 Days, int32 DayFrom, int32 DayTo);
 
-	/**
-	 * Standing dungeons that followed a change of the empire tree or a load: "2 standing dungeons follow the upgrades held
-	 * now: 4 has 8 floors and 9 days left, 7 has 6 floors and 12 days left". Said by `RefreshEmpireTreeBonuses` and
-	 * `HandEmpireTreeBonusesToALoadedRun`.
-	 */
-	static FString DungeonsFollowedLine(const UCataclysmEmpireRun* Run, const TArray<int32>& DungeonIds);
-
 	// THE CHARACTER'S BUILD, issue #2763: one line for each change the player makes to it, each said where the
 	// change is made and beside the save it raises (`ECataclysmSaveTrigger::CharacterBuildChanged`). Until these the
 	// log said nothing when a point was spent, so the owner's log could not show when their lost points were spent.

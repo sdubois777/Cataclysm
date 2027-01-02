@@ -31,6 +31,8 @@ class Body:
     def __init__(self, seed=0):
         self.rng = np.random.default_rng(seed)
         self.corners, self.faces, self.laid, self.tone, self.soil, self.slot, self.glow, self.many, self.count = [], [], [], [], [], [], [], 0, Counter()
+        #: What can be had by itself, by its name: which of the entries above it is (`Yard.part`).
+        self.parts = {}
         #: Where fire has been: gives 0 to 1 for corners (n, 3).
         self.fire = None
 

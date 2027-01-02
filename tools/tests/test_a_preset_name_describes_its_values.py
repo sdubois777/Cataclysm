@@ -1,28 +1,19 @@
 """A preset whose name states a number holds that number.
 
-WHY THIS FILE EXISTS. Three of the six presets in `sim/cataclysm_sim/config.py`
-put their own numbers in their names:
+WHY THIS FILE EXISTS. Three of the presets in `sim/cataclysm_sim/config.py` put
+their own numbers in their names. One of them is left since 2027-01-01, when the
+two that existed only to move floors were removed with the floor nodes:
 
-    Explorer via floors (-25 floors)
-    Explorer via floors (+30 floors)
     Proposed budget (x0.85 time, x0.55 dmg)
 
-Those names are what `sim/experiments.py` prints in every table, what
-`docs/DECISIONS.md` quotes, and what `sim/tests/test_sweep_tier.py` writes out as
-string literals in its fixtures. **Nothing checked any of them against the field
-beside it.** Issue #1413 changed `floor_delta` on the -25 preset to -17 and ran
-the whole fast suite: nothing failed. The preset went on calling itself
-"(-25 floors)" while removing 17.
-
-A NAME IS A PROMISE AND IT IS THE ONLY DOCUMENTATION THESE THREE PRESETS HAVE.
-The two "as designed" presets carry twenty lines of comment naming every node
-they are built from. These three carry one line each, and the name is it.
+Such a name is what `sim/experiments.py` prints in every table and what
+`docs/DECISIONS.md` quotes. **Nothing checked any of them against the field
+beside it.** Issue #1413 changed the floors of one preset from -25 to -17 and ran
+the whole fast suite: nothing failed.
 
 **CHECKED THROUGH THE ACCESSOR AND NOT THE FIELD.** Since issue #1397 a preset's
-floor count and damage share depend on the difficulty tier, so "(-25 floors)" is
-a claim at every tier and not only at tier 1. A per-type field added to one of
-these without changing its name would make the name true at tier 1 and false
-everywhere else, which is the defect issue #1386 found and issue #1397 named.
+damage share depends on the difficulty tier, so "x0.55 dmg" is a claim at every
+tier and not only at tier 1.
 """
 
 from __future__ import annotations
@@ -39,10 +30,6 @@ from cataclysm_sim.config import (
 #: Every number of active Cataclysm types a campaign can face.
 ACTIVE_COUNTS = (1, 2, 3, 4, 5, 6, 7, 8)
 
-#: `(+30 floors)` and `(-25 floors)`. The sign is required, so a bare count in
-#: some future name is not silently read as a delta.
-FLOORS = re.compile(r"\(([+-]\d+(?:\.\d+)?) floors\)")
-
 #: `x0.85 time` and `x0.55 dmg`, the two levers `Proposed budget` names.
 TIME_MULT = re.compile(r"x(\d+(?:\.\d+)?) time")
 DAMAGE_MULT = re.compile(r"x(\d+(?:\.\d+)?) dmg")
@@ -51,8 +38,6 @@ DAMAGE_MULT = re.compile(r"x(\d+(?:\.\d+)?) dmg")
 #: WRITTEN OUT so that a preset renamed to hide its numbers, or a new one that
 #: states numbers nothing parses, fails rather than passing quietly.
 NAMES_THAT_STATE_NUMBERS = {
-    "Explorer via floors (-25 floors)": 1,
-    "Explorer via floors (+30 floors)": 1,
     "Proposed budget (x0.85 time, x0.55 dmg)": 2,
 }
 
@@ -67,10 +52,8 @@ NAMES_THAT_PROMISE_INVESTMENT = {
 def stated_numbers(name: str) -> dict[str, float]:
     """Every number a preset's own name claims, by lever."""
     found: dict[str, float] = {}
-    for match in FLOORS.finditer(name):
-        found["floors"] = float(match.group(1))
     for match in TIME_MULT.finditer(name):
-        found["run_days_mult"] = float(match.group(1))
+        found["time"] = float(match.group(1))
     for match in DAMAGE_MULT.finditer(name):
         found["damage"] = float(match.group(1))
     return found
@@ -143,25 +126,23 @@ class TestADeletedPresetIsNoticed:
         """**THE CONTROL.** A membership test against a list that happened to
         contain everything would pass whatever it was given."""
         listed = {preset.name for preset in TREE_PRESETS}
-        assert "Explorer via floors (-999 floors)" not in listed
+        assert "Explorer maxed (as nobody designed)" not in listed
 
 
 class TestTheParserWorks:
     """**THE CONTROL.** A parser that matched nothing would report every name
     as consistent, which is the failure this whole file is about."""
 
-    def test_it_finds_what_the_three_names_state(self):
+    def test_it_finds_what_the_names_state(self):
         for name, count in NAMES_THAT_STATE_NUMBERS.items():
             found = stated_numbers(name)
             assert len(found) == count, (
                 f"{name!r} states {len(found)} numbers this parser can read "
                 f"and should state {count}: {found}")
 
-    def test_it_reads_the_sign_and_the_value(self):
-        assert stated_numbers("Explorer via floors (-25 floors)") == {"floors": -25.0}
-        assert stated_numbers("Explorer via floors (+30 floors)") == {"floors": 30.0}
+    def test_it_reads_the_values(self):
         assert stated_numbers("Proposed budget (x0.85 time, x0.55 dmg)") == {
-            "run_days_mult": 0.85, "damage": 0.55}
+            "time": 0.85, "damage": 0.55}
 
     def test_it_does_not_invent_numbers_in_a_name_that_has_none(self):
         assert stated_numbers("Architect maxed (as designed)") == {}
@@ -169,17 +150,15 @@ class TestTheParserWorks:
 
     def test_it_would_notice_a_wrong_number(self):
         """A parser that returned a constant would satisfy everything above."""
-        assert stated_numbers("Explorer via floors (-17 floors)") == {"floors": -17.0}
+        assert stated_numbers("Proposed budget (x0.17 time)") == {"time": 0.17}
 
     def test_exactly_these_presets_state_numbers(self):
         """A new preset whose name states a number nothing checks is caught
-        here rather than shipping unguarded, which is how the three above got
-        into this state.
+        here rather than shipping unguarded.
 
         **THIS TEST IS MEANT TO FAIL WHEN A PRESET IS ADDED**, if the new one's
         name states a number. That is the point of it and not a defect in it:
-        the three presets it covers reached `development` with their names
-        unchecked, and this is what stops a fourth doing the same. Adding a
+        presets reached `development` with their names unchecked before. Adding a
         preset should cost the author one line here. The failure message says
         which line.
         """
@@ -198,7 +177,7 @@ class TestTheParserWorks:
               "If you would rather not, give the preset a name that states no "
               "number.\n\n"
               "Do not delete this test to make the failure go away. Three "
-              "presets in this project state their numbers in their names and "
+              "presets once stated their numbers in their names and "
               "nothing checked any of them against the field beside it; issue "
               "#1413 measured that changing one of those numbers left the whole "
               "fast suite passing with exit code 0.")
@@ -206,7 +185,7 @@ class TestTheParserWorks:
 
 #: (preset name, active count) for every preset whose name states that lever.
 #: DERIVED FROM THE NAMES rather than written out, so a preset renamed to state
-#: a floor count is covered the moment it is renamed. A skip would look the same
+#: a damage share is covered the moment it is renamed. A skip would look the same
 #: as a pass in the run output, so there are none here.
 def cases_for(lever: str) -> list[tuple[str, int]]:
     return [(name, active)
@@ -215,10 +194,9 @@ def cases_for(lever: str) -> list[tuple[str, int]]:
             for active in ACTIVE_COUNTS]
 
 
-FLOOR_CASES = cases_for("floors")
 DAMAGE_CASES = cases_for("damage")
 TIME_CASES = [name for name in sorted(NAMES_THAT_STATE_NUMBERS)
-              if "run_days_mult" in stated_numbers(name)]
+              if "time" in stated_numbers(name)]
 
 
 class TestTheNameIsTrue:
@@ -226,22 +204,11 @@ class TestTheNameIsTrue:
     state that lever, so every case in the run output is a real check."""
 
     def test_there_is_something_to_check(self):
-        """The control on the three lists above. A `cases_for` that returned
+        """The control on the two lists above. A `cases_for` that returned
         nothing would make every test below vacuous and the run would look
         identical."""
-        assert len(FLOOR_CASES) == 2 * len(ACTIVE_COUNTS), FLOOR_CASES
         assert len(DAMAGE_CASES) == 1 * len(ACTIVE_COUNTS), DAMAGE_CASES
         assert TIME_CASES == ["Proposed budget (x0.85 time, x0.55 dmg)"]
-
-    @pytest.mark.parametrize("name,active", FLOOR_CASES)
-    def test_the_floors_it_names_are_the_floors_it_adds(self, name, active):
-        stated = stated_numbers(name)["floors"]
-        preset = by_name(name)
-        assert preset.floors_added(active) == pytest.approx(stated), (
-            f"{name!r} adds {preset.floors_added(active)} floors at {active} "
-            f"active Cataclysm types and its own name says {stated:+g}. Read "
-            "through `floors_added`, so a per-type field added without changing "
-            "the name fails here even though the raw `floor_delta` still matches.")
 
     @pytest.mark.parametrize("name,active", DAMAGE_CASES)
     def test_the_damage_share_it_names_is_the_share_it_takes(self, name, active):
@@ -254,10 +221,11 @@ class TestTheNameIsTrue:
 
     @pytest.mark.parametrize("name", TIME_CASES)
     def test_the_time_multiplier_it_names_is_the_one_it_holds(self, name):
-        stated = stated_numbers(name)["run_days_mult"]
-        assert by_name(name).run_days_mult == pytest.approx(stated), (
-            f"{name!r} holds a run-time multiplier of "
-            f"{by_name(name).run_days_mult} and its own name says {stated}.")
+        stated = stated_numbers(name)["time"]
+        held = 1.0 - by_name(name).run_time_removed
+        assert held == pytest.approx(stated), (
+            f"{name!r} leaves {held} of a dungeon's run time and its own name "
+            f"says {stated}.")
 
 
 class TestTheOtherThreeNamesAreTrueToo:
@@ -279,10 +247,8 @@ class TestTheOtherThreeNamesAreTrueToo:
         being neutral -- a `city_damage_mult_per_type` default of 0.9, say --
         would leave every field at its default and still change the baseline."""
         for active in ACTIVE_COUNTS:
-            assert TREE_NONE.days_removed(active) == 0.0
-            assert TREE_NONE.floors_added(active) == 0.0
             assert TREE_NONE.damage_taken(active) == 1.0
-        assert TREE_NONE.run_days_mult == 1.0
+        assert TREE_NONE.run_time_removed == 0.0
         assert TREE_NONE.city_health_mult == 1.0
         assert TREE_NONE.resolve_bonus_days == 0.0
         assert TREE_NONE.surge_bonus_days == 0.0

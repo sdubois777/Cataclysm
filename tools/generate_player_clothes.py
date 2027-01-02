@@ -179,7 +179,7 @@ def pictures(fx, folder: pathlib.Path) -> dict:
 def soft_lacks(fx, look) -> list:
     """The parameters the parent of the soft parts must have and has not."""
     return ([] if TINT in [str(name) for name in fx.LIBRARY.get_vector_parameter_names(look)] else [f"the parameter {TINT}"]) \
-        + ([] if METAL in [str(name) for name in fx.LIBRARY.get_scalar_parameter_names(look)] else [f"the parameter {METAL}"]) + gear_wear.lacks(fx, look) \
+        + ([] if METAL in [str(name) for name in fx.LIBRARY.get_scalar_parameter_names(look)] else [f"the parameter {METAL}"]) + gear_wear.lacks(fx, look, True) \
         + ([] if DEEP in [str(name) for name in fx.LIBRARY.get_static_switch_parameter_names(look)] else [f"the parameter {DEEP}"])
 
 

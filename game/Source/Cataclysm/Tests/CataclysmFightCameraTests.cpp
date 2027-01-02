@@ -6,8 +6,11 @@
 #if WITH_AUTOMATION_TESTS
 
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "Character/CataclysmAbominationCharacter.h"
+#include "Character/CataclysmGraveGatekeeperCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
+#include "Character/CataclysmSiegeCommanderCharacter.h"
 #include "Character/CataclysmVoidNexusCharacter.h"
 #include "Character/CataclysmWatcherCharacter.h"
 #include "Tests/CataclysmVoidNexusFixture.h"
@@ -220,8 +223,13 @@ bool FCataclysmFightCameraOthersTest::RunTest(const FString& Parameters)
 		}
 	}
 	WithADistance.Sort();
-	TestEqual(TEXT("**the Void's two bosses have a distance of their own**"), FString::Join(WithADistance, TEXT(", ")),
-			  FNexus::StaticClass()->GetName() + TEXT(", ") + ACataclysmWatcherCharacter::StaticClass()->GetName());
+	TestEqual(TEXT("**the Void's two bosses, The Cursed Abomination in both its fights and the Siege Commander have a distance of their own**"),
+			  FString::Join(WithADistance, TEXT(", ")),
+			  FString::Join(TArray<FString>{ACataclysmAbominationCharacter::StaticClass()->GetName(),
+											ACataclysmGraveGatekeeperCharacter::StaticClass()->GetName(),
+											ACataclysmSiegeCommanderCharacter::StaticClass()->GetName(),
+											FNexus::StaticClass()->GetName(), ACataclysmWatcherCharacter::StaticClass()->GetName()},
+							TEXT(", ")));
 
 	FNexusFight Fight(*this);
 	ACataclysmPsykerCharacter* Boss = Fight.Player ? Fight.Stand<ACataclysmPsykerCharacter>() : nullptr;

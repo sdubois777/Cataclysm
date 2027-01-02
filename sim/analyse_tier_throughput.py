@@ -231,19 +231,14 @@ def dungeons_per_surge(cfg: TuningConfig) -> int:
 def walk_days_per_dungeon(cfg: TuningConfig) -> float:
     """Days to walk a mid-depth Basic dungeon, meaned over the losable tiers.
 
-    THROUGH `run_days_for` AND `floors_added` rather than off the raw fields.
-    Issue #1397 made the tree's floor bonus a per-active-Cataclysm-type figure,
-    so reading `floor_delta` gives the tier-independent half and no warning;
-    `tools/tests/test_the_tree_is_read_per_tier.py` enforces going through the
-    method. `run_days_for` is asked rather than reimplemented for the same
-    reason -- it is where the tree's reduction and the floor and cap are applied.
+    THROUGH `run_days_for` rather than reimplemented: it is where the tree's
+    share and its cap are applied.
     """
     sim = Simulation(cfg, seed=0)
-    added = cfg.tree.floors_added(cfg.active_cataclysm_count())
     days = []
     for ctier in LOSABLE:
         lo, hi = cfg.spec(DungeonType.BASIC, ctier).floors
-        days.append(sim.run_days_for(int(round((lo + hi) / 2.0 + added))))
+        days.append(sim.run_days_for(round((lo + hi) / 2.0)))
     return statistics.fmean(days)
 
 

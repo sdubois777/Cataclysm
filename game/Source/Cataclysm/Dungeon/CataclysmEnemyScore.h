@@ -71,6 +71,16 @@ struct CATACLYSM_API FCataclysmScoredFloor
 	float ModifierScore = 0.0f;
 
 	/**
+	 * How much stronger the empire tree makes this dungeon, in shares of its tier's width: Architect of Greed's 0.02 a
+	 * point (`FCataclysmEmpireTreeBonuses::DungeonsStrongerByTierShare`), 2027-01-01. `ScoreFor` adds the share of the
+	 * width as flat points to every rank, so the dungeon's shown power score, its enemies' strength and the experience
+	 * they give all follow from this one field. NOT IN THE PYTHON MODEL, which is a port of another program and has no
+	 * such term: nought, the default, is the model exactly.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cataclysm|Score")
+	float StrongerByTierShare = 0.0f;
+
+	/**
 	 * The ring the dungeon was rolled on: `FCataclysmDungeon::CityTier`, which also set its depth. Issue #2749's ring
 	 * slice.
 	 *
@@ -210,6 +220,14 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Score")
 	static int32 ScoreFor(const FCataclysmScoredFloor& Floor, int32 RarityStep);
+
+	/**
+	 * WHAT A KILL IS WORTH IN EXPERIENCE: its Enemy Score and a third more, since 2027-01-01, because a campaign of short
+	 * dungeons walks fewer floors. The same third is in what a kill drops (`SHORT_DUNGEON_PAY` in
+	 * tools/generate_datatables.py). Nought or less stays as it is: such a kill pays nothing.
+	 */
+	static int32 ExperienceForAKill(const FCataclysmScoredFloor& Floor, int32 RarityStep);
+	static constexpr double ShortDungeonPay = 4.0 / 3.0;
 
 	/** Every rarity's score on one floor, indexed by rarity step 0 to 5. */
 	static TArray<int32> ScoresFor(const FCataclysmScoredFloor& Floor);

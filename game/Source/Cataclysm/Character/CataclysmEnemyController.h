@@ -462,6 +462,9 @@ public:
 	 */
 	static constexpr float ApproachFractionOfReach = 0.8f;
 
+	/** How near a walk to the edge of a siege weapon goes to the place it is sent to. The reach test ends it earlier. */
+	static constexpr float BeforeAnEdgeWithinCm = 10.0f;
+
 	/**
 	 * How close a commanded creature walks to its commander, in centimetres.
 	 *

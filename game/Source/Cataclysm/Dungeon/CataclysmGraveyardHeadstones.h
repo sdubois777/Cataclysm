@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Character/CataclysmAbominationMoves.h"
 #include "Templates/Function.h"
 
 /** Where one of the graveyard's headstones stands in the fight. Saved as its number. */
@@ -10,7 +11,7 @@ enum class ECataclysmHeadstoneState : uint8
 {
 	/** Not yet drawn: it cannot be hurt and is nobody's target. */
 	Inactive = 0,
-	/** Drawn: it can be hurt and holds 4% of the boss's maximum health. */
+	/** Drawn: it can be hurt and holds 10% of the boss's maximum health. */
 	Active = 1,
 	/** Destroyed after it was active. Never active again. */
 	Broken = 2,
@@ -285,9 +286,7 @@ struct CATACLYSM_API FCataclysmGraveHarvest
 	static int32 MostSoulsAt(int32 Level);
 	/** The seconds between Harvests at the boss's ability level `Level`. */
 	static float IntervalSecondsAt(int32 Level);
-	/** A JUDGEMENT: the seconds it takes to move to the bier, in a straight line over the headstones, Travel_Mode_Start's. */
-	static constexpr float TravelSeconds = 1.2f;
-	/** The wind-up at the bier, with the reach marked: the pull, the draw, and no Risen raised. */
+	/** The wind-up at the bier, after its run there, which its fall ends: the pull, the draw, and no Risen raised. */
 	static constexpr float WindUpSeconds = 3.1f;
 	/** The blow's reach from the bier, 10 m. */
 	static constexpr float ReachCm = 1000.0f;
@@ -299,29 +298,11 @@ struct CATACLYSM_API FCataclysmGraveHarvest
 	static constexpr float DrawCmPerSecond = 800.0f;
 	/** How many Risen the blow must kill for each Soul it gains. */
 	static constexpr int32 RisenPerSoul = 4;
-	/** The seconds it stands without attacking after a blow that struck no player and killed fewer than four Risen. */
+	/** The seconds it lies without attacking after a blow that struck no player and killed fewer than four Risen. It then gets up. */
 	static constexpr float StandSeconds = 2.5f;
 
-	// ITS CLIPS, measured from the pack on 2026-12-11 with `tools/measure_sevarog_clips.py`. The blow never moves; its
-	// clip starts early enough that the hammer comes down on it, by the rule Dread Cleave's clip follows.
-
-	/** `Travel_Mode_Start`, played at its made speed for the hover to the bier. */
-	static constexpr float TravelClipSeconds = 1.2f;
-	/** `Ultimate_Targeting_Loop`, held through the wind-up: played again each time it ends, until the swing starts. */
-	static constexpr float WindUpLoopClipSeconds = 2.2333f;
-	/**
-	 * `Ultimate_Swing_120fps`, the blow's clip: 2.633 s long, striking about 0.801 s in (the three rules 0.8229, 0.8119
-	 * and 0.7681 s, all within 0.1317 s; the coordinating session ruled 0.801 on 2026-12-11).
-	 */
-	static constexpr float SwingClipSeconds = 2.6333f;
-	static constexpr float SwingClipStrikeSeconds = 0.801f;
-	/** When the swing's clip starts, in seconds from the Harvest's start: the blow's second less the strike's. */
-	static constexpr float SwingStartsAtSeconds = TravelSeconds + WindUpSeconds - SwingClipStrikeSeconds;
-
-	static_assert(TravelClipSeconds <= TravelSeconds,
-		"Travel_Mode_Start at its made speed must end within the hover to the bier.");
-	static_assert(SwingClipStrikeSeconds < SwingClipSeconds && SwingClipStrikeSeconds < WindUpSeconds,
-		"The swing must strike inside itself, and start inside the wind-up, so it plays at its made speed.");
+	static_assert(FCataclysmAbominationMoves::CreepFall.BlowSeconds < WindUpSeconds,
+		"Its fall must begin once it is at the bier, so the blow lands with the body.");
 
 	/** The share of a blow its Souls let through: 1 - 0.15 x Souls, with Souls held to 0 to `Most`. */
 	static float DamageTakenShare(int32 Souls, int32 Most = MostSouls);
@@ -386,31 +367,27 @@ struct CATACLYSM_API FCataclysmSoulShard
 };
 
 /**
- * THE DEATH BOSS'S DREAD CLEAVE AND SOULFALL, WITH NO WORLD: rows 1 and 2 of `docs/Proposal_Death_Cataclysm_Boss.md`'s
+ * THE DEATH BOSS'S SWEEP AND THROW, in the Gatekeeper's Dread Cleave's and Soulfall's places, WITH NO WORLD: rows 1 and 2 of `docs/Proposal_Death_Cataclysm_Boss.md`'s
  * attack table, slice 3d, accepted by the coordinating session on 2026-12-10. `ACataclysmGraveGatekeeperCharacter`
  * casts them; every other Gatekeeper keeps its own two, unchanged.
  *
- * BOTH FOLLOW THE WALK-OUT RULE, the Psyker's of 2026-12-05: an area the player walks out of is warned 1.1 s and is no
+ * BOTH FOLLOW THE WALK-OUT RULE, the Psyker's of 2026-12-05: an area the player walks out of is warned 1.1 s at least and is no
  * wider than 5.92 m a second times (1.1 s - 0.3 s), 4.736 m. `CataclysmGraveGatekeeperCharacter.cpp` holds these figures
  * to the Psyker's own constants with static_asserts, so the two bosses cannot come to follow different rules.
  */
 struct CATACLYSM_API FCataclysmDeathBossAttacks
 {
-	/** Every warning: the half-circle marker and the three circles, 1.1 s. */
+	/** Every warning but the Sweep's: the three circles, the lane and the cone, 1.1 s. */
 	static constexpr float WarningSeconds = 1.1f;
 
-	/** Dread Cleave: one sweep across a half circle 4.7 m out from the boss. */
+	/** The Sweep: one arm across a half circle 4.7 m out from the boss. Warned as long as the lair's. */
+	static constexpr float CleaveWarningSeconds = FCataclysmAbominationMoves::CreepSweepRight.BlowSeconds;
 	static constexpr float CleaveRadiusCm = 470.0f;
 	static constexpr float CleaveAngleDegrees = 180.0f;
 	/** A share of one ordinary hit. */
 	static constexpr float CleaveDamagePercent = 300.0f;
-	/** Its ordinary attack, every 2.5 s while the player is in reach: the boss's attack interval. */
-	static constexpr float CleaveIntervalSeconds = 2.5f;
-	/** `Swing1_Slow`: 1.700 s long, striking about 0.527 s in (measured 2026-12-10; three rules within 0.085 s). */
-	static constexpr float CleaveClipSeconds = 1.700f;
-	static constexpr float CleaveClipStrikeSeconds = 0.527f;
 
-	/** Soulfall: three circles in a row, 3 m in radius, their centres 6 m apart. */
+	/** The Throw, from its second phase on, as it throws only upright: three circles in a row, 3 m in radius, their centres 6 m apart. */
 	static constexpr int32 SoulfallCircles = 3;
 	static constexpr float SoulfallRadiusCm = 300.0f;
 	static constexpr float SoulfallSpacingCm = 600.0f;
@@ -419,14 +396,11 @@ struct CATACLYSM_API FCataclysmDeathBossAttacks
 	static constexpr float SoulfallCooldownSeconds = 10.0f;
 	/** Each circle stays open-grave ground this long: the open graves' 3 m and 40% a second, and it raises no Risen. */
 	static constexpr float SoulfallGroundSeconds = 10.0f;
-	/** `Swing_In_Air`: 1.600 s long, striking about 0.287 s in (measured 2026-12-10; all three rules agree). */
-	static constexpr float SoulfallClipSeconds = 1.600f;
-	static constexpr float SoulfallClipStrikeSeconds = 0.287f;
 
-	static_assert(CleaveClipStrikeSeconds < CleaveClipSeconds && CleaveClipStrikeSeconds < WarningSeconds,
-		"Dread Cleave's clip must strike inside itself and before the warning ends, so it plays at its made speed.");
-	static_assert(SoulfallClipStrikeSeconds < SoulfallClipSeconds && SoulfallClipStrikeSeconds < WarningSeconds,
-		"Soulfall's clip must strike inside itself and before the warning ends, so it plays at its made speed.");
+	static_assert(FCataclysmAbominationMoves::UpThrow.BlowSeconds == WarningSeconds
+		&& FCataclysmAbominationMoves::UpArmIn.BlowSeconds == WarningSeconds
+		&& FCataclysmAbominationMoves::CreepArmIn.BlowSeconds == WarningSeconds,
+		"Each movement lands with its warning, so it plays at its made speed from the warning's start.");
 	static_assert(SoulfallSpacingCm >= 2.0f * SoulfallRadiusCm,
 		"Soulfall's circles must not overlap: a player steps forward or back out of the row, not between two circles.");
 
@@ -455,34 +429,23 @@ struct CATACLYSM_API FCataclysmDeathBossAttacks
 	static constexpr float GraspLeavesAtCm = 300.0f;
 	/** How long the lane is when no bier is known, so no yard: a judgement, ruled 2026-12-10 (G1). */
 	static constexpr float GraspNoBierReachCm = 1500.0f;
-	/**
-	 * `Cast`: 1.300 s long, the hand thrown furthest out about 0.574 s in. Measured 2026-12-11: the hand bone's furthest
-	 * reach is 0.5742 s, while its peak speed (0.0487 s) and lowest point (0.0433 s) mark it leaving its opening pose. The
-	 * coordinating session ruled the furthest reach the release, a judgement, and frames of the clip posed at 0.05 s and
-	 * 0.57 s agreed: a crouch, then the arm out with the hand open. Its clip waits so the release meets the hand's start.
-	 */
-	static constexpr float GraspClipSeconds = 1.300f;
-	static constexpr float GraspClipReleaseSeconds = 0.574f;
 
 	static_assert(GraspLeavesAtCm < GraspMinRangeCm,
 		"The drag must leave the player nearer than the Grasp's least range, or it would bring them nowhere.");
-	static_assert(GraspClipReleaseSeconds < GraspClipSeconds && GraspClipReleaseSeconds < WarningSeconds,
-		"Grave Grasp's clip must release inside itself and before the warning ends, so it plays at its made speed.");
 
-	// THE GRAVE, its two phase changes: row 8 of the attack table. "It drives its hammer down and channels for 2.9 s,
+	// THE GRAVE, its two phase changes: row 8 of the attack table. "It rises to its full height, and at 35% it roars, for 2.9 s,
 	// taking 90% less ... A soul ember flies from it to each of those headstones during the channel, and each grave is
 	// marked; the graves open as the channel ends." The 90% less is every creature's phase change's
 	// (`ACataclysmEnemyCharacter::PhaseChangeDamageTakenShare`) and is not set here.
 
 	/** The channel's length, in seconds: the Death boss's phase change, where every other creature's is 2. */
 	static constexpr float GraveChannelSeconds = 2.9f;
-	/** Its clip, `Subjugation`, measured from the pack on 2026-12-09: played at its made speed from the channel's start. */
-	static constexpr float GraveClipSeconds = 2.8667f;
 	/** A JUDGEMENT (ruled 2026-12-10): a soul ember's orb, in centimetres across. */
 	static constexpr float EmberOrbCm = 50.0f;
 
-	static_assert(GraveClipSeconds <= GraveChannelSeconds,
-		"A clip is never slowed down, so Subjugation at its made speed must end within the channel.");
+	static_assert(FCataclysmAbominationMoves::Rises.Seconds <= GraveChannelSeconds
+		&& FCataclysmAbominationMoves::UpRoars.Seconds <= GraveChannelSeconds,
+		"A clip is never slowed down, so its rise and its roar must end within the channel.");
 
 	// SOUL SIPHON, ROW 6 of `docs/Proposal_Death_Cataclysm_Boss.md`: "Every 18 s. A channel of 4 s: a cone 20 degrees wide
 	// and 14 m long that turns after the player at 45 degrees a second, 25% each half second. If it has held the player
@@ -525,10 +488,6 @@ struct CATACLYSM_API FCataclysmDeathBossAttacks
 	static constexpr float SiphonGraceSeconds = 0.3f;
 	/** The seconds the cone must have held the player, added up over the channel, for it to gain a Soul. */
 	static constexpr float SiphonHoldSecondsForASoul = 2.0f;
-	/** Its clips, measured from the pack on 2026-12-09, each played at its made speed. */
-	static constexpr float SiphonTargetingClipSeconds = 0.367f;
-	static constexpr float SiphonLoopClipSeconds = 1.533f;
-	static constexpr float SiphonEndClipSeconds = 1.833f;
 
 	static_assert(SiphonTickSeconds * 2.0f <= SiphonHoldSecondsForASoul,
 		"A Soul is the reward for being held through several blows, not one.");
@@ -536,22 +495,20 @@ struct CATACLYSM_API FCataclysmDeathBossAttacks
 		"The hold that earns a Soul must fit inside the channel.");
 	static_assert(SiphonWarningSeconds >= WarningSeconds,
 		"The owner's rule for every boss: a second or two to get out. The Siphon warns no less than its other attacks.");
-	static_assert(SiphonTargetingClipSeconds <= SiphonWarningSeconds,
-		"A clip is never slowed down, so Soul_Siphon_Targeting at its made speed must end within the warning.");
+	static_assert(FCataclysmAbominationMoves::ChestOpens.Seconds <= SiphonWarningSeconds,
+		"Its chest must stand open before the stream leaves it.");
 
 	// THE REAPING, ROW 9 of `docs/Proposal_Death_Cataclysm_Boss.md`, lead cells "3, at 15% health and every 20 s after":
-	// "It hovers to the mausoleum's steps and the doorway lights. One blow for each Soul it holds as it begins, and never
+	// "It runs to the mausoleum's steps and the doorway lights. One blow for each Soul it holds as it begins, and never
 	// fewer than one, 2.7 s apart, each striking everything within 23 m of the steps, 1200%. It pulls the player towards
 	// the mausoleum from the moment the doorway lights. Each blow that strikes no player costs it a Soul. ... Then it
-	// hovers back to the bier and stands for 2.5 s". Sees: "The doorway lit for 3.1 s before the first blow". Each figure
+	// runs back to the bier and stands for 2.5 s". Sees: "The doorway lit for 3.1 s before the first blow". Each figure
 	// below is the row's, but those marked as judgements or rulings (the coordinating session, 2026-12-10, R1 to R7).
 
 	/** It is due at or below this share of its health. */
 	static constexpr float ReapingHealthFraction = 0.15f;
 	/** And again every 20 s, counted from the start of the last one (R2, the Harvest's rule). */
 	static constexpr float ReapingIntervalSeconds = 20.0f;
-	/** A JUDGEMENT: the hover to the steps, and back to the bier, each the Harvest's 1.2 s. */
-	static constexpr float ReapingTravelSeconds = 1.2f;
 	/** The doorway lit before the first blow, the pull already on. */
 	static constexpr float ReapingLightSeconds = 3.1f;
 	/** Between one blow and the next. */
@@ -573,44 +530,23 @@ struct CATACLYSM_API FCataclysmDeathBossAttacks
 	/** R6: the lit doorway, 2 m wide and 3 m tall, drawn on the mausoleum's face. */
 	static constexpr float DoorwayWidthCm = 200.0f;
 	static constexpr float DoorwayHeightCm = 300.0f;
-	/**
-	 * Its clips, measured from the pack (the proposal's clip table), each played at its made speed. The loop is
-	 * `Ultimate_Targeting_Loop` (2.2333 s), the pack's name for the proposal's "Ultimate_Loop" (measured 2026-12-11).
-	 */
-	static constexpr float ReapingTravelClipSeconds = 1.200f;
-	static constexpr float ReapingLoopClipSeconds = 2.233f;
-	static constexpr float ReapingSwingClipSeconds = 2.633f;
-	/** Each blow's swing strikes this far in: the Harvest's clip, so the Harvest's measured figure. */
-	static constexpr float ReapingSwingClipStrikeSeconds = FCataclysmGraveHarvest::SwingClipStrikeSeconds;
 
-	static_assert(ReapingSwingClipSeconds <= ReapingBlowSeconds,
-		"A clip is never slowed down, so Ultimate_Swing_120fps at its made speed must end before the next blow.");
-	static_assert(ReapingTravelClipSeconds <= ReapingTravelSeconds,
-		"Travel_Mode_Start at its made speed must end within the hover to the steps.");
-	static_assert(ReapingSwingClipStrikeSeconds < ReapingLightSeconds,
-		"The first blow's swing must start after it reaches the steps, inside the light.");
-
-	/**
-	 * When blow `Blow`'s swing starts (the first is 0), in seconds from the Reaping's start: the blow's second less the
-	 * strike's, so the hammer comes down on it. The blows never move.
-	 */
-	static float ReapingSwingStartsAtSeconds(int32 Blow)
-	{
-		return ReapingTravelSeconds + ReapingLightSeconds + ReapingBlowSeconds * static_cast<float>(Blow)
-			- ReapingSwingClipStrikeSeconds;
-	}
+	static_assert(FCataclysmAbominationMoves::UpBeatsSteps.Seconds == ReapingBlowSeconds,
+		"One beat of its arms is one blow.");
+	static_assert(FCataclysmAbominationMoves::CreepGoesUp.Seconds + FCataclysmAbominationMoves::UpBeatsSteps.BlowSeconds
+		<= ReapingLightSeconds, "It goes up on its feet at the steps before its first beat begins, inside the light.");
 
 	/** The blows a Reaping begun with `Souls` strikes: one a Soul, and never fewer than one. */
 	static int32 ReapingBlowsFor(int32 Souls) { return Souls > 1 ? Souls : 1; }
 
 	/**
-	 * Its seconds from its start to the end of its stand, for `Blows` blows: the hover, the light, the blows after the
-	 * first, the hover back from the last blow, and the stand.
+	 * Its seconds from its start to the end of its stand, for `Blows` blows: its run there of `OutSeconds`, the light, the
+	 * blows after the first, its run back of `BackSeconds` from the last blow, and the stand.
 	 */
-	static float ReapingSecondsFor(int32 Blows)
+	static float ReapingSecondsFor(int32 Blows, float OutSeconds, float BackSeconds)
 	{
-		return ReapingTravelSeconds + ReapingLightSeconds + ReapingBlowSeconds * static_cast<float>(Blows - 1)
-			+ ReapingTravelSeconds + ReapingStandSeconds;
+		return OutSeconds + ReapingLightSeconds + ReapingBlowSeconds * static_cast<float>(Blows - 1)
+			+ BackSeconds + ReapingStandSeconds;
 	}
 
 	/**

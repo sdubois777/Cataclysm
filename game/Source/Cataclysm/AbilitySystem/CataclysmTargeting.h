@@ -102,6 +102,9 @@ public:
 	 */
 	static float BodyRadiusOf(const AActor* Actor);
 
+	/** The same of what is long and not round, toward whoever stands at `From`: a weapon of War's siege. `BodyRadiusOf` for everybody else. */
+	static float BodyRadiusToward(const AActor* Actor, const FVector& From);
+
 	/**
 	 * `IsBodyInCone` for an actor, at its location and with `BodyRadiusOf` its body. THE ONE TEST EVERY CONE SEARCH
 	 * USES: `FindEnemiesInCone`, `UCataclysmAreaShareOnAllies::AlliesInCone` and

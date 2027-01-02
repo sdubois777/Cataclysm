@@ -633,11 +633,11 @@ void UCataclysmEmpireMapWidget::WriteStatus()
 
 		const FString StillPast = UCataclysmEmpireMapLayout::StillPastTheThresholdLineIn(this, Run);
 		SurgeLabel->SetText(FText::FromString(FString::Printf(
-			TEXT("%s   Next surge in %d days, bringing %d.%s%s%s%s%s%s"),
+			TEXT("%s   Next surge in %s, bringing %d.%s%s%s%s%s%s"),
 			*Threat,
 			// THE STATUS BAR'S WHOLE FIGURE, rounded up to the day the surge lands on, since 2026-12-21. This printed the
 			// fraction rounded to the nearest, and could show a day fewer than the status bar did.
-			UCataclysmEmpireStatusBar::DaysToNextSurgeIn(Run),
+			*UCataclysmEmpireMapLayout::DaysShown(static_cast<float>(UCataclysmEmpireStatusBar::DaysToNextSurgeIn(Run))),
 			Run->Surges->DungeonsInNextSurge(),
 			LastHit.IsEmpty() ? TEXT("") : TEXT("   "),
 			*LastHit,
@@ -946,6 +946,11 @@ int32 UCataclysmEmpireMapWidget::CityForButton(FName Value) const
 	}
 
 	return INDEX_NONE;
+}
+
+void UCataclysmEmpireMapWidget::PointAt(int32 CityId)
+{
+	HandleCityHovered(ButtonNameFor(CityId));
 }
 
 // ---------------------------------------------------------------------------

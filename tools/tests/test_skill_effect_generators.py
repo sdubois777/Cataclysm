@@ -208,7 +208,7 @@ def test_there_is_no_small_cloud():
     ones = {where for where, spec in clouds.items() if spec["wide"] == EFFECTS.ONE_CLOUD_SIZES and spec["life"][0] == spec["life"][1] and spec["life"][0] in EFFECTS.ONE_CLOUD_GONE
             and where not in EFFECTS.BY_HAND and EFFECTS.ONE_CLOUD_SHOWS in spec["alpha"] and spec.get("burst", 3) <= 5}
     counted = (len(clouds), len(ones), len({where for where in ones if where[0] in ENEMIES.SYSTEMS}))
-    assert counted == (347, 108, 3), f"{counted[0]} clouds, {counted[1]} of them one cloud in place of small ones, {counted[2]} of those the enemies'"
+    assert counted == (372, 113, 8), f"{counted[0]} clouds, {counted[1]} of them one cloud in place of small ones, {counted[2]} of those the enemies'"
     # THE ENEMIES' SMOKE AND DUST ARE THE SIMULATED CLOUDS: the drawn billow is left only as a shadow on the floor.
     drawn = {(name, part) for name, emitters in ENEMIES.SYSTEMS.items() for part, spec in emitters.items() if spec.get("material") in ("MI_FX_Billow", "M_FX_Puff")}
     assert drawn == {("NS_Mortar_Flight", "Shadow"), ("NS_Mortar_Strike", "Flash"), ("NS_Mortar_Strike", "Smoke")}, drawn
@@ -298,7 +298,7 @@ def test_the_dust_along_a_blades_arc_lies_along_it_at_uneven_steps_and_with_a_ga
     arcs = _emitters("arc")
     assert {name for name, _ in arcs} == {"NS_Sweep_Half", "NS_Sweep_Round", "NS_Hook_Demonic", "NS_Reap_Demonic", "NS_Quench_Demonic", "NS_Death_Swath", "NS_Death_Wave_Line",
                                           "NS_Death_Sweep_Half", "NS_Death_Sweep_Round", "NS_Death_Rust", "NS_War_Half", "NS_War_Round", "NS_War_Hew", "NS_War_Sunder",
-                                          "NS_War_Gravel", "NS_War_Sentence"}
+                                          "NS_War_Gravel", "NS_War_Sentence", "NS_Abomination_Sweep", "NS_Abomination_Sweep_Left"}
     for where, spec in arcs.items():
         assert float(re.search(r"0\.0 : ([\d.]+) \* \(0\.6", spec["alpha"])[1]) == (0.17 if spec["material"] == "MI_FX_Smoke" else 0.34) and spec["life"][1] <= 0.55 and spec["along"], where
         chance, drag = random.Random(3), float(spec.get("drag") or 0.0)

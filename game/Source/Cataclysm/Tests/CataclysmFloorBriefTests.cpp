@@ -827,7 +827,7 @@ bool FCataclysmFloorBriefBossStandsTest::RunTest(const FString& Parameters)
 }
 
 // ---------------------------------------------------------------------------
-// Horde: "Number of floors equals number of enemy waves."
+// Horde: "Two enemy waves for each floor.", each of which is a floor to this seam.
 // ---------------------------------------------------------------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFloorBriefHordeLayoutTest,
@@ -876,8 +876,8 @@ bool FCataclysmFloorBriefHordeLayoutTest::RunTest(const FString& Parameters)
 		}
 	}
 
-	// AND ITS FLOOR COUNT IS UNTOUCHED, which is the trap in the design
-	// sentence. "Number of floors equals number of enemy waves" reads as though
+	// AND ITS FLOOR COUNT IS UNTOUCHED, which is the trap in the design. One
+	// arena with waves in it reads as though
 	// a Horde dungeon could be one arena with twenty waves in it -- and
 	// `CLAUDE.md` says depth and reward are the same axis, so collapsing twenty
 	// floors into one would make the dungeon nineteen twentieths poorer and
@@ -1057,7 +1057,7 @@ bool FCataclysmFloorBriefHordeOneArenaTest::RunTest(const FString& Parameters)
 	using namespace CataclysmFloorBriefTest;
 
 	// **THE RULE THAT MAKES BOTH SENTENCES TRUE AT ONCE.** The design says
-	// "Number of floors equals number of enemy waves" and the owner says a Horde
+	// "Two enemy waves for each floor." and the owner says a Horde
 	// dungeon is "one big open space". A dungeon whose floors are waves into one
 	// arena satisfies both: the floor count is untouched, so the dungeon is
 	// worth what its depth is worth, and there is only ever one space.

@@ -374,6 +374,10 @@ public:
 	 */
 	void DrawAtPriority(int32 SortPriority);
 
+	/** How strongly its inside is filled, as a share of every other warning's: of several that strike in turn, the next is the strongest. Its edge stays. */
+	void FillAtShare(float Share);
+	float FilledAtShare = 1.0f;
+
 	/** The floor under it burns instead (`ACataclysmBurningFloor`): nothing of the marker itself is seen any more, and it goes on marking the ground. */
 	void LeaveItToTheFire();
 

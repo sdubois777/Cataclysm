@@ -3,11 +3,10 @@
 WHY THIS EXISTS. `docs/Proposal_Death_Cataclysm_Boss.md`, row 3 of the attack table: every 8 s when the player is further
 than 8 m, a ghost hand travels from the boss along a straight line to the wall at 15 m a second, over the headstones; if it
 reaches the player, 150%, the player is dragged to 3 m in front of the boss, and a shard is knocked out where the player was
-caught; warned by a line marker 3 m wide for 1.1 s. The coordinating session accepted the plan and its rulings on
+caught; warned by a line marker 3 m wide for 1.1 s. Since 2027-01-01 The Cursed Abomination drives its arm into the ground
+for it. The coordinating session accepted the plan and its rulings on
 2026-12-10: the drag goes through the one displacement body (a); the blow is an area blow, not
-evaded (G7), so tagged as Soulfall's burst is; the clip was not aligned with the release, its release frame being unmeasured
-(G9), until the clip measurement of 2026-12-11 put the release about 0.574 s in and the coordinating session ruled the clip
-wait so the release meets the hand's start. The rule is
+evaded (G7), so tagged as the Throw's burst is; and its arm goes into the ground as the hand starts. The rule is
 `FCataclysmDeathBossAttacks`.
 
 WHY IT IS CHECKED FROM PYTHON. Continuous integration compiles no C++, so the automation tests never run on a pull
@@ -25,6 +24,7 @@ import re
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 SOURCE = REPO_ROOT / "game" / "Source" / "Cataclysm"
 RULE_H = SOURCE / "Dungeon" / "CataclysmGraveyardHeadstones.h"
+MOVES_H = SOURCE / "Character" / "CataclysmAbominationMoves.h"
 PSYKER_H = SOURCE / "Character" / "CataclysmPsykerCharacter.h"
 GRAVE_CPP = SOURCE / "Character" / "CataclysmGraveGatekeeperCharacter.cpp"
 PROPOSAL = REPO_ROOT / "docs" / "Proposal_Death_Cataclysm_Boss.md"
@@ -67,7 +67,7 @@ def test_the_proposal_still_says_what_the_code_was_built_from():
                  "along a straight line to the wall at 15 m a second, over the headstones",
                  "150%, the player is dragged to 3 m in front of the Gatekeeper",
                  "a shard is knocked out where the player was caught",
-                 "A line marker 3 m wide for 1.1 s", "Cast 1.300"):
+                 "A line marker 3 m wide for 1.1 s", "Creep_ArmIn 2.2, Up_ArmIn 2.4, the hand starting at 1.1"):
         assert said in text, f"the proposal no longer says {said!r}; the code was built from it"
 
 
@@ -78,8 +78,6 @@ def test_grave_grasps_figures_are_the_proposals():
     assert attack("GraspSpeedCmPerSecond") == 1500.0
     assert attack("GraspDamagePercent") == 150.0
     assert attack("GraspLeavesAtCm") == 300.0
-    assert attack("GraspClipSeconds") == 1.3
-    assert attack("GraspClipReleaseSeconds") == 0.574
     assert attack("WarningSeconds") == 1.1
 
 
@@ -94,7 +92,7 @@ def test_its_lane_follows_the_psykers_walk_out_rule():
 
 
 def test_its_blow_is_an_area_blow_so_it_is_not_evaded():
-    """G7, ruled 2026-12-10: as Dread Cleave's and Soulfall's; the way to avoid it is to leave the lane.
+    """G7, ruled 2026-12-10: as the Sweep's and the Throw's; the way to avoid it is to leave the lane.
 
     `Type.AOE` alone is not area damage: `UCataclysmSkillEffects::IsAreaDamage` reads only the point-blank and aura
     tags, and the window of 2026-12-10 found a player with evasion evade a Grasp tagged `Type.AOE, Type.Ranged`.
@@ -119,19 +117,16 @@ def test_the_hand_strikes_before_it_drags_and_drags_through_the_one_displacement
         "something other than the hand is set in place; the drag must be swept, not a teleport")
 
 
-def test_its_clip_waits_so_its_release_meets_the_hands_start():
-    """Ruled 2026-12-11: `Cast` releases about 0.574 s in, so in the 1.1 s warning it waits 0.526 s, as Dread Cleave's does.
+def test_its_arm_goes_into_the_ground_as_the_hand_starts_and_stays_until_it_is_out():
+    """Creeping and upright, its blow is the warning's 1.1 s, and nothing else begins until the movement has ended.
 
-    Until then (G9) it played as the wind-up began, its release frame unmeasured. The automation test
-    `Cataclysm.BossFloor.TheDeathBosssGraveGraspClipWaitsSoItsReleaseMeetsTheHandsStart` checks the wait in a world.
+    The automation test
+    `Cataclysm.BossFloor.TheDeathBosssArmGoesIntoTheGroundAsTheHandStartsAndHoldsItUntilItIsOut` checks it in a world.
     """
+    table = code(MOVES_H)
+    for name, clip, seconds in (("CreepArmIn", "Creep_ArmIn", 2.2), ("UpArmIn", "Up_ArmIn", 2.4)):
+        match = re.search(rf'FMove {name}\{{TEXT\("{clip}"\), ([0-9.]+)f, ([0-9.]+)f', table)
+        assert match, f"no longer has {clip}"
+        assert (float(match.group(1)), float(match.group(2))) == (seconds, attack("WarningSeconds"))
     source = code(GRAVE_CPP)
-    body = braced(source, "void ACataclysmGraveGatekeeperCharacter::StartPendingWindUpClip()")
-    assert "PlayOneShotAtRate(GraveGraspAnimation.Get(), GraveGraspPlayRate())" in body
-    assert "bGrasp ? GraveGraspDelaySeconds()" in body
-    assert "PlayOneShotAtRate(GraveGraspAnimation.Get(), 1.0f)" not in body, "the clip plays at once again"
-    delay = braced(source, "float ACataclysmGraveGatekeeperCharacter::GraveGraspDelaySeconds()")
-    assert "StrikeAlignedDelaySeconds(FCataclysmDeathBossAttacks::GraspClipReleaseSeconds," in delay
-    assert "FCataclysmDeathBossAttacks::WarningSeconds" in delay
-    assert 'GraveGraspAnimationName = TEXT("Cast")' in source
-    assert round(attack("WarningSeconds") - attack("GraspClipReleaseSeconds"), 3) == 0.526
+    assert "Moves::UpArmIn : Moves::CreepArmIn" in source

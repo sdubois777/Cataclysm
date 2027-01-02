@@ -493,7 +493,7 @@ bool FCataclysmSkillLevelsDeathTest::RunTest(const FString&)
 
 	// A BOSS, as the character level's kill test makes one: worth something wherever the sandbox's floor sits.
 	constexpr int32 BossStep = 4;
-	const int32 Worth = UCataclysmEnemyScore::ScoreFor(UCataclysmEnemyScore::FloorIn(Player.World), BossStep);
+	const int32 Worth = UCataclysmEnemyScore::ExperienceForAKill(UCataclysmEnemyScore::FloorIn(Player.World), BossStep);
 	const float MaxHealth = Hurt->MaxHealthForTheSkillSplit();
 	const float Removed = 0.3f * MaxHealth;
 	Hurt->NoteHealthRemovedBySkill(MoltenCleave, Removed);
@@ -565,7 +565,7 @@ bool FCataclysmSkillLevelsKillingBlowTest::RunTest(const FString&)
 	// BOSSES, as the death test makes one: worth something wherever the sandbox's floor sits. The rarity first, then the
 	// health, because the rarity sets the creature's starting figures again.
 	constexpr int32 BossStep = 4;
-	const int32 Worth = UCataclysmEnemyScore::ScoreFor(UCataclysmEnemyScore::FloorIn(Player.World), BossStep);
+	const int32 Worth = UCataclysmEnemyScore::ExperienceForAKill(UCataclysmEnemyScore::FloorIn(Player.World), BossStep);
 	OneBlow->SetRarityStep(BossStep);
 	TwoBlows->SetRarityStep(BossStep);
 	constexpr float SmallHealth = 5.0f;

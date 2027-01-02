@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Character/CataclysmCharacterLook.h"
+#include "Character/CataclysmPlayerFigure.h"
 #include "GameFramework/Actor.h"
 #include "UObject/ObjectKey.h"
 #include "CataclysmFigureStage.generated.h"
@@ -118,7 +119,7 @@ public:
 	 * The item bases the figure has on, for a character that exists (`CataclysmPlayerFigure::WornOf`); none for one being made.
 	 * Seen from the next `Show` on, and at once on a figure that is shown.
 	 */
-	void Wears(const TArray<FName>& Bases);
+	void Wears(const TArray<CataclysmPlayerFigure::FWornBase>& Bases);
 
 	/** Turns the figure about itself: by so many degrees its front goes to the picture's right. The light and the camera stay. */
 	void TurnBy(float Degrees);
@@ -304,7 +305,7 @@ private:
 	void HideFromTheGame();
 
 	FCataclysmCharacterLook Look;
-	TArray<FName> WornBases;
+	TArray<CataclysmPlayerFigure::FWornBase> WornBases;
 	float TurnedDegrees = 0.0f;
 	float Wanted = 0.0f;
 	float Now = 0.0f;

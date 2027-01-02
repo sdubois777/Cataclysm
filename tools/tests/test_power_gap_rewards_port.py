@@ -192,9 +192,10 @@ def test_a_kill_asks_for_the_factor_before_it_pays_and_applies_it_to_each_reward
     asked = handler.find("const FCataclysmPowerGapRewards GapRewards = ACataclysmDungeonGameMode::PowerGapRewardsIn(World);")
     city_loot = handler.find("LootQuantity *= CityRewards.LootMore;")
     scaled = handler.find("const FCataclysmPowerGapKillLoot KillLoot = FCataclysmPowerGapRule::KillLootFor( LootQuantity, "
-                          "TreeDrops.GoldMultiplier * CityRewards.GoldMore, GapRewards);")
+                          "TreeDrops.GoldMultiplier * CityRewards.GoldMore * TreeDrops.LootMore * BossPay.Times, "
+                          "GapRewards);")
     taken = handler.find("LootQuantity = KillLoot.LootQuantity;")
-    paying = handler.find("if (bPays)")
+    paying = handler.find("if (bDropsAnything)")
     assert -1 < city_loot < asked < scaled < taken < paying, (
         "the kill does not scale its loot quantity and gold multiplier through KillLootFor, after the city's and the "
         "tree's, before it pays")

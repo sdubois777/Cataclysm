@@ -26,13 +26,15 @@ or to the import (`tools/generate_player_gear.py`): a second look is a second mo
 
 THE IRON SET (`player_armour.whole`, the hand-over page `armour_handover_3.md`): breast and back read the pictures of
 `cuirass_ornament.py`, the waist's lames theirs, and the beast on the breast, on the left shoulder and on both hands is real
-geometry beside the pictures (`<picture>.npz`). All of that was painted for the two middle bodies. THE GREAVES BRING THE
+geometry beside the pictures (`<picture>.npz`). All of that was painted for the two middle bodies. SINCE 2027-01-01 those pictures are
+only what the smith cut; what the game shows is baked of photographed steel, mail, leather and wool with them in it (`player_iron_real.py`). THE GREAVES BRING THE
 LINEN TROUSERS' OWN NET, pressed under the leg plates (`player_armour_low.under_plates`) and dyed dark, and the linen's own
 are not worn with them.
 """
 
 from __future__ import annotations
 
+import functools
 import pathlib
 import sys
 
@@ -52,13 +54,23 @@ from cuirass_ornament import CREST  # noqa: E402
 NAME = "Iron"
 MIDDLE = "Middle"
 SLOTS = {"HEAD": "Head", "SHOULDERS": "Shoulders", "CHEST": "Chest", "HANDS": "Hands", "CINCH": "Belt", "GREAVES": "Pants", "SABATONS": "Boots"}
+#: The item base whose picture shows each slot (`player_iron_items.py`).
+ITEMS = {"Head": "Head_Helm", "Shoulders": "Shoulders_Pauldrons", "Chest": "Chest_Cuirass", "Hands": "Gloves_Gauntlets", "Belt": "Belt_Cinch", "Pants": "Pants_Greaves",
+         "Boots": "Boots_Sabatons"}
 SIDES, SIDE = {"Chest": 2048}, 1024
+EVEN = True          # its pictures have as many points a centimetre both ways (`player_iron_real.places`)
 #: As the accepted sheet draws what has no picture (`player_cuirass_sheet.LOOKS`, `dress`); the lining behind the helm's slit is black.
 PLAIN = {kind: (*cuirass_sheet.LOOKS[kind], 0.9 if kind in ("cloth", "hose", "mail") else 0.35) for kind in ("plate", "rim", "rivet", "strap", "cloth", "mail", "hose")}
 PLAIN.update(gilt=(cuirass_sheet.GOLD, 0.52, 1.0, 0.22, 0.6), shadow=((0.002, 0.002, 0.002), 1.0, 0.0, 0.0, 0.35))
 #: The chest draws the skin under its mail in a cloth as dark as the mail's shade (not the sleeves' red: it shows between rings
 #: and at the armpits), the gauntlets draw the hands in the gloves' leather.
-COVERS = {"Chest": (tuple(0.5 * value for value in cuirass_sheet.LOOKS["mail"][0]), 0.92), "Hands": (cuirass_sheet.LOOKS["leather"][0], cuirass_sheet.LOOKS["leather"][1])}
+COVERS = {"Chest": (tuple(0.5 * value for value in cuirass_sheet.LOOKS["mail"][0]), 0.92), "Hands": ((0.026, 0.0165, 0.0105), 0.62)}
+#: A cover of a real material: its name under the materials' folder and how often it comes again over the body's own picture places. The gloves' palms are leather.
+COVER_OF = {"Hands": ("brown_leather", 8)}
+#: What the two parents are told of this set (`tools/gear_wear.py`).
+BARE = {(slot, "Solid"): (0.25, 0.238, 0.222, 0.0) for slot in SLOTS.values()} | {(slot, "Soft"): (0.125, 0.070, 0.048, 0.04) for slot in SLOTS.values()}
+NEGLECT = {(slot, "Solid"): {"Beaten": (0.66, 0.585, 0.52, 1.0), "Under": (0.075, 0.068, 0.060, 1.0), "Polished": (0.115, 0.109, 0.101, 0.68)} for slot in SLOTS.values()}
+NEGLECT |= {(slot, "Soft"): {"Beaten": (0.72, 0.66, 0.60, 1.0)} for slot in SLOTS.values()}
 #: The skin the game does not draw under the whole set (`CataclysmPlayerFigure::WornRows`, each row's `Hides`; the helm hides the head but its neck).
 HIDES = ("Head", "Trunk", "Wrists", "Hips", "Thighs", "Knees", "Shins", "Feet")
 RELIEF = (-3.0, 21.0)       # what a height picture's black and white are, mm (`player_cuirass_sheet.dress`)
@@ -86,6 +98,8 @@ def fitted_on(sex: str, which: str):
 
 
 def picture(work: pathlib.Path, sex: str, name: str) -> dict:
+    if name.startswith("bake_"):
+        return {kind: pathlib.Path(work) / "game" / f"{name}_{kind}.png" for kind in ("colour", "normal", "orm", "wear")}
     if name == TROUSERS:
         return {**{kind: bodies.LINEN / f"soft_{sex}_{kind}.png" for kind in ("colour", "normal", "orm")}, "mean": cuirass_sheet.LOOKS["hose"][0]}
     folder = work / f"{sex}_{MIDDLE}"
@@ -96,6 +110,35 @@ def picture(work: pathlib.Path, sex: str, name: str) -> dict:
 
 
 def pieces(work: pathlib.Path, sex: str, which: str) -> list:
+    """The set as the game gets it: the pieces of `as_made`, every triangle at its own place in the one picture of its slot and material that was baked of
+    photographed materials (`player_iron_real.py`: `places` lays them out, `bake` bakes them)."""
+    import player_iron_real as real
+
+    out = []
+    with np.load(pathlib.Path(work) / "game" / f"atlas_{sex}.npz") as atlas:
+        made = as_made(pathlib.Path(work), sex, which)
+        if [str(name) for name in atlas["names"]] != [piece["name"] for piece in made]:
+            raise ValueError(f"atlas_{sex}.npz was laid out for other pieces: run player_iron_real.py places and bake again")
+        for n, piece in enumerate(made):
+            corners = real.told(piece if piece["corners"] is not None else dict(piece, corners=_relief_of(work, sex, n)))[0]
+            if len(corners) != len(atlas[str(n)]):
+                raise ValueError(f"{piece['name']}: {len(corners)} triangles, and {len(atlas[str(n)])} in atlas_{sex}.npz")
+            out.append(dict(piece, faces=[tuple(int(i) for i in face) for face in corners], uv=None, round=None, loop_uv=atlas[str(n)].astype(float),
+                            picture=f"bake_{sex}_{piece['slot']}_{piece['material'].split('_')[1]}"))
+    return out
+
+
+@functools.lru_cache(maxsize=2)
+def _middle(work: str, sex: str) -> list:
+    return as_made(pathlib.Path(work), sex, MIDDLE)
+
+
+def _relief_of(work, sex: str, n: int):
+    return _middle(str(work), sex)[n]["corners"]
+
+
+def as_made(work: pathlib.Path, sex: str, which: str) -> list:
+    """The pieces as `player_armour.whole` makes them, each with its place in the smith's own picture, and the trousers."""
     folder = work / f"{sex}_{MIDDLE}"
     m = bodies.read_places(work / f"{sex}_{which}")
     made, out = pa.whole(m).pieces, []

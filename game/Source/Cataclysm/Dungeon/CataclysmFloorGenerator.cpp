@@ -2,6 +2,7 @@
 
 #include "Dungeon/CataclysmFloorGenerator.h"
 
+#include "Dungeon/CataclysmCommandersField.h"
 #include "Dungeon/CataclysmFieldStanding.h"
 #include "Dungeon/CataclysmPlacedThingRoom.h"
 #include "Dungeon/CataclysmTownStanding.h"
@@ -2296,13 +2297,40 @@ FCataclysmFloorPlan FCataclysmFloorGenerator::Generate(const FCataclysmFloorRequ
 	// AND WAR'S FIELD BY ITS OWN MAKER, whose size is the same on every seed.
 	if (Request.Layout == ECataclysmFloorLayout::WarField)
 	{
+		if (Request.Siege == ECataclysmSiegePart::Commander)
+		{
+			return FCataclysmCommandersField::Generate(Request);
+		}
 		FCataclysmFloorPlan Field;
 		if (FCataclysmFieldMaker::Make(Field, Request.DungeonSeed, Request.FloorNumber, Request.bBossRoom))
 		{
 			// WHAT STANDS ON IT, worked out here and nowhere else: the plan brings it to whoever places, draws or rolls something.
-			const TSharedRef<const FCataclysmFieldStanding> Standing = MakeShared<const FCataclysmFieldStanding>(FCataclysmFieldStanding::Of(Field));
+			Field.Field.Siege = Request.Siege;
+			const TSharedRef<FCataclysmFieldStanding> Standing = MakeShared<FCataclysmFieldStanding>(FCataclysmFieldStanding::Of(Field, Request.Siege != ECataclysmSiegePart::None));
+			if (Request.Siege == ECataclysmSiegePart::Weapons)
+			{
+				// THE PITS ARE OPENED ONCE EVERYTHING STANDS, so that the way, the groups and the roads are those of a field. They are taken:
+				// nobody is placed in one and nothing rolls through.
+				for (const FIntRect& Pit : Field.Field.Pits)
+				{
+					for (int32 Cell = 0; Cell < Pit.Area(); ++Cell)
+					{
+						const FIntPoint At = Pit.Min + FIntPoint(Cell % Pit.Width(), Cell / Pit.Width());
+						Field.Carve(At);
+						Standing->Taken.AddUnique(At);
+					}
+				}
+			}
 			Field.TakenCells = Standing->Taken;
 			Field.BarredCells = Standing->CellsWithoutRoomFor(Field, FCataclysmPlacedThingRoom::WidestCreatureRadiusCm);
+			if (Request.Siege == ECataclysmSiegePart::Weapons)
+			{
+				// AND THE CELL BEFORE EACH GAP: an altar, a portal or a coffin there would shut the weapon in, and the stairs wait for it.
+				for (const FIntRect& Pit : Field.Field.Pits)
+				{
+					Field.BarredCells.AddUnique(FCataclysmSiege::GateOf(Pit));
+				}
+			}
 			Field.FieldStands = Standing;
 		}
 		return Field;

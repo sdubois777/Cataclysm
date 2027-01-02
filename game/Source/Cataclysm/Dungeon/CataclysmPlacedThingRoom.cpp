@@ -3,8 +3,10 @@
 #include "Dungeon/CataclysmPlacedThingRoom.h"
 
 #include "AbilitySystem/CataclysmMovement.h"
+#include "AbilitySystem/CataclysmTargeting.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmFloorSourceCharacter.h"
+#include "Character/CataclysmSiegeWeaponCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
@@ -97,6 +99,11 @@ namespace CataclysmPlacedThingRoomFile
 		return FCataclysmPlacedThingRoom::EveryWayStaysOpenBesideBarriers(
 			Plan, Barriers, Things, FCataclysmPlacedThingRoom::WidestWalkerOn(Floor));
 	}
+}
+
+float FCataclysmPlacedThingRoom::SolidRadiusToward(const AActor* Thing, const FVector& From)
+{
+	return Cast<ACataclysmSiegeWeaponCharacter>(Thing) ? UCataclysmTargeting::BodyRadiusToward(Thing, From) : SolidRadiusOf(Thing);
 }
 
 float FCataclysmPlacedThingRoom::SolidRadiusOf(const AActor* Thing)

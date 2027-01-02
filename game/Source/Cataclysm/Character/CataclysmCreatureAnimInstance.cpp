@@ -172,6 +172,8 @@ protected:
 		{
 			JoltRequestsSeen = Instance->JoltRequests;
 			JoltFromBone = Instance->JoltFromBone;
+			JoltFirst = Instance->JoltFirstClip;
+			bJoltLoops = Instance->bJoltLoops;
 			JoltTime = 0.0f;
 			JoltShare = 1.0f;
 			JoltBonesOf = INDEX_NONE;
@@ -222,6 +224,10 @@ protected:
 		{
 			const float Step = InContext.GetDeltaTime();
 			JoltTime += Step;
+			if (bJoltLoops)
+			{
+				JoltTime = FMath::Fmod(JoltTime, FMath::Max(Jolt->GetPlayLength(), UE_KINDA_SMALL_NUMBER));
+			}
 			JoltShare = JoltTime >= Jolt->GetPlayLength() ? 0.0f
 				: bJoltStops ? FMath::Max(0.0f, JoltShare - Step / UCataclysmCreatureAnimInstance::JoltStopsInSeconds) : JoltShare;
 		}
@@ -380,15 +386,15 @@ private:
 				}
 			}
 		}
-		const auto At = [this](FPoseContext& Into, float Seconds)
+		const auto At = [](const UAnimSequence& Of, FPoseContext& Into, float Seconds)
 		{
 			FAnimationPoseData Data(Into);
-			Jolt->GetAnimationPose(Data, FAnimExtractContext(static_cast<double>(Seconds)));
+			Of.GetAnimationPose(Data, FAnimExtractContext(static_cast<double>(Seconds)));
 		};
 		FPoseContext First(Output);
 		FPoseContext Then(Output);
-		At(First, 0.0f);
-		At(Then, JoltTime);
+		At(JoltFirst ? *JoltFirst : *Jolt, First, 0.0f);
+		At(*Jolt, Then, JoltTime);
 		for (const FCompactPoseBoneIndex Bone : JoltBones)
 		{
 			const FQuat Turns = Then.Pose[Bone].GetRotation() * First.Pose[Bone].GetRotation().Inverse();
@@ -508,6 +514,8 @@ private:
 	float HeldShare = 0.0f;
 
 	UAnimSequence* Jolt = nullptr;
+	UAnimSequence* JoltFirst = nullptr;
+	bool bJoltLoops = false;
 	FName JoltFromBone;
 	bool bJoltStops = false;
 	int32 JoltRequestsSeen = 0;
@@ -731,7 +739,8 @@ void UCataclysmCreatureAnimInstance::LetGo(USkeletalMeshComponent* Mesh, float B
 	}
 }
 
-float UCataclysmCreatureAnimInstance::JoltOver(USkeletalMeshComponent* Mesh, UAnimSequence* Clip, FName FromBone)
+float UCataclysmCreatureAnimInstance::JoltOver(USkeletalMeshComponent* Mesh, UAnimSequence* Clip, FName FromBone,
+											   UAnimSequence* FromItsFirstMoment, bool bLoops)
 {
 	UCataclysmCreatureAnimInstance* Instance = On(Mesh);
 	if (!Instance || !Clip || Clip->IsValidAdditive())
@@ -740,6 +749,8 @@ float UCataclysmCreatureAnimInstance::JoltOver(USkeletalMeshComponent* Mesh, UAn
 	}
 	Instance->JoltClip = Clip;
 	Instance->JoltFromBone = FromBone;
+	Instance->JoltFirstClip = FromItsFirstMoment;
+	Instance->bJoltLoops = bLoops;
 	Instance->bJoltStops = false;
 	++Instance->JoltRequests;
 	return Clip->GetPlayLength();

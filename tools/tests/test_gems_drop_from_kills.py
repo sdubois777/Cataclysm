@@ -117,13 +117,14 @@ def test_a_kills_gems_come_from_a_stream_of_their_own() -> None:
 
 def test_a_death_rolls_its_gems_last_only_when_it_pays_and_marked_when_raised() -> None:
     text = squeeze(code(ENEMY_CPP))
-    paying = text.find("if (bPays) {")
+    # `bDropsAnything` SINCE 2027-01-01: a death that pays, of anything but a boss The High Roller leaves with nothing.
+    paying = text.find("if (bDropsAnything) {")
     extras = text.find("UCataclysmDropSpawner::SpawnTheTreesExtraDropsFor(", paying)
     gems = text.find("UCataclysmDropSpawner::SpawnGemsFor(", paying)
-    assert paying != -1 and extras != -1, "the death path no longer pays inside if (bPays) or rolls the tree's extras"
+    assert paying != -1 and extras != -1, "the death path no longer pays inside if (bDropsAnything) or rolls the tree's extras"
     assert gems > extras, "a death rolls its gems before the tree's extra drops, or not at all"
     branch = text[paying:]
-    assert gems - paying < len(body(branch, "if (bPays)", ENEMY_CPP.name)), "a death rolls gems when it pays nothing"
+    assert gems - paying < len(body(branch, "if (bDropsAnything)", ENEMY_CPP.name)), "a death rolls gems when it pays nothing"
     call = text[gems:text.find(";", gems)]
     assert "/*bMarked=*/bRaisedByARule" in call, (
         "a raised creature's gems are not marked, so Trick or Treat would roll for them")

@@ -383,7 +383,7 @@ void ACataclysmFigureStage::BeginPlay()
 	Show(Look);
 }
 
-void ACataclysmFigureStage::Wears(const TArray<FName>& Bases)
+void ACataclysmFigureStage::Wears(const TArray<CataclysmPlayerFigure::FWornBase>& Bases)
 {
 	if (WornBases != Bases)
 	{
@@ -585,6 +585,11 @@ void ACataclysmFigureStage::KeepUpWith(ACataclysmPlayerCharacter& Of)
 	if (Of.GetMesh() && CataclysmPlayerFigure::SeenAs(Of, *Of.GetMesh()) != CopiedFrom)
 	{
 		StandAs(Of);
+	}
+	else if (Copy)
+	{
+		// THE SAME PIECES, BUT AN ITEM MAY HAVE GOT BETTER AT THE FORGE, and then its piece is drawn less worn.
+		CataclysmPlayerFigure::KeepLike(*this, *Copy, Of, *Of.GetMesh());
 	}
 }
 

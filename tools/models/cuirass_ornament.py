@@ -27,9 +27,10 @@ import player_armour  # noqa: E402
 
 ACROSS = 4096            # the breast's picture is this many points wide (the chest may have 4096)
 RIM = 0.4                # the rolled edge hides this much of the plate's border, cm
-BORDER = 3.7             # the filigree border at the neck and the arm openings, cm: with the rim, 4.1 cm of gold at the edge
-LOW = 3.0                # the border along the lower edge
-FRAME = 3.0              # the two bands from the arm openings down to the middle of the waist, which frame the crest
+BORDER = 1.8             # the etched border at the neck and the arm openings, cm (3.7 until 2027-01-01: the owner, "everything looks a bit too... cartoony")
+LOW = 1.5                # the border along the lower edge
+CREST_UNDER = 5.0        # the crest hangs this far under the plate's upper edge in the middle, cm
+FRAME = 1.4              # the two bands from the arm openings down to the middle of the waist, which frame the crest
 FRAME_AT = 15            # which point of the upper edge, counted from the middle ridge, those bands start under
 CREST = "beast"          # THE CREST OF THE PLAYER'S SET: chosen by the project owner on 2026-12-30 ("Horned beast")
 SEEDS = {"neck": 11, "low": 37, "frame": 23, "wear": 5}
@@ -177,13 +178,13 @@ def half_sheet(u, v, step, frame: bool, seed: int = 0):
     ornament.shape(area, outline, 1.0, step, gold=1.0)
     if frame:                                                             # the breast: the border turns at the shoulder, and has a motif of its own there
         corner, inward = corner_of(top)
-        acanthus(sheet, corner + inward * (RIM + 0.5 * BORDER + 0.05), -inward)
+        acanthus(sheet, corner + inward * (RIM + 0.5 * BORDER + 0.35), -inward, 0.62)
     for line, wide, name, inner, inset in ((top, BORDER, "neck", -1.0, RIM), (low, LOW, "low", 1.0, 0.12)):
         long = float(np.hypot(*np.diff(line, axis=0).T).sum())
-        ornament.lay(sheet, ornament.band(long, wide, SEEDS[name] + seed, step=step), crests.curve(line, 2), inner=inner, inset=inset)      # its corners cut round
+        ornament.lay(sheet, ornament.etched(long, wide, SEEDS[name] + seed, step=step), crests.curve(line, 2), inner=inner, inset=inset)      # its corners cut round
     if frame:
         line = np.array(((0.0, 0.6), top[FRAME_AT] - (0.0, RIM)))        # they rise out of the lower border, clear of the crest's bed
-        ornament.lay(sheet, ornament.band(float(np.hypot(*(line[1] - line[0]))), FRAME, SEEDS["frame"] + seed, step=step), line, inner=1.0)
+        ornament.lay(sheet, ornament.etched(float(np.hypot(*(line[1] - line[0]))), FRAME, SEEDS["frame"] + seed, step=step), line, inner=1.0)
     return sheet, area.gold > 0.5
 
 
@@ -220,14 +221,14 @@ def plate(points, out, name, folder: pathlib.Path, across: int, crest=None, fram
         layer[:, seam - near:seam] = layer[:, seam - near - 1:seam - near]
         layer[:, seam:seam + near] = layer[:, seam + near:seam + near + 1]
     top = float(v[middle, -1])
-    boss(sheet, (wide, top - RIM - 0.5 * BORDER - 0.1))
-    boss(sheet, (wide, 0.12 + 0.5 * LOW), 0.85)
+    boss(sheet, (wide, top - RIM - 0.5 * BORDER - 0.1), 0.62)
+    boss(sheet, (wide, 0.12 + 0.5 * LOW), 0.55)
     size = np.array((2 * wide, tall))
     kept = {"uv": (np.stack((u, v), -1) + (wide, 0.0)) / size}
     said = {}
     if crest:
         made = crests.CRESTS[crest](step=step)
-        low = top - RIM - BORDER - 0.9 - made.tall
+        low = top - CREST_UNDER - made.tall
         corner = (wide - 0.5 * made.wide, low)
         bedded(sheet, made, corner, np.random.default_rng(SEEDS["wear"] + seed))
         # the crest: its coarse form is real geometry, its fine form stays in the height

@@ -7,8 +7,9 @@ the empire tree's resolve bonus, rolled once when the dungeon is made: a
 labelled judgement of the coordinating session under that decision.
 
 A Quest dungeon's floor ranges are deeper than an ordinary one's on the same
-tier (an Outpost's 20 to 30 against 5 to 10 since issue #2749), so its timer is
-longer.
+tier (an Outpost's 10 to 12 against 3 to 5 since 2027-01-01), so its timer is
+longer. A Pillar's are 15 floors against an Outpost's 10 to 12, which the
+variation of the timer covers, so the two are compared on average.
 
 EVERY CASE HAS A CONTROL: an ordinary dungeon under the same rule, a shallower
 Quest dungeon, or the same seed without the tree.
@@ -73,19 +74,21 @@ def test_a_quest_timer_is_the_ordinary_formula_on_its_own_depth() -> None:
 
 
 def test_a_deeper_quest_dungeon_waits_longer() -> None:
-    """A Pillar's Quest dungeon (50 to 70 floors) always outwaits an Outpost's
-    (20 to 30). Under the flat timer both were 25 days, which is the control."""
+    """A Pillar's Quest dungeon (15 floors) outwaits an Outpost's (10 to 12)
+    on average. Under the flat timer both were 25 days, which is
+    the control."""
     outpost, pillar = [], []
     for seed in SEEDS:
         sim = simulation(seed)
         outpost.append(sim._make_dungeon(
             DungeonType.QUEST, a_city(sim, CityTier.OUTPOST)).resolve_max)
+        sim = simulation(seed)
         pillar.append(sim._make_dungeon(
             DungeonType.QUEST, a_city(sim, CityTier.PILLAR)).resolve_max)
 
-    assert min(pillar) > max(outpost), (
-        f"a Pillar's Quest timers {min(pillar)} to {max(pillar)} overlap an "
-        f"Outpost's {min(outpost)} to {max(outpost)}")
+    assert sum(pillar) / len(pillar) > sum(outpost) / len(outpost) + 3, (
+        f"a Pillar's Quest timers {pillar} do not outwait an Outpost's "
+        f"{outpost} on average")
     assert len(set(outpost)) > 1, "every Outpost Quest timer is the same figure"
 
 

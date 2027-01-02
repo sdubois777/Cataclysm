@@ -399,7 +399,7 @@ void ACataclysmEnemyCharacter::HandleDeath()
 		// AND WHAT THE CITY THE DUNGEON STANDS ON GIVES (issue #2781): its Treasurer and Artisan upgrades, none for a
 		// fallen city (X1). The magic find adds and the loot quantity multiplies here, before anything rolls (X2, X3);
 		// the materials, the gold and the experience take theirs below. Asking draws nothing.
-		const FCataclysmCityDungeonRewards CityRewards = ACataclysmDungeonGameMode::CityRewardsIn(World);
+		FCataclysmCityDungeonRewards CityRewards = ACataclysmDungeonGameMode::CityRewardsIn(World);
 		MagicFind += CityRewards.MagicFindIncreased;
 		LootQuantity *= CityRewards.LootMore;
 
@@ -420,22 +420,34 @@ void ACataclysmEnemyCharacter::HandleDeath()
 			static_cast<int32>(World->GetTimeSeconds() * 1000.0f)));
 
 		// THE EMPIRE UPGRADE TREE'S DROP RULES FOR THIS FLOOR, none outside a dungeon of the empire. Issue #2741 slice 5b:
-		// Scavenger's chance reaches the kill's own materials below; the other three are rolled after the gold. Asked
+		// Scavenger's chance reaches the kill's own materials below; the other two are rolled after the gold. Asked
 		// before the paying branch and drawing nothing from the stream, so a kill that pays nothing is as it was.
 		const FCataclysmEmpireTreeDropRules TreeDrops = ACataclysmDungeonGameMode::EmpireTreeDropRulesIn(World);
 
 		// AND THE MAGIC FIND THE GOLD HELD GIVES (issue #2741 slice 6c, B6): Venture Capital's.
 		MagicFind += TreeDrops.MagicFindFromGold;
 
+		// AND HOW MUCH MORE LOOT AND EXPERIENCE THE TREE'S NODES OF 2027-01-01 MAKE AN ENEMY WORTH: Quality over Quantity,
+		// Architect of Greed and Lessons of War. LOOT IS ALL AN ENEMY LEAVES, its gold too. The experience goes with the
+		// city's, which is "more" as these are.
+		LootQuantity *= TreeDrops.LootMore;
+		CityRewards.ExperienceMore *= ACataclysmDungeonGameMode::EnemyExperienceTimesIn(World, ModifierRows.Num());
+
+		// AND WHAT A BOSS IS WORTH BY THE HIGH ROLLER, all of it, and by THE COLLECTOR'S DECREE, its items. 2027-01-01.
+		const ACataclysmDungeonGameMode::FBossPay BossPay =
+			bPays ? ACataclysmDungeonGameMode::BossPayIn(World, *this) : ACataclysmDungeonGameMode::FBossPay();
+		const bool bDropsAnything = bPays && BossPay.Times > 0;
+		LootQuantity *= static_cast<float>(FMath::Max(1, BossPay.Times) * BossPay.ItemsTimes);
+
 		// THE LOOT FACTOR, ON THE LOOT QUANTITY (so the gear, the materials, the tree's extra drops and the gems) AND ON
 		// THE GOLD MULTIPLIER (the tree's times the city's), in one function a test can call: issue #2824, slice c.
 		const FCataclysmPowerGapKillLoot KillLoot = FCataclysmPowerGapRule::KillLootFor(
-			LootQuantity, TreeDrops.GoldMultiplier * CityRewards.GoldMore, GapRewards);
+			LootQuantity, TreeDrops.GoldMultiplier * CityRewards.GoldMore * TreeDrops.LootMore * BossPay.Times, GapRewards);
 		LootQuantity = KillLoot.LootQuantity;
 
 		// THE RUNG IT PAYS AS, which is its own unless a subclass says otherwise, and its random gear as that rung's
 		// unless a subclass gives a count; then what it wore. Issue #1308; see `RarityStepItPaysAs`.
-		if (bPays)
+		if (bDropsAnything)
 		{
 			UCataclysmDropSpawner::SpawnDropsFor(
 				World, RarityStepItPaysAs(), MagicFind, LootQuantity, GetActorLocation(),
@@ -462,7 +474,7 @@ void ACataclysmEnemyCharacter::HandleDeath()
 			// AND THE TREE'S EXTRA DROPS AFTER THE GOLD, so every draw above is as it was, and a kill with none of the
 			// nodes bought draws nothing more. At the rung it pays as, as everything above is. Issue #2741 slice 5b.
 			static_assert(UCataclysmDropSpawner::FirstBossRarityStep == FirstBossRarityStep,
-						  "The High Roller's boss rungs are no longer the rungs IsBoss calls a boss");
+						  "A placed Boss's guaranteed items are no longer rolled at the first rung IsBoss calls a boss");
 			UCataclysmDropSpawner::SpawnTheTreesExtraDropsFor(World, RarityStepItPaysAs(), MagicFind, LootQuantity,
 															  GetActorLocation(), Stream, TreeDrops,
 															  /*bMarked=*/bRaisedByARule);
@@ -478,9 +490,16 @@ void ACataclysmEnemyCharacter::HandleDeath()
 			// (Recommended)". One piece whatever the loot quantity or the gap rule's loot factor: the owner said "always".
 			static_assert(UCataclysmDropSpawner::CataclysmBossRarityStep == ACataclysmDungeonGameMode::CataclysmBossRung,
 						  "The Cataclysm Boss's piece is no longer dropped at the rung the Gatekeeper is placed at");
-			UCataclysmDropSpawner::SpawnTheCataclysmBossesPieceFor(World, RarityStepItPaysAs(), MagicFind,
-																   GetActorLocation(), Stream,
-																   /*bMarked=*/bRaisedByARule);
+			// TWO UNDER THE COLLECTOR'S DECREE, whose last boss it is.
+			for (int32 Piece = 0; Piece < BossPay.ItemsTimes; ++Piece)
+			{
+				UCataclysmDropSpawner::SpawnTheCataclysmBossesPieceFor(World, RarityStepItPaysAs(), MagicFind,
+																	   GetActorLocation(), Stream,
+																	   /*bMarked=*/bRaisedByARule);
+			}
+
+			// AND MARKED PREY'S TWO MORE ITEMS, from a stream of the floor's. 2027-01-01.
+			ACataclysmDungeonGameMode::DropTheMarkedPreysItemsIn(World, *this, MagicFind, LootQuantity);
 		}
 
 		// AND THE EXPERIENCE, which is this creature's Enemy Score. Issue #926.
@@ -517,15 +536,15 @@ void ACataclysmEnemyCharacter::HandleDeath()
 				// below follows it (ruling 1). THEN THE POWER SCORE GAP'S FACTOR, rounded to a whole point (issue #2824,
 				// slice c), and the skills' share follows that too.
 				State->GrantExperience(State->ExperienceAfterGain(GapRewards.ExperienceFrom(CityRewards.ExperienceFrom(
-					UCataclysmEnemyScore::ScoreFor(UCataclysmEnemyScore::FloorIn(World), RarityStepItPaysAs())))));
+					UCataclysmEnemyScore::ExperienceForAKill(UCataclysmEnemyScore::FloorIn(World), RarityStepItPaysAs())))));
 
 				// AND THE SAME EXPERIENCE TO THE SKILLS THAT HURT IT, by the share of its health each removed. Issue
 				// #2764, ruled 2026-11-19. The character's own grant above is unchanged. AND A QUARTER OF IT TO EACH SKILL
 				// IN EFFECT THAT HURT IT NOT AT ALL -- an aura switched on, or a skill used in the last ten seconds (issue
 				// #3030) -- so a creature the basic attack alone killed still pays the aura that was on.
 				State->GrantSkillExperience(State->ExperienceAfterGain(GapRewards.ExperienceFrom(CityRewards.ExperienceFrom(
-												UCataclysmEnemyScore::ScoreFor(UCataclysmEnemyScore::FloorIn(World),
-																			   RarityStepItPaysAs())))),
+												UCataclysmEnemyScore::ExperienceForAKill(UCataclysmEnemyScore::FloorIn(World),
+																						 RarityStepItPaysAs())))),
 											HealthRemovedBySkill, MaxHealthForTheSkillSplit());
 			}
 
@@ -647,7 +666,9 @@ void ACataclysmEnemyCharacter::HandleDeath()
 
 	// WHAT DYING LOOKS LIKE, AND HOW LONG THE BODY IS KEPT FOR IT. Before
 	// issue #522 a creature played nothing and was gone within a frame.
-	CorpseSeconds = PlayDeathAnimation();
+	// LONGER FOR ONE THAT IS TO RISE AGAIN WHERE IT FELL (Endless Ranks, 2027-01-01), whichever of the two came first: the
+	// death is told to the floor's rules before this or after it.
+	CorpseSeconds = FMath::Max(PlayDeathAnimation(), BodyKeptForSeconds);
 
 	if (UWorld* World = GetWorld())
 	{
@@ -659,13 +680,15 @@ void ACataclysmEnemyCharacter::HandleDeath()
 
 		if (CorpseSeconds > 0.0f)
 		{
-			// THE BODY OUTLIVES THE KILLING BLOW BY EXACTLY ITS CLIP. Removing
+			// BUT FOR ONE THAT LIES ON (`LiesDeadSeconds`).
+			CorpseSeconds += LiesDeadSeconds();
+			// THE BODY OUTLIVES THE KILLING BLOW BY ITS CLIP, and one that lies on by
+			// `LiesDeadSeconds` more (added just above). Removing
 			// it any earlier would cut the animation off part way through,
 			// and keeping it any longer is a design decision about corpses
 			// that has not been made. UCataclysmEnemyDeath::CorpseSecondsFor
 			// is where it would be made.
-			FTimerHandle Handle;
-			World->GetTimerManager().SetTimer(Handle, Removal, CorpseSeconds,
+			World->GetTimerManager().SetTimer(CorpseRemoval, Removal, CorpseSeconds,
 										  /*bLoop=*/false);
 		}
 		else
@@ -674,9 +697,64 @@ void ACataclysmEnemyCharacter::HandleDeath()
 			// goes on the next tick, which is what every creature did before
 			// this. It is stated rather than left as an accident: five of the
 			// seven vertical slice creatures reach it every time they die.
-			World->GetTimerManager().SetTimerForNextTick(Removal);
+			CorpseRemoval = World->GetTimerManager().SetTimerForNextTick(Removal);
 		}
 	}
+}
+
+void ACataclysmEnemyCharacter::KeepTheBodyFor(float Seconds)
+{
+	BodyKeptForSeconds = FMath::Max(BodyKeptForSeconds, Seconds);
+	UWorld* World = GetWorld();
+	if (!World || !CorpseRemoval.IsValid())
+	{
+		return; // ITS DEATH IS NOT OVER YET, and reads the figure when it is (`HandleDeath`).
+	}
+	CorpseSeconds = FMath::Max(CorpseSeconds, BodyKeptForSeconds);
+	World->GetTimerManager().ClearTimer(CorpseRemoval);
+	World->GetTimerManager().SetTimer(CorpseRemoval, FTimerDelegate::CreateWeakLambda(this, [this]() { Destroy(); }),
+									  CorpseSeconds, /*bLoop=*/false);
+}
+
+float ACataclysmEnemyCharacter::FallSeconds() const
+{
+	return DiedWith ? DiedWith->GetPlayLength() : 0.0f;
+}
+
+void ACataclysmEnemyCharacter::GetUpAgain(float Seconds, int32 ToRung)
+{
+	USkeletalMeshComponent* const Body = GetMesh();
+	UWorld* const World = GetWorld();
+	if (!Body || !World || Seconds <= 0.0f)
+	{
+		return;
+	}
+	if (DiedWith && DiedWith->GetPlayLength() > 0.0f)
+	{
+		// FROM THE POSE IT LIES IN BACK TO THE ONE IT WAS HIT IN. Through the one helper, as its fall was.
+		UCataclysmCreatureAnimInstance::PlayLoop(Body, DiedWith, /*bLooping=*/false,
+												 /*PlayRate=*/-DiedWith->GetPlayLength() / Seconds,
+												 /*StartSeconds=*/DiedWith->GetPlayLength());
+	}
+
+	// AND IT GROWS WHILE IT DOES. THE BODY'S OWN SIZE, from its feet, and not the actor's: the actor is about to be replaced.
+	const UDataTable* const Rarities = UCataclysmEnemyRarity::LoadEnemyRarityTable();
+	const float Was = FMath::Min(MostBodyScale(), UCataclysmEnemyRarity::BodyScaleForStep(Rarities, RarityStep));
+	const float Becomes = FMath::Min(MostBodyScale(), UCataclysmEnemyRarity::BodyScaleForStep(Rarities, ToRung));
+	if (Was <= 0.0f || Becomes <= Was)
+	{
+		return;
+	}
+	const FVector AtFirst = Body->GetRelativeScale3D();
+	const double From = World->GetTimeSeconds();
+	FTimerHandle Grows;
+	World->GetTimerManager().SetTimer(Grows, FTimerDelegate::CreateWeakLambda(this,
+		[this, AtFirst, From, Seconds, Times = Becomes / Was]()
+		{
+			const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : From;
+			const float Share = FMath::Clamp(static_cast<float>((Now - From) / Seconds), 0.0f, 1.0f);
+			GetMesh()->SetRelativeScale3D(AtFirst * FMath::Lerp(1.0f, Times, FMath::SmoothStep(0.0f, 1.0f, Share)));
+		}), GrowsEverySeconds, /*bLoop=*/true);
 }
 
 FString ACataclysmEnemyCharacter::ClipPathIn(const TCHAR* Folder,
@@ -1941,6 +2019,19 @@ bool ACataclysmEnemyCharacter::NoteDamageCutsIfChanged()
 
 void ACataclysmEnemyCharacter::BeginPhaseChange(int32 FromPhase, int32 ToPhase)
 {
+	if (!GetWorld())
+	{
+		return;
+	}
+	if (!ItsPhaseChangeBeginsWithItsClip())
+	{
+		StartThePhaseChangesClock(FromPhase, ToPhase);
+	}
+	PlayPhaseChangeClip(PhaseChangeLengthSeconds());
+}
+
+void ACataclysmEnemyCharacter::StartThePhaseChangesClock(int32 FromPhase, int32 ToPhase)
+{
 	const UWorld* World = GetWorld();
 	if (!World)
 	{
@@ -1954,7 +2045,6 @@ void ACataclysmEnemyCharacter::BeginPhaseChange(int32 FromPhase, int32 ToPhase)
 			 "nothing new."),
 		*GetNameSafe(this), FromPhase, ToPhase, Length,
 		(1.0f - PhaseChangeDamageTakenShare) * 100.0f);
-	PlayPhaseChangeClip(Length);
 }
 
 bool ACataclysmEnemyCharacter::IsChangingPhase() const
@@ -3946,7 +4036,7 @@ void ACataclysmEnemyCharacter::BeginPlay()
 		DesignedWalkSpeedCmPerSecond = Movement->MaxWalkSpeed;
 	}
 
-	FCataclysmEnemyVisuals::LoadAhead(ArchetypeRow);
+	FCataclysmEnemyVisuals::LoadAhead(EffectsRow());
 
 	// NOBODY APPEARS OVER A TOWN'S DEPTH, whatever calls it there: an Imp a Gatekeeper calls to a random point, a pyre
 	// raised beside a player, and whatever is added later. It begins on the nearest ground (2026-12-23).

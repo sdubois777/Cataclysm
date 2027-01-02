@@ -324,9 +324,15 @@ FString UCataclysmEmpireMapLayout::CityDetailDungeonLine(const UCataclysmEmpireR
 	if (Dungeon->IsARift())
 	{
 		const int32 Sends = Run->DaysUntilRiftSends(DungeonId);
-		return FString::Printf(TEXT("Infernal Rift of %d floors, %s, %.0f days left, sends a dungeon in %d day%s"),
-							   Dungeon->Floors, *Walk, Run->Clock->DaysUntilResolveFor(DungeonId), Sends,
-							   Sends == 1 ? TEXT("") : TEXT("s"));
+		return FString::Printf(TEXT("Infernal Rift of %d floors, %s, %s left, sends a dungeon in %s"), Dungeon->Floors, *Walk,
+							   *DaysLeftShown(Run, DungeonId), *DaysShown(static_cast<float>(Sends)));
+	}
+
+	// WAR'S SIEGE SAYS WHAT WAITS ON ITS EIGHT FLOORS, since 2027-01-01. Its sub-type is not named twice: every one is a Siege.
+	if (Dungeon->IsTheSiege())
+	{
+		return FString::Printf(TEXT("Siege Quest dungeon of %d floors: the army, the siege weapons, their commander, %s, %s left"),
+							   Dungeon->Floors, *Walk, *DaysLeftShown(Run, DungeonId));
 	}
 
 	// AN ABOMINATION LAIR IS NAMED AS ONE, WITH HOW STRONG ITS ABOMINATION IS, since issue #51 slice B5: "Abomination
@@ -334,8 +340,8 @@ FString UCataclysmEmpireMapLayout::CityDetailDungeonLine(const UCataclysmEmpireR
 	// killed)". Its sub-type is not named: every lair is a Horde.
 	if (Dungeon->IsALair())
 	{
-		return FString::Printf(TEXT("Abomination lair of %d floors, %s, %.0f days left, %s"),
-							   Dungeon->Floors, *Walk, Run->Clock->DaysUntilResolveFor(DungeonId),
+		return FString::Printf(TEXT("Abomination lair of %d floors, %s, %s left, %s"),
+							   Dungeon->Floors, *Walk, *DaysLeftShown(Run, DungeonId),
 							   *AbominationPartFor(Run, DungeonId));
 	}
 
@@ -358,16 +364,27 @@ FString UCataclysmEmpireMapLayout::CityDetailDungeonLine(const UCataclysmEmpireR
 	const FString Then = Adds > 0
 		? FString::Printf(TEXT(", then it adds %d Void stack%s"), Adds, Adds == 1 ? TEXT("") : TEXT("s"))
 		: FString();
-	return FString::Printf(TEXT("%s of %d floors, %s, %.0f days left%s"), *FString::Join(Words, TEXT(" ")), Dungeon->Floors,
-						   *Walk, Run->Clock->DaysUntilResolveFor(DungeonId), *Then);
+	return FString::Printf(TEXT("%s of %d floors, %s, %s left%s"), *FString::Join(Words, TEXT(" ")), Dungeon->Floors,
+						   *Walk, *DaysLeftShown(Run, DungeonId), *Then);
 }
 
 FString UCataclysmEmpireMapLayout::WalkDaysShown(float Days)
 {
-	// WHOLE DAYS ONLY, the owner, 2026-12-21: "you can't have .x of a day". The run's figure is whole already
-	// (`UCataclysmEmpireRun::EffectiveWalkDaysFor`); this rounds the same way, so no caller can put a fraction on screen.
+	return TEXT("walk ") + DaysShown(Days);
+}
+
+FString UCataclysmEmpireMapLayout::DaysShown(float Days)
+{
+	// WHOLE DAYS ONLY, the owner, 2026-12-21: "you can't have .x of a day". Every figure that comes here is whole already
+	// (`UCataclysmEmpireRun::EffectiveWalkDaysFor`, a dungeon's timer); this rounds, so no caller can put a fraction on
+	// the screen.
 	const int64 Whole = FMath::RoundToInt64(static_cast<double>(UCataclysmDayClock::WholeDays(Days)));
-	return FString::Printf(TEXT("walk %lld day%s"), Whole, Whole == 1 ? TEXT("") : TEXT("s"));
+	return FString::Printf(TEXT("%lld day%s"), Whole, Whole == 1 ? TEXT("") : TEXT("s"));
+}
+
+FString UCataclysmEmpireMapLayout::DaysLeftShown(const UCataclysmEmpireRun* Run, int32 DungeonId)
+{
+	return Run != nullptr && Run->Clock != nullptr ? DaysShown(Run->Clock->DaysUntilResolveFor(DungeonId)) : FString();
 }
 
 FString UCataclysmEmpireMapLayout::AbominationPartFor(const UCataclysmEmpireRun* Run, int32 DungeonId)
@@ -1105,6 +1122,11 @@ FString UCataclysmEmpireMapLayout::ArenaBossLine(const UCataclysmEmpireRun* Run,
 		&& (FCataclysmArenaBossStrength::Calls(Default->EnemyAbilities()) || Default->TakesHordeAsMoreOfItsOwn());
 	// THE DEATH BOSS, whose Horde raises headstones and Risen and not a call (2026-12-11).
 	const bool bHeadstones = Cast<ACataclysmGraveGatekeeperCharacter>(Default) != nullptr;
+	if (bHeadstones)
+	{
+		// AS LARGE AS IT GETS, whatever was killed in the lairs, so the player does not count them against this fight.
+		Name += TEXT(" in its full form");
+	}
 	// THE WARLORD, whose Horde plants Siege Standards at each Reforged (slice L3 of the War boss, ruling U13).
 	const bool bStandards = Cast<ACataclysmWarlordCharacter>(Default) != nullptr;
 

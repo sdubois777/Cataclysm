@@ -8,6 +8,9 @@ The coordinating session ruled on 2026-10-29 that the minimum is the spec's
 shallow end, the deep end is not used for a Fallen City, and the Pillar's 80 is
 the spec's, since the design gives the Pillar none.
 
+SINCE 2027-01-01 THERE IS A MOST AS WELL: the least is 8 / 12 / 16 and the most 10 / 15 / 20 floors for an Outpost, a
+Bulwark and a Sanctuary, the two ends of the spec row, because three times as many dungeons now stand on a city.
+
 THE CONTROL is a Basic dungeon made the same way on the same board, whose depth
 is still a roll inside its own spec range.
 """
@@ -47,23 +50,33 @@ def fallen_city_on(sim: Simulation, city):
 def test_a_city_carrying_more_than_the_minimum_is_that_deep():
     sim = board()
     city = a_city(sim, CityTier.OUTPOST)
-    for _ in range(50):
+    for _ in range(9):
         sim._make_dungeon(DungeonType.BASIC, city)
     sim._fall(city)
     fallen = fallen_city_on(sim, city)
-    assert fallen.floors == 50, (
-        f"a city that fell carrying 50 dungeons became a {fallen.floors}-floor "
+    assert fallen.floors == 9, (
+        f"a city that fell carrying 9 dungeons became a {fallen.floors}-floor "
         "Fallen City. The design: floor count equals the dungeons that were in "
         "the city when it fell. Issue #1341.")
-    assert fallen.tree_floors == 0
 
 
-@pytest.mark.parametrize("tier, least", [(CityTier.OUTPOST, 20),
-                                         (CityTier.BULWARK, 40),
-                                         (CityTier.SANCTUARY, 60)])
+@pytest.mark.parametrize("tier, most", [(CityTier.OUTPOST, 10), (CityTier.BULWARK, 15), (CityTier.SANCTUARY, 20)])
+def test_a_crowded_city_is_no_deeper_than_the_most(tier, most):
+    sim = board()
+    city = a_city(sim, tier)
+    assert sim.cfg.spec(DungeonType.FALLEN_CITY, tier).floors[1] == most
+    for _ in range(40):
+        sim._make_dungeon(DungeonType.BASIC, city)
+    sim._fall(city)
+    assert fallen_city_on(sim, city).floors == most
+
+
+@pytest.mark.parametrize("tier, least", [(CityTier.OUTPOST, 8),
+                                         (CityTier.BULWARK, 12),
+                                         (CityTier.SANCTUARY, 16)])
 def test_a_quiet_city_is_the_designs_minimum(tier, least):
     """Three dungeons is under every minimum, so each size gives its own: the
-    design's 20 / 40 / 60, which are the spec rows' shallow ends."""
+    design's 8 / 12 / 16, which are the spec rows' shallow ends."""
     sim = board()
     city = a_city(sim, tier)
     assert sim.cfg.spec(DungeonType.FALLEN_CITY, tier).floors[0] == least
@@ -75,20 +88,18 @@ def test_a_quiet_city_is_the_designs_minimum(tier, least):
 
 def test_a_quest_dungeon_and_the_walked_dungeon_are_not_counted():
     """A Quest dungeon moves away rather than being absorbed, and the one being
-    walked stays; neither is in the count, as in the game. 40 ordinary dungeons
-    stand beside them, so a count that included either would read 41 or 42.
-    Both counts are above the Outpost's rolled range of 20 to 35, so a roll
-    cannot pass this by landing on the right number."""
+    walked stays; neither is in the count, as in the game. 8 ordinary dungeons
+    stand beside them, so a count that included either would read 9 or 10."""
     sim = board()
     city = next(c for c in sim.empire.cities.values()
                 if c.tier is CityTier.OUTPOST and not c.fallen
                 and sim.empire.adjacent_exposed_cities(c))
-    for _ in range(40):
+    for _ in range(8):
         sim._make_dungeon(DungeonType.BASIC, city)
     sim._make_dungeon(DungeonType.QUEST, city)
     sim.current = sim._make_dungeon(DungeonType.BASIC, city)
     sim._fall(city)
-    assert fallen_city_on(sim, city).floors == 40
+    assert fallen_city_on(sim, city).floors == 8
 
 
 def test_control_a_basic_dungeon_still_rolls_inside_its_range():

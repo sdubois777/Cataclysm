@@ -157,9 +157,7 @@ protected:
 	virtual bool ChangesItsLoopUnderAClip() const override { return true; }
 
 private:
-	bool FightsSomebody() const;
 	void StepTheEyes(float DeltaSeconds);
-	void StepTheCamera();
 	void DismissItsMarkers();
 	void EndItsEyes();
 	void StepItsShoulders(float DeltaSeconds);

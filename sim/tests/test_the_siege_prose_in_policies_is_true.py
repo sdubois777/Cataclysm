@@ -30,10 +30,11 @@ on either side of a boundary at random. (This said 45% at 12 days and 50% at 13
 until issue #1389, figures from when the stated median was 13.) A guard demanding an exact median would fail on an unrelated
 change to the random stream and teach the next reader to widen it until it
 stopped complaining. So this measures, allows one day, and separately checks
-that the distribution really is flat enough to deserve that. THE PILLAR AND,
-SINCE 2026-11-19, THE SANCTUARY ARE ALLOWED MORE, each by a tolerance measured
-from how few dungeons these campaigns put there: `PILLAR_TOLERANCE_DAYS` and
-`SANCTUARY_TOLERANCE_DAYS`.
+that the distribution really is flat enough to deserve that. THE PILLAR IS
+ALLOWED MORE, by a tolerance measured from how few dungeons these campaigns put
+there: `PILLAR_TOLERANCE_DAYS`. The Sanctuary and the Bulwark had one of their
+own (six and five days) until 2027-01-01, when short dungeons put enough of them
+there and closed the hole between a Rift's four days and an ordinary walk.
 
 WHAT IS EXACT HERE, AND IS ASSERTED EXACTLY. That a Pillar Siege can never be
 answered. A surge cannot target the Pillar, so the only dungeons that spawn
@@ -129,8 +130,7 @@ REPORT_SETTINGS = dict(
 #: over ten disjoint blocks of this size the median never strayed more than one
 #: day from the 10,000-campaign answer on an Outpost, a Bulwark or a Sanctuary.
 #: THAT HELD UNTIL DEMONIC FOLLOWED THE FRONT LINE (2026-11-19, issue #2749),
-#: and no longer holds for the Bulwark or the Sanctuary: see the last paragraph
-#: and `SANCTUARY_TOLERANCE_DAYS`.
+#: and did not hold for the Bulwark or the Sanctuary until 2027-01-01.
 #: It was 200 until issue #1432: with a city's fall no longer firing a surge
 #: inside the minimum gap, 200 campaigns made 17,509 dungeons, under the
 #: 20,000 the `made` fixture demands. Ten blocks of 250 on 2026-09-16 made
@@ -172,6 +172,10 @@ REPORT_SETTINGS = dict(
 #: (seeds 0 to 3199) the Bulwark's ran 13 to 16. THE REASON IS A HOLE IN ITS WALKS: 39% are a Rift's four days, only 9%
 #: lie between 8 and 14, and the median sits at the upper edge of that hole, so a sample with a few more Rifts lands days
 #: lower. The one day allowed is kept and the sample doubled instead, over which the Bulwark gives 15.
+#:
+#: SINCE 2027-01-01, with short dungeons: ten disjoint blocks of 640 (seeds 0 to 6399) gave 4 for the Outpost and 8 for
+#: the Bulwark in every block, 12 or 13 for the Sanctuary and 122 to 126 for the Pillar, against a 10,000-campaign
+#: answer of 4 / 8 / 13 / 125.
 CAMPAIGNS = 640
 
 #: How far a measured median may sit from the stated one. See the module
@@ -188,29 +192,9 @@ WALK_TOLERANCE_DAYS = 1
 #: rather than what was convenient.
 PILLAR_TOLERANCE_DAYS = 4
 
-#: The Sanctuary's own tolerance, since Demonic follows the front line
-#: (2026-11-19, issue #2749). That change moved most Sanctuary dungeons off the
-#: map, 8,625 to 1,106 in 10,000 campaigns, so this file's 320 campaigns hold
-#: 19 to 51 of them and their median ran 37.5 to 46 over ten disjoint blocks
-#: (seeds 0 to 3199) against a 10,000-campaign answer of 40. Six is the largest
-#: of those gaps, measured, as the Pillar's four is; the coordinating session
-#: ruled it that day, following the Pillar's precedent. It is not widened to
-#: hide a change: the 10,000-campaign figure the prose states moved from 35 to
-#: 40 and the prose says so.
-SANCTUARY_TOLERANCE_DAYS = 6
-
-#: The Bulwark's own tolerance, since every surge brings a Quest dungeon
-#: (2026-12-30). 48.97% of its walks are now a Rift's four days, none are 5 to 7
-#: and few are 8 or 9, so the median sits in that hole. Ten disjoint blocks of
-#: 640 (seeds 0 to 6399) gave 10, 4, 8, 8, 9, 10, 9, 9, 10 and 9 against a
-#: 10,000-campaign answer of 9. Five is the largest of those gaps, measured, as
-#: the Pillar's four and the Sanctuary's six are. The seeds this file reads give
-#: 10. This session's judgement, following those two.
-BULWARK_TOLERANCE_DAYS = 5
-
 #: The tolerance each size is held to.
-TOLERANCE_DAYS = {CityTier.OUTPOST: WALK_TOLERANCE_DAYS, CityTier.BULWARK: BULWARK_TOLERANCE_DAYS,
-                  CityTier.SANCTUARY: SANCTUARY_TOLERANCE_DAYS, CityTier.PILLAR: PILLAR_TOLERANCE_DAYS}
+TOLERANCE_DAYS = {CityTier.OUTPOST: WALK_TOLERANCE_DAYS, CityTier.BULWARK: WALK_TOLERANCE_DAYS,
+                  CityTier.SANCTUARY: WALK_TOLERANCE_DAYS, CityTier.PILLAR: PILLAR_TOLERANCE_DAYS}
 
 
 def report_config() -> TuningConfig:
@@ -282,8 +266,8 @@ class _Recording(Simulation):
         self._log = [] if log is None else log
         super().__init__(cfg, seed=seed)
 
-    def _make_dungeon(self, dtype, city, floors_mult: float = 1.0):
-        d = super()._make_dungeon(dtype, city, floors_mult=floors_mult)
+    def _make_dungeon(self, dtype, city):
+        d = super()._make_dungeon(dtype, city)
         self._log.append((city.tier, dtype, d.subtype, d.run_days))
         return d
 
@@ -472,11 +456,10 @@ class TestTheMedianWalkTheProseStates:
             "there makes the median a stable number, and the one-day tolerance "
             "should then tighten rather than this limit widen. Issue #1389.")
         says(DOC_URGENCY,
-             "46.99% of Outpost dungeons walk in 8 days or fewer and 55.83% in "
-             "9 or fewer",
+             "27.42% of Outpost dungeons walk in 3 days or fewer, 58.35% in 4 "
+             "or fewer",
              "Those are the shares from the 10,000-campaign measurement of "
-             "2026-11-19, with an Outpost's ordinary dungeons 5 to 10 floors "
-             "and Demonic following the front line.")
+             "2027-01-01, with an Outpost's ordinary dungeons 3 to 5 floors.")
 
     def test_a_spike_on_the_median_day_is_what_the_check_rejects(self):
         """THE CONTROL. The same helper over walk lists built by hand: a flat
@@ -593,7 +576,8 @@ STATED_MIX = re.compile(
 #: give 46.19% Basic and 49.28% Quest against 50.38% and 45.24% over all 10,000;
 #: the disjoint blocks were not re-measured. SINCE WAR LEFT THE BUILT CATACLYSMS
 #: THE SAME DAY no Quest dungeon is a Siege at tier 1, and seeds 0 to 319 give
-#: 94.63% Basic against 94.89% over all 10,000.
+#: 94.63% Basic against 94.89% over all 10,000. With the short dungeons of 2027-01-01, ten disjoint blocks of 640 gave
+#: 97.8% to 98.5% Basic against 98.17% over all 10,000.
 SHARE_TOLERANCE_POINTS = 7.0
 
 
@@ -746,7 +730,8 @@ class TestTheCopiesOfTheMedianWalk:
                  15: "fifteen", 16: "sixteen", 17: "seventeen",
                  18: "eighteen", 19: "nineteen", 20: "twenty",
                  21: "twenty-one", 22: "twenty-two", 23: "twenty-three",
-                 24: "twenty-four", 30: "thirty", 51: "fifty-one"}
+                 24: "twenty-four", 30: "thirty", 31: "thirty-one",
+                 42: "forty-two", 51: "fifty-one"}
         missing = [day for day in slack if day not in words]
         assert not missing, (
             f"the slack is now {slack} days and this check can only spell "

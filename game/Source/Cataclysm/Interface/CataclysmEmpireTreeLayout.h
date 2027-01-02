@@ -157,13 +157,6 @@ public:
 	static FString NodeDetail(const FCataclysmEmpireTreeNodeRow& Row, int32 Points, int32 ChosenOption,
 							  const FString& Refusal, int32 ExtraOption = 0, const FString& ExtraGranter = FString());
 
-	/**
-	 * " A Cow Level keeps its floors." for a node that lowers a dungeon's floors by `EffectTable`, nothing for any other:
-	 * the screen says it where the player buys fewer floors. The owner, 2026-12-27: "Cow levels aren't supposed to let you
-	 * reduce the number of floors".
-	 */
-	static FString CowLevelNote(const UDataTable* EffectTable, FName Node);
-
 	/** What one of a centre capstone's options says in the list: "2  The Delver", "(chosen)" after the one taken,
 	 *  "(taken with Imperial Prowess)" after the extra one (`TakenWith`, issue #2741 slice 8), and "waits on ..." after
 	 *  one that waits on a system. */

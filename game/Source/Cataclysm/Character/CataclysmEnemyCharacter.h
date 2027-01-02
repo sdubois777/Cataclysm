@@ -424,6 +424,9 @@ public:
 	 */
 	virtual FName FiguresRow() const { return ArchetypeRow; }
 
+	/** Whose rows of `FCataclysmEnemyVisuals` it is drawn with: its own, unless it is another creature with that one's numbers. */
+	virtual FName EffectsRow() const { return ArchetypeRow; }
+
 	// WHICH ROWS OF `game/Data/EnemyModifiers.csv` THIS CREATURE CARRIES IS `ModifierRows`, ON
 	// `ACataclysmCharacterBase` SINCE ISSUE #2899, so a player can carry one as well. THE DESIGN GIVES A
 	// CREATURE ONE PER RUNG ABOVE COMMON, up to five for a Cataclysm Boss. `SetRarityStep` tops the list up to the
@@ -1423,6 +1426,10 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	float CorpseSeconds = 0.0f;
 
+	/** What removes the body, and how long a rule asked for it to lie (`KeepTheBodyFor`) before its fall had been played. */
+	FTimerHandle CorpseRemoval;
+	float BodyKeptForSeconds = 0.0f;
+
 	//~ Flinching when hit. Issue #745.
 	//
 	// WHAT WAS WRONG. A creature that was hit showed nothing: it kept walking, or kept standing, in the pose it was
@@ -2265,10 +2272,10 @@ public:
 	bool bIsAnAbomination = false;
 
 	/**
-	 * Whether this creature is an Abomination lair's Cursed Abomination: the Gatekeeper on the last wave of a Quest
-	 * dungeon Death sent. Issue #51 slice B5. It puts "Cursed Abomination" under the health bar, which tells it apart
+	 * Whether this creature is an Abomination lair's Cursed Abomination (`ACataclysmAbominationCharacter`): the boss on the
+	 * last wave of a Quest dungeon Death sent. Issue #51 slice B5. It puts "Cursed Abomination" under the health bar, which tells it apart
 	 * from Portal Unleashing's "Abomination" (`bIsAnAbomination`) and the Necromancer's vow (L5, the coordinating
-	 * session, 2026-11-25). A STAND-IN on the Gatekeeper until a Death creature exists (L4; issue #29). Set by
+	 * session, 2026-11-25). Set by
 	 * `ACataclysmDungeonGameMode::MakeTheCursedAbomination`, again on a load. Permanent.
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
@@ -2383,6 +2390,13 @@ public:
 	 * Demonic Guide's flag is. It says "Gorged N" under its bar.
 	 */
 	bool bSeeksDropsForTheFloorRule = false;
+
+	/**
+	 * Who eats this creature: the Cursed Abomination whose Feed has chosen it. WRITTEN BY THE EATER
+	 * (`ACataclysmAbominationCharacter`) AND READ BY THE BRAIN: it drops what it does and runs there. A stun, a fear or what
+	 * holds its feet keeps it where it is, as on any other way.
+	 */
+	TWeakObjectPtr<AActor> RunsToItsEater;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	int32 DropsEaten = 0;
 
@@ -2424,6 +2438,36 @@ public:
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	bool bRisenFromTheDead = false;
+
+	/** The empire tree's MARKED PREY: the one enemy of this floor the map marks, which drops two more items. Saved. */
+	bool bIsMarkedPrey = false;
+
+	/** The empire tree's ENDLESS RANKS has stood this one up, one rank higher: it pays, and does not rise again. Saved. */
+	bool bRoseOneRankHigher = false;
+
+	/** Whether this dead enemy is to rise by Endless Ranks, once it has been drawn
+	 *  (`ACataclysmDungeonGameMode::RisesAgain`); unset until its death asks. */
+	TOptional<bool> RisesByEndlessRanks;
+
+	/** What The High Roller and The Collector's Decree make this boss pay, once it has been drawn
+	 *  (`ACataclysmDungeonGameMode::BossPayOf`); unset until its death asks. */
+	TOptional<FIntPoint> BossPayDrawn;
+
+	/** Keeps this dead body where it lies for so long from now, whatever its fall lasts: for one that is to rise again. */
+	void KeepTheBodyFor(float Seconds);
+
+	/**
+	 * THE DEAD BODY GETS UP AGAIN: its own fall played backwards over `Seconds`, growing meanwhile to the size `ToRung` has,
+	 * so that the enemy that takes its place stands as it stands and is as large. Nothing else is seen of it. A body without
+	 * a fall of its own only grows.
+	 */
+	void GetUpAgain(float Seconds, int32 ToRung);
+
+	/** How long its fall lasts, once it is falling; nought for a body without one. */
+	float FallSeconds() const;
+
+	/** How often its size is written while it gets up: every picture, or nearly. */
+	static constexpr float GrowsEverySeconds = 0.016f;
 
 	/**
 	 * Whether a dungeon rule raised this creature mid-floor in answer to the player: the
@@ -2499,6 +2543,10 @@ public:
 
 	/** Its rule will let it wake within moments: it still sleeps by the rules and may begin to rise. Asked again each beat. */
 	virtual void BeginsToWake() {}
+
+	/** Whether it stood on an army's floor of War's siege at the start. Written once the floor is populated and by a load; the game mode counts them. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
+	bool bOfTheSiegesArmy = false;
 
 	/** Whether it came in a wave of a Hollow's seal. Written as it rises and by a load; the game mode counts them. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
@@ -3137,6 +3185,13 @@ protected:
 	 * creature, once however many thresholds one blow passed.
 	 */
 	void BeginPhaseChange(int32 FromPhase, int32 ToPhase);
+
+	/**
+	 * Whether a phase change that falls due may have to wait for its movement. Then `BeginPhaseChange` only asks for the clip, and
+	 * the class starts the clock with it (`StartThePhaseChangesClock`), so that what is seen is what protects it.
+	 */
+	virtual bool ItsPhaseChangeBeginsWithItsClip() const { return false; }
+	void StartThePhaseChangesClock(int32 FromPhase, int32 ToPhase);
 
 	/** Plays the clip a creature changes phase with, over `Seconds`. Nothing here; a class with art overrides it. */
 	virtual void PlayPhaseChangeClip(float Seconds) {}
@@ -3836,6 +3891,9 @@ private:
 	 * @return how long the body should be kept, or 0 when nothing was played
 	 */
 	float PlayDeathAnimation();
+
+	/** How long its body lies there after the clip it died with, in the clip's last picture. Nought for one that has no such clip. */
+	virtual float LiesDeadSeconds() const { return 0.0f; }
 
 	FCataclysmAbilitySetHandles GrantedHandles;
 

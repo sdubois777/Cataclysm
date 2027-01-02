@@ -169,8 +169,10 @@ def test_deaths_arena_carries_necrotic_ground_at_no_score() -> None:
 
 def test_the_empire_tree_is_handed_the_list_the_run_rolled() -> None:
     mode = code(GAME_MODE)
-    calls = re.findall(r"UCataclysmEmpireTree::DungeonStateFor\(([^;]*)\);", mode)
-    assert calls == ["*Run, *Dungeon, FloorBrief.ModifiersTheRunRolled(), FloorNumber"], (
+    calls = [" ".join(call.split())
+             for call in re.findall(r"UCataclysmEmpireTree::DungeonStateFor\(([^;]*)\);", mode)]
+    # `FloorsDown`: two waves of a Horde are one floor, since 2027-01-01.
+    assert calls == ["*Run, *Dungeon, FloorBrief.ModifiersTheRunRolled(), FloorsDown(FloorNumber)"], (
         "the game mode should ask DungeonStateFor once, in EmpireTreeDungeonStateHere, with the rolled list: "
         f"{calls}")
     assert mode.count("EmpireTreeDungeonStateHere()") >= 3, "a reader of the tree's state does not go through it"

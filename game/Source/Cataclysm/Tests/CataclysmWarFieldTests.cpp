@@ -713,7 +713,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarFieldWhichTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Of 3,000 ordinary dungeons of War about two in three are the battlefield; a siege and any other Quest dungeon, a Horde, a fallen
+ * Of 3,000 ordinary dungeons of War about two in three are the battlefield, and every Quest dungeon of War, its siege; a Horde, a fallen
  * city, the Cataclysm's own dungeon and another Cataclysm's dungeons never are. A FLOOR COMES FROM THE DUNGEON'S SEED AND THE FLOOR'S
  * NUMBER ALONE, so a run loaded again, whose dungeon keeps its place and its seed, stands on the same floor: the same cells,
  * trenches, engines, start and way down. Prints "FIELD OF".
@@ -745,7 +745,8 @@ bool FCataclysmWarFieldWhichTest::RunTest(const FString&)
 		for (const ECataclysmDungeonType Type : {ECataclysmDungeonType::Quest, ECataclysmDungeonType::FallenCity, ECataclysmDungeonType::Cataclysm})
 		{
 			Dungeon.Type = Type;
-			Wrong += Dungeon.PlaceItIsMadeAs(Mask) == AsAField ? 1 : 0;
+			// ITS QUEST DUNGEON IS THE SIEGE, every floor of it a field, since 2027-01-01.
+			Wrong += (Dungeon.PlaceItIsMadeAs(Mask) == AsAField) != (Type == ECataclysmDungeonType::Quest) ? 1 : 0;
 		}
 		Dungeon.Type = ECataclysmDungeonType::Basic;
 		Dungeon.SubType = ECataclysmDungeonSubType::None;
@@ -758,7 +759,7 @@ bool FCataclysmWarFieldWhichTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("FIELD OF %d ordinary dungeons of War: %d"), Many, AreFields));
 	TestTrue(TEXT("**about two in three are the battlefield**"), FMath::Abs(AreFields - Many * 2 / 3) < Many / 25);
 	TestEqual(TEXT("the same when asked again"), Changed, 0);
-	TestEqual(TEXT("**none of another kind or another Cataclysm, and no other place for War**"), Wrong, 0);
+	TestEqual(TEXT("**none of another kind but its Quest dungeons, none of another Cataclysm, and no other place for War**"), Wrong, 0);
 
 	// A FLOOR MADE AGAIN.
 	int32 Another = 0;

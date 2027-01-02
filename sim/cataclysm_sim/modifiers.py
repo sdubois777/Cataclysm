@@ -241,6 +241,17 @@ assert any(name == HOLLOW_NEVER_DRAWS[1] for name, _ in MODIFIERS['Void'])
 assert any(name == HOLLOW_NEVER_DRAWS[2] for name, _ in MODIFIERS['War'])
 assert any(name == HOLLOW_NEVER_DRAWS[3] for name, _ in MODIFIERS['Death'])
 
+#: The rows the siege, War's Quest dungeon, never draws, since 2027-01-01: the
+#: first four do nothing on War's battlefield, where all its floors are, and the
+#: fifth opens chasms that would skip an army or a siege weapon. By Morale Break
+#: soldiers flee and are gone, and only the dead may open the stairs of an army's
+#: floor (the coordinator, 2027-01-01). The game's
+#: `LeftOutOf(WarField)` and `UCataclysmDungeonModifierRules::SiegePoolFor`.
+SIEGE_NEVER_DRAWS = ('Lightforged Walls', 'Fragmented Reality', 'Soul Chains',
+                     'The Labrynth', 'Those in the Dark', 'Morale Break')
+assert all(any(name == row for rows in MODIFIERS.values() for name, _ in rows)
+           for row in SIEGE_NEVER_DRAWS)
+
 #: The rows a Horde never draws: the first five need a floor made of halls
 #: (2026-12-24), and the others need a way to go, stairs, or a last wave that can
 #: be killed to the last enemy, none of which its one arena of waves has. The

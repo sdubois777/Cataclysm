@@ -50,11 +50,11 @@ namespace
 			{ TEXT("Explorer_There_can_be_no_more_than_15_dungeons_on"),
 			  ECataclysmCityUpgradeEffect::DungeonCap },
 			{ TEXT("Explorer_Dungeons_here_take_4_less_days_to_beat"),
-			  ECataclysmCityUpgradeEffect::DungeonWalkDaysFewer },
+			  ECataclysmCityUpgradeEffect::DungeonsWaitLonger },
 			{ TEXT("Explorer_Dungeons_here_have_5_more_floors"),
-			  ECataclysmCityUpgradeEffect::DungeonFloorsMore },
+			  ECataclysmCityUpgradeEffect::DungeonEnemiesMore },
 			{ TEXT("Explorer_Dungeons_here_have_5_fewer_floors_to_a"),
-			  ECataclysmCityUpgradeEffect::DungeonFloorsFewer },
+			  ECataclysmCityUpgradeEffect::DungeonEnemyHealthLess },
 
 			// Explorer, the four sub-type rows. Issue #41. THREE OF THESE FOUR
 			// NAMES END IN A DEDUPLICATION SUFFIX, because all four sentences
@@ -211,11 +211,7 @@ FString UCataclysmCityUpgradeMapping::EffectTextFor(FName RowName)
 {
 	const FCataclysmCityUpgradeRow* Row = FindCityUpgradeRow(RowName);
 
-	// A COW LEVEL'S FLOORS CANNOT BE LOWERED (the owner, 2026-12-27), said where the player buys fewer floors.
-	return Row == nullptr ? FString()
-		: EffectFor(RowName) == ECataclysmCityUpgradeEffect::DungeonFloorsFewer
-		? Row->Effect + TEXT(" A Cow Level keeps its floors.")
-		: Row->Effect;
+	return Row ? Row->Effect : FString();
 }
 
 FString UCataclysmCityUpgradeMapping::BranchFor(FName RowName)

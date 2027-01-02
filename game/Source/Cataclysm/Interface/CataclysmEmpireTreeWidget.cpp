@@ -505,8 +505,7 @@ FText UCataclysmEmpireTreeWidget::DescriptionText() const
 	return FText::FromString(UCataclysmEmpireTreeLayout::NodeDetail(
 		*Row, Spent.PointsIn(Node), Spent.ChosenOptionIn(Node), Refusal, Spent.ExtraOptionIn(Node),
 		UCataclysmEmpireTree::ExtraOptionGranterName(NodeTable(), UCataclysmEmpireTree::LoadEffectTable()))
-		+ (Sleeping.IsEmpty() ? FString() : TEXT(" ") + Sleeping)
-		+ UCataclysmEmpireTreeLayout::CowLevelNote(UCataclysmEmpireTree::LoadEffectTable(), Node));
+		+ (Sleeping.IsEmpty() ? FString() : TEXT(" ") + Sleeping));
 }
 
 void UCataclysmEmpireTreeWidget::NativeOnInitialized()

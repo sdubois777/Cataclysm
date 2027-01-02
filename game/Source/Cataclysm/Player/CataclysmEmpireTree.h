@@ -41,17 +41,9 @@ struct CATACLYSM_API FCataclysmEmpireTreePlayerBonuses
 	/** Loot quantity for each active Cataclysm type: Spoils of War. */
 	float LootQuantityPerActiveType = 0.0f;
 
-	/** Loot quantity for each whole two days a walk is shorter than its default, to its cap: Speed Runner. */
-	float LootQuantityPerTwoDaysRemoved = 0.0f;
-	float TwoDaysRemovedCap = 0.0f;
-
-	/** Loot quantity for each whole day a walk is shorter than its default, to its cap: Efficiency Premium. */
-	float LootQuantityPerDayRemoved = 0.0f;
-	float DayRemovedCap = 0.0f;
-
-	/** Magic find for each floor added to a dungeon's default depth: Quality over Quantity, "for every Floor added to
-	 *  default dungeon depth" (the owner's text of 2026-12-17; until then each floor removed). */
-	float MagicFindPerFloorAdded = 0.0f;
+	/** Loot quantity for each percent of a dungeon's run time removed: Speed Runner, 0.2% a point, and Efficiency Premium,
+	 *  1%. Half is the most that counts, so at most +100% and +50%. */
+	float LootQuantityPerPercentRunTimeRemoved = 0.0f;
 
 	/** Magic find for each distinct modifier on the floor being walked: Dungeon Expertise. */
 	float MagicFindPerModifierActive = 0.0f;
@@ -80,16 +72,10 @@ struct CATACLYSM_API FCataclysmEmpireTreePlayerBonuses
 	/** Increased attack and spell damage, inside a dungeon, for each dungeon kind defeated this run: Dungeon Mastery. */
 	float DamagePerKindDefeated = 0.0f;
 
-	/** Increased character experience, inside a dungeon, for each floor added to the dungeon being walked, and the most
-	 *  it may give: Exclusionary Mapping (the owner's text of 2026-12-17). The cap is on the floors' total, so the
-	 *  figure a floor is held apart from it, as Speed Runner's is. */
-	float ExperiencePerFloorAdded = 0.0f;
-	float FloorAddedExperienceCap = 0.0f;
-
 	/** Increased character experience, inside a dungeon, for each active Cataclysm, with no cap: Sovereign's Haste. */
 	float ExperiencePerActiveType = 0.0f;
 
-	// ---- Slice 5b: Relentless Pursuit and the four drop rules. Issue #2741, the coordinating session's D5 and D6. ----
+	// ---- Slice 5b: Relentless Pursuit and the three drop rules. Issue #2741, the coordinating session's D5 and D6. ----
 
 	/** Relentless Pursuit's loot quantity for each dungeon cleared since the last death, and its cap on what they bring
 	 *  (D5: +100%), held beside it as Speed Runner's is. An Explorer figure, so One-Day Specialist doubles it after the
@@ -111,9 +97,48 @@ struct CATACLYSM_API FCataclysmEmpireTreePlayerBonuses
 	 *  One-Day Specialist does not double it. */
 	float LowTierMaterialExtraChance = 0.0f;
 
-	/** The High Roller's chance, for each whole ten floors added to the dungeon, of a Boss or Cataclysm Boss dropping one
-	 *  more gear item of Legendary or rarer. An Explorer chance. */
-	float BossLegendaryChancePerTenFloorsAdded = 0.0f;
+	// ---- The owner's new passives, 2027-01-01 (`docs/DECISIONS.md`). Opportunist, Architect of Greed's strength and the
+	// Decree's modifier are the run's, in `FCataclysmEmpireTreeBonuses`. ----
+
+	/** More enemies on every floor: Crowded Halls, 0.02 a point. And what that is multiplied by afterwards: Quality over
+	 *  Quantity's 25% fewer leaves 0.75. */
+	float EnemiesMore = 0.0f;
+	float EnemiesTimes = 1.0f;
+
+	/** Architectural Insight: loot quantity for each finished upgrade of the dungeon's city. */
+	float LootQuantityPerCityUpgrade = 0.0f;
+
+	/** Double Time: loot quantity for each floor of this dungeon left in time, and the most they bring together. */
+	float LootQuantityPerQuickFloor = 0.0f;
+	float QuickFloorCap = 0.0f;
+
+	/** Marked Prey: how many more gear items the one marked Legendary of each floor drops; 0 marks none. */
+	int32 MarkedPreyItems = 0;
+
+	/** More experience from each enemy for each modifier it carries (Lessons of War), and from every enemy (Quality over
+	 *  Quantity): one sum, `UCataclysmEmpireTree::EnemyExperienceTimes`. */
+	float ExperiencePerEnemyModifier = 0.0f;
+	float EnemyExperienceMore = 0.0f;
+
+	/** More loot from each enemy, one sum: Quality over Quantity and Architect of Greed. */
+	float EnemyLootMore = 0.0f;
+
+	/** Clean Sweep: the share of a floor's enemies dead when the map shows the rest; 0 without it. */
+	float CleanSweepShare = 0.0f;
+
+	/** The Collector's Decree: how many times the items a dungeon's last boss drops; 1 without it. */
+	int32 LastBossItemsTimes = 1;
+
+	/** The High Roller and Surveyor's Map, held or not. */
+	bool bBossDropsGambled = false;
+	bool bStairsShown = false;
+
+	/** Lords of the Deep: the chance each floor but the last ends with a boss. */
+	float FloorBossChance = 0.0f;
+
+	/** Endless Ranks: the chance a kill rises again for each active Cataclysm type, and the most it may be. */
+	float RisesAgainPerActiveType = 0.0f;
+	float RisesAgainCap = 0.0f;
 
 	// ---- Slice 6a: the gold a kill drops, and a city upgrade's price. The coordinating session's G1 to G3, P1 and P2
 	// of 2026-11-20. ----
@@ -327,12 +352,13 @@ struct CATACLYSM_API FCataclysmEmpireTreeDungeonState
 	float DefaultWalkDays = 0.0f;
 	float WalkDays = 0.0f;
 
-	/** The fewest days the walk can cost, half its base depth (`FCataclysmDungeon::MinimumWalkDays`): One-Day
+	/** The share of its run time the tree takes off, before the walk is rounded to whole days
+	 *  (`UCataclysmEmpireRun::RunTimeRemovedFrom`). Speed Runner and Efficiency Premium pay for each percent of it. */
+	float RunTimeRemoved = 0.0f;
+
+	/** The fewest days the walk can cost, half its floors rounded up (`FCataclysmDungeon::MinimumWalkDays`): One-Day
 	 *  Specialist's threshold since the owner's text of 2026-12-17. One, the old "1-Day minimum", when nothing sets it. */
 	float MinimumWalkDays = 1.0f;
-
-	/** Floors below the dungeon's default depth, the depth before city upgrades and the tree; never below nought. */
-	int32 FloorsRemoved = 0;
 
 	/** Distinct modifiers on the floor being walked. */
 	int32 ModifiersActive = 0;
@@ -353,10 +379,11 @@ struct CATACLYSM_API FCataclysmEmpireTreeDungeonState
 	 *  Relentless Pursuit counts. Slice 5b. */
 	int32 ClearsSinceLastDeath = 0;
 
-	/** Floors the dungeon has beyond its default depth, never fewer than none: the mirror of `FloorsRemoved`, and what
-	 *  The High Roller counts "floors added to a dungeon" as. Slice 5b. Quality over Quantity counts it too since the
-	 *  owner's text of 2026-12-17. */
-	int32 FloorsAdded = 0;
+	/** The finished upgrades the city this dungeon stands on holds, none for a fallen city: Architectural Insight. A city
+	 *  has three slots, five with Imperial Command. And the floors of this dungeon left within `DoubleTimeSeconds`:
+	 *  Double Time, filled by the dungeon game mode. 2027-01-01. */
+	int32 DungeonCityUpgrades = 0;
+	int32 QuickFloors = 0;
 
 	/** Slice 6a's counts over the empire's cities (G3): those not fallen; those fallen and not erased, which can still
 	 *  be reclaimed; the citizens of the standing cities, as `UCataclysmEmpireMap::TotalPopulation` counts them; and the
@@ -446,7 +473,7 @@ struct CATACLYSM_API FCataclysmEmpireTreeClearPay
  * the lethality mode, or a Solo Self-Found character's own -- is slices 1b and 1c.
  */
 /**
- * The four chances the empire upgrade tree's drop rules give a kill in the dungeon being walked, each a share from 0 to
+ * The three chances the empire upgrade tree's drop rules give a kill in the dungeon being walked, each a share from 0 to
  * 1 and held at 1. Issue #2741 slice 5b, each reading the coordinating session's D6 and E1 of 2026-11-19. Worked out by
  * `UCataclysmEmpireTree::DropRulesFor`, read at a kill through `ACataclysmDungeonGameMode::EmpireTreeDropRulesIn`, and
  * rolled by `UCataclysmDropSpawner::SpawnTheTreesExtraDropsFor` and the material roll. All nought, the default, rolls
@@ -463,8 +490,9 @@ struct CATACLYSM_API FCataclysmEmpireTreeDropRules
 	/** Scavenger: each tier 1 to 3 crafting material the kill drops is a stack of two. */
 	float LowTierMaterialExtraChance = 0.0f;
 
-	/** The High Roller: a Boss's or Cataclysm Boss's kill drops one more gear item of Legendary or rarer. */
-	float BossLegendaryChance = 0.0f;
+	/** What every kill's loot is multiplied by -- gear, materials, gems and gold: one plus Quality over Quantity's and
+	 *  Architect of Greed's shares. Draws nothing. 2027-01-01. */
+	float LootMore = 1.0f;
 
 	/**
 	 * WHAT EACH GOLD PILE THE KILL DROPS IS MULTIPLIED BY, slice 6a (G1): one plus every increase, times one plus The
@@ -487,8 +515,7 @@ struct CATACLYSM_API FCataclysmEmpireTreeDropRules
 
 	bool RollsAnything() const
 	{
-		return EliteExtraItemChance > 0.0f || ExtraMaterialChance > 0.0f || LowTierMaterialExtraChance > 0.0f
-			|| BossLegendaryChance > 0.0f;
+		return EliteExtraItemChance > 0.0f || ExtraMaterialChance > 0.0f || LowTierMaterialExtraChance > 0.0f;
 	}
 };
 
@@ -552,16 +579,39 @@ public:
 													  const FCataclysmPassiveAllocation& Allocation);
 
 	/**
-	 * The words three player nodes count in, which the effect table has no column for: Speed Runner's "per 2 full
-	 * days", Dungeon Legend's "per 5 unique dungeons" and One-Day Specialist's "doubled". Issue #2741 slice 5a;
+	 * The words two player nodes count in, which the effect table has no column for: Dungeon Legend's "per 5 unique
+	 * dungeons" and One-Day Specialist's "doubled". Issue #2741 slice 5a;
 	 * `tools/tests/test_empire_tree_player_nodes.py` finds each in its node's text.
 	 */
-	static constexpr int32 SpeedRunnerDaysAStep = 2;
 	static constexpr int32 DungeonLegendClearsAStep = 5;
 	static constexpr float OneDaySpecialistFactor = 2.0f;
 
-	/** And slice 5b's: The High Roller's "For every 10 floors added to a dungeon", counted in whole steps (C3). */
-	static constexpr int32 HighRollerFloorsAStep = 10;
+	// ---- What the owner's new passives say in words rather than in their rows, 2027-01-01. `tools/tests/
+	// test_the_new_passives.py` finds each in its node's text. ----
+
+	/** Double Time's "within 90 seconds", on the floor's own clock. */
+	static constexpr float DoubleTimeSeconds = 90.0f;
+
+	/** The High Roller's "One boss in three drops nothing. The other two drop twice as much". */
+	static constexpr int32 HighRollerOneIn = 3;
+	static constexpr int32 HighRollerTimes = 2;
+
+	/** The fewest and the most enemies a floor may hold, in shares of what it would hold by itself, once every share of
+	 *  more and fewer enemies is counted. A judgement: half keeps a floor a fight, and one and a half is what the frame
+	 *  rate was planned for. */
+	static constexpr float FewestEnemiesTimes = 0.5f;
+	static constexpr float MostEnemiesTimes = 1.5f;
+
+	/** What a floor's enemies are multiplied by: one plus the tree's sum and the city's upgrade, times what Quality
+	 *  over Quantity leaves, between the two above. */
+	static float EnemiesTimesFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses, float CityEnemiesMore);
+
+	/** What an enemy's experience is multiplied by: one plus Quality over Quantity's share and Lessons of War's for each
+	 *  modifier it carries. */
+	static float EnemyExperienceTimes(const FCataclysmEmpireTreePlayerBonuses& Bonuses, int32 ModifiersCarried);
+
+	/** Endless Ranks' chance for a kill, with this many Cataclysms active. */
+	static float RisesAgainChanceFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses, int32 ActiveTypes);
 
 	/** And slice 6a's: Prosperity Index's "for every 10,000 citizens" and Fiscal Policy's "for every 5 active City
 	 *  upgrades", each counted in whole steps (G3). `tools/tests/test_empire_tree_gold_nodes.py` finds both in the
@@ -613,8 +663,7 @@ public:
 	/**
 	 * What an allocation's bought player nodes add up to. Issue #2741 slice 5a. The same pass over the effect table as
 	 * `CityBonusesFor`, reading the rows that one leaves alone: a node's points from the allocation, an option's one
-	 * point while it is chosen, whole steps of another branch (C3) and a cap. The caps of Speed Runner and Efficiency
-	 * Premium are on what the days bring, so they are held beside the figure rather than applied here.
+	 * point while it is chosen, whole steps of another branch (C3) and a cap.
 	 *
 	 * @return nothing at all with either table missing
 	 */
@@ -626,13 +675,10 @@ public:
 	 * of the coordinating session's acceptance of 2026-11-19:
 	 *
 	 *   the default walk     the floors, a day each, two for a Cow Level; the walk is `EffectiveWalkDaysFor`
-	 *   the default depth    Basic and Quest: `Floors - UpgradeFloors`, the city's and the tree's floors being one net
-	 *                        figure; Fallen City: the more of its bosses and its tier's least floors; the boss dungeon:
-	 *                        its base and the floors the Basic clears added
 	 *   floors cleared       the floor number less one
 	 *   kinds defeated       Basic, Quest and Cataclysm from their own counts; Fallen City as the clears left over
 	 *   Explorer cities      standing cities holding an upgrade whose row is in the Explorer branch
-	 *   floors added         the floors beyond the default depth, at least none (slice 5b, The High Roller)
+	 *   city upgrades        the finished upgrades of the city it stands on (Architectural Insight, 2027-01-01)
 	 *   clean clears         the run's `ClearsSinceLastDeath` (slice 5b, Relentless Pursuit)
 	 *
 	 * @param FloorModifiers  the modifiers on the floor being walked, counted once each
@@ -651,12 +697,15 @@ public:
 	static float MagicFindFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses, const FCataclysmEmpireTreeDungeonState& State);
 	static float LootQuantityFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses,
 								 const FCataclysmEmpireTreeDungeonState& State);
+	/** Double Time's part of it, in percent, as the line on the screen says it: its cap, and One-Day Specialist's doubling,
+	 *  included. */
+	static float DoubleTimeFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses,
+								const FCataclysmEmpireTreeDungeonState& State);
 	static float MovementSpeedFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses);
 	static float DamageFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses, const FCataclysmEmpireTreeDungeonState& State);
 
-	/** Increased character experience, in percent: Exclusionary Mapping's figure for each floor added to the dungeon, to
-	 *  its own cap, plus Sovereign's Haste's for each active Cataclysm, which has none. The owner's texts of 2026-12-17;
-	 *  the coordinating session's Q1 to Q3. */
+	/** Increased character experience, in percent: Sovereign's Haste's for each active Cataclysm, with no cap. The owner's
+	 *  text of 2026-12-17; the coordinating session's Q1 to Q3. */
 	static float ExperienceFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses,
 							   const FCataclysmEmpireTreeDungeonState& State);
 
@@ -664,8 +713,8 @@ public:
 	 * The stat lines the player nodes put on the character inside a dungeon. Issue #2741 slice 5a. From the source
 	 * `ECataclysmModifierSource::EmpireTree`: flat `magic_find`; increased `loot_quantity`, `movement_speed`,
 	 * `attack_damage` and `spell_damage` -- Dungeon Mastery's "damage" is the two, as a passive node's "increased
-	 * damage" is (2026-08-25) -- and `experience_gain`, Exclusionary Mapping's and Sovereign's Haste's, which the
-	 * skills' share of a kill follows (Q4). A figure of nought puts no line on, so a tree with no player node gives an
+	 * damage" is (2026-08-25) -- and `experience_gain`, Sovereign's Haste's, which the skills' share of a kill follows
+	 * (Q4). A figure of nought puts no line on, so a tree with no player node gives an
 	 * empty map.
 	 */
 	static TMap<FName, TArray<FCataclysmStatModifier>> PlayerStatModifiersFor(
@@ -678,10 +727,9 @@ public:
 	static const TArray<FName>& PlayerStats();
 
 	/**
-	 * The four chances the drop rules give a kill here. Issue #2741 slice 5b (D6): Opportunistic Looting's and
-	 * Plunderer's Eye's per point; Scavenger's per point; The High Roller's for each whole ten floors added (C3). The
-	 * three Explorer chances are doubled by One-Day Specialist where it doubles the branch's loot figures, and every
-	 * chance is held at 1.
+	 * The three chances the drop rules give a kill here. Issue #2741 slice 5b (D6): Opportunistic Looting's and
+	 * Plunderer's Eye's per point, which One-Day Specialist doubles where it doubles the branch's loot figures, and
+	 * Scavenger's per point. Every chance is held at 1. And how much more loot every enemy leaves (`LootMore`).
 	 */
 	static FCataclysmEmpireTreeDropRules DropRulesFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses,
 													  const FCataclysmEmpireTreeDungeonState& State);

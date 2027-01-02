@@ -23,7 +23,7 @@ import player_armour as pa  # noqa: E402
 import player_gear_export as written  # noqa: E402
 
 #: What `player_gear_export.py` wrote last on this desktop; outside the repository.
-PAGE = pathlib.Path(os.environ.get(brought.PAGE, "C:/gw1_shots/out/iron/Iron.json"))
+PAGE = pathlib.Path(os.environ.get(brought.PAGE, "C:/gi1_shots/out/iron/Iron.json"))
 FIGURE = TOOLS.parents[0] / "game" / "Source" / "Cataclysm" / "Character" / "CataclysmPlayerFigure.h"
 
 
@@ -349,3 +349,24 @@ def test_the_set_as_last_written_is_what_the_import_takes():
                 assert told["pictures"][picture]["side"] <= iron.SIDES.get(mesh["slot"], iron.SIDE)
                 assert Image.open(PAGE.parent / f"{picture}.png").size == (told["pictures"][picture]["side"],) * 2
     assert set(told["covers"]) == set(iron.COVERS)
+
+
+def test_a_picture_laid_out_evenly_is_measured_the_same_both_ways():
+    """The iron's mail and skirt came out at a quarter of their height: a fit for each way apart is misled by many small pieces turned all ways."""
+    points = np.array([(0, 0, 0), (4, 0, 0), (0, 3, 0), (10, 0, 0), (10, 2, 0), (11, 0, 0)], float)
+    places = np.array([[(0, 0), (0.4, 0), (0, 0.3)], [(0.5, 0), (0.7, 0.01), (0.5, 0.1)]])
+    wide, tall = written.measure(points, np.array([(0, 1, 2), (3, 4, 5)]), places, even=True)
+    assert wide == tall == pytest.approx(10.0, rel=0.02)
+
+
+def test_what_no_face_reads_is_filled_from_beside_it_and_what_is_read_stays():
+    """Black between two pieces would draw a dark seam along both as soon as the game reads a smaller level of the picture."""
+    import player_iron_real as real
+
+    picture, read = np.zeros((16, 16, 2)), np.zeros((16, 16), bool)
+    picture[:, :5], picture[:, 11:] = (200, 10), (100, 30)
+    read[:, :5] = read[:, 11:] = True
+    full = real.without_gaps(picture, read)
+    assert (full[read] == picture[read]).all()
+    assert full[~read][:, 0].min() >= 100 and full[~read][:, 0].max() <= 200
+    assert full[8, 5, 0] > full[8, 10, 0]

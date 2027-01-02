@@ -19,20 +19,20 @@ WHAT THIS FOUND, in one line each. The working is in the output.
     LAST floor pays. Enemy Score rises with `currentFloor / totalFloors`, so a
     floor near the entrance pays far less than the floor above the boss.
 
-    The gap between the difficulty tiers is 27.9 times over a whole dungeon,
-    not the 15.5 times measured on the last floor alone. The shallow floors are
+    The gap between the difficulty tiers is 28.3 times over a whole dungeon,
+    not the 16.4 times measured on the last floor alone. The shallow floors are
     where the two tiers differ most.
 
     HOW MANY DUNGEONS THE CLIMB SHOULD COST IS NOT A FREE CHOICE. A run is
     played at a fixed difficulty tier, there are eight tiers, and a campaign is
-    about 26 dungeons, so passing through every tier is about 208 dungeons.
+    about 47 dungeons, so passing through every tier is about 376 dungeons.
     Wanting level 100 to arrive during tier 8 fixes the size at that.
 
     THE RATE THEN DECIDES WHAT LEVEL THE CHARACTER IS WHEN EACH TIER ENDS, and
     no rate gives both a quick first level and a level that keeps pace with the
     difficulty tier. That is not a curve-shaping problem that a cleverer shape
     solves; a decaying rate was tried and does not solve it either. It follows
-    from experience per dungeon rising 27.9 times across the tiers while the
+    from experience per dungeon rising 28.3 times across the tiers while the
     dungeon budget per tier is flat at one campaign each.
 
     The rate and the scale are TWO choices, and "level 2 costs 100" collapses
@@ -57,7 +57,8 @@ THE THREE INPUTS THAT ARE NOT CALCULATED, and where each comes from:
     Dungeons in a campaign. 26, from the `floors` column of the balance sweep
     baseline recorded in issue #914: 1,053 to 1,345 floors for the three
     policies that resolve rather than stalemate, over an average dungeon of 50
-    floors. The range is 21 to 34 dungeons.
+    floors. The range is 21 to 34 dungeons. 47 SINCE 2027-01-01, when dungeons
+    became short: `CAMPAIGN_DUNGEONS` has the working.
 
     Rarity spawn weights. The SpawnWeight column of `game/Data/EnemyRarities.csv`
     -- Common 0.6, Elite 0.2, Legendary 0.15, Herald 0.04, Boss 0.01, Cataclysm
@@ -79,7 +80,7 @@ import csv
 import math
 import pathlib
 
-from cataclysm_sim import scoring
+from cataclysm_sim import loot, scoring
 from cataclysm_sim.config import TuningConfig
 from cataclysm_sim.player_power import LEVEL_WEIGHT as POWER_SCORE_LEVEL_WEIGHT
 from cataclysm_sim.player_power import MAX_LEVEL
@@ -98,7 +99,18 @@ MINUTES_PER_FLOOR = 2.0
 
 #: Dungeons in one campaign. Issue #914's balance sweep baseline, `floors`
 #: column, for the policies that resolve, divided by an average dungeon.
-CAMPAIGN_DUNGEONS = 26
+#:
+#: IT WAS 26 OF 50 FLOORS UNTIL 2027-01-01, when dungeons became short and three
+#: times as many began to arrive. The campaign simulation gives 0.77 of the
+#: floors it gave before, and an average dungeon here fell from 49.8 floors to
+#: 21.4: 26 x 49.8 x 0.77 / 21.4 = 47. `SHORT_DUNGEON_PAY` is the
+#: other half of that change, so a campaign pays about what it paid.
+CAMPAIGN_DUNGEONS = 47
+
+#: How much more a creature is worth in experience since 2027-01-01. The game's
+#: is `UCataclysmEnemyScore::ShortDungeonPay`, and the drop tables carry the same
+#: third (`SHORT_DUNGEON_PAY` in `tools/generate_datatables.py`).
+SHORT_DUNGEON_PAY = loot.SHORT_DUNGEON_PAY
 
 TIERS = range(1, 9)
 
@@ -150,7 +162,7 @@ def creature_experience(tier: int, floor: int, total_floors: int,
     """One creature on one floor, averaged over what actually spawns there."""
     scores = scoring.enemy_scores(tier, REFERENCE_TYPE, REFERENCE_SUBTYPE,
                                   total_floors, floor)
-    return sum(scores[rarity] * weight for rarity, weight in weights.items())
+    return SHORT_DUNGEON_PAY * sum(scores[rarity] * weight for rarity, weight in weights.items())
 
 
 def dungeon_experience(tier: int, total_floors: int, population: float,
@@ -160,11 +172,11 @@ def dungeon_experience(tier: int, total_floors: int, population: float,
     The per-floor sum is the whole point. Valuing every floor at the last
     floor's rate overstates a tier 1 dungeon by about 2x and a tier 8 dungeon by
     about 1.1x, which is how the difficulty gap came out as 15.5x rather than
-    27.9x. The right-hand column of the first table prints both.
+    27.9x with the 50-floor dungeons of 2026-08-24. The right-hand column of the first table prints both.
     """
     total = sum(population * creature_experience(tier, floor, total_floors, weights)
                 for floor in range(1, total_floors + 1))
-    total += scoring.final_boss_score(tier, REFERENCE_TYPE, REFERENCE_SUBTYPE, total_floors)
+    total += SHORT_DUNGEON_PAY * scoring.final_boss_score(tier, REFERENCE_TYPE, REFERENCE_SUBTYPE, total_floors)
     return total
 
 
@@ -344,7 +356,8 @@ DECIDED_LEVEL_2_COST = 230_000.0
 # level. Path of Exile's table settles the SHAPE -- first costs a small share of
 # later ones, rising steeply -- and not the scale. 40 IS A JUDGEMENT, and so is
 # the half share it was fitted at: a character killing half of each floor's
-# creatures reaches level 4 over a first dungeon of 7 or 8 floors. What share a
+# creatures reached level 4 over a first dungeon of 7 or 8 floors, and still does
+# over 4 or 5 floors at the third more a kill pays since 2027-01-01. What share a
 # player really kills is not measured (issue #925). `sim/analyse_opening.py`
 # is the measurement; `docs/DECISIONS.md`, 2026-11-19, records it.
 #
@@ -494,8 +507,8 @@ def main() -> None:
           f"high end {hours(34 * 8, whole_floors):,.0f}.")
     print()
     print("  For comparison: Last Epoch 60 to 70 hours to maximum level, Diablo IV about 150,")
-    print("  Path of Exile 150 to 300 and it treats level 100 as aspirational. This is longer")
-    print("  than all three, and it is what wanting level 100 to arrive during tier 8 costs.")
+    print("  Path of Exile 150 to 300 and it treats level 100 as aspirational. This is at the")
+    print("  long end of them, and it is what wanting level 100 to arrive during tier 8 costs.")
     print()
     print()
 

@@ -106,12 +106,11 @@ ACataclysmModelLook* FCataclysmDeathBelow::HandsRoundTheLegs(const AActor& User,
 	return ACataclysmModelLook::Show(User, Pieces, Holds);
 }
 
-ACataclysmModelLook* FCataclysmDeathBelow::ArmsPassOn(const AActor& User, const FVector& From, const FVector& To, float OverSeconds)
+ACataclysmModelLook* FCataclysmDeathBelow::ArmsPassOn(const AActor& User, const FVector& From, const FVector& To, float OverSeconds, float HighCm)
 {
 	using namespace CataclysmDeathBelowFile;
 	constexpr double EachCm = 95.0;
 	constexpr float StaysSeconds = 0.75f;
-	constexpr float HighCm = 68.0f;
 	const FVector Way = To - From;
 	const double Far = Way.Size2D();
 	const int32 Count = FMath::Clamp(FMath::RoundToInt32(Far / EachCm), 1, 8);

@@ -61,14 +61,6 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeonTimer
 	 */
 	UPROPERTY(SaveGame, BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int32 TimesResolved = 0;
-
-	/**
-	 * `DaysUntilResolve` and `ResolveDays` before `UCataclysmDayClock::ChangeDepth` rounded them to whole days, so twenty
-	 * points of the empire tree bought one by one end at the timer one change of twenty gives. NOT SAVED, and not counted
-	 * down: one the whole figure is no longer the rounding of is out of date and is not read.
-	 */
-	float ExactDaysUntilResolve = 0.0f;
-	float ExactResolveDays = 0.0f;
 };
 
 /**
@@ -122,47 +114,26 @@ public:
 	 * derived from.
 	 *
 	 * IT IS NOT AN INVARIANT, AND READING IT AS ONE HAS ALREADY COST THIS
-	 * PROJECT A MERGED PULL REQUEST. City upgrades and the empire upgrade tree
-	 * lower the days a dungeon takes to walk **while its floor count stays where
-	 * it is**, which is the point of those upgrades rather than a loophole in
-	 * them. A fifty floor dungeon an invested player runs in 25 days is still
-	 * fifty floors deep and still worth what that is worth.
-	 *
-	 * WHAT THIS CONSTANT DOES AND DOES NOT DECIDE. `RunDaysFor` below answers
-	 * what a depth costs at this rate and nothing lowers it here, because the
-	 * upgrades live on a city. `FCataclysmDungeon::WalkDays` is where a real
-	 * dungeon's shortened walk is held, and `UCataclysmEmpireRun::WalkDaysForFloor`
-	 * is what each floor is charged: whole days since 2026-12-21, so some floors
-	 * of a shortened walk cost none.
+	 * PROJECT A MERGED PULL REQUEST. The empire upgrade tree lowers the days a
+	 * dungeon takes to walk **while its floor count stays where it is**, which
+	 * is the point of those nodes rather than a loophole in them.
+	 * `UCataclysmEmpireRun::EffectiveWalkDaysFor` is where it is lowered, by at
+	 * most `MostRunTimeRemoved`, and `WalkDaysForFloor` is what each floor is
+	 * charged: whole days, so some floors of a shortened walk cost none.
 	 *
 	 * DEPTH AND REWARD ARE THE SAME AXIS. DEPTH AND TIME ARE NOT, once a player
 	 * has invested in separating them. `CLAUDE.md` states this at length and
 	 * `docs/DECISIONS.md` records the 2026-09-05 correction that established it.
 	 *
-	 * `sim/README.md` lists this among the rules the simulation fixes rather
-	 * than sweeps, which is a fact about the model and not about the design: the
-	 * model has no upgrades, so there is nothing there to lower the rate.
 	 */
 	static constexpr float DaysPerFloor = 1.0f;
 
-	/** The shortest and longest a dungeon run may be, in days. */
-	static constexpr int32 LeastRunDays = 1;
-	static constexpr int32 MostRunDays = 400;
-
 	/**
-	 * How long a dungeon of a given depth takes to walk, in whole days.
-	 *
-	 * ROUNDED UP AND THEN CLAMPED, in that order, the way
-	 * `Simulation.run_days_for` does it. A dungeon that took no days would be
-	 * free, and the empire layer's whole tension is that nothing is.
-	 *
-	 * THE TREE'S REDUCTIONS ARE NOT PORTED. The model applies a flat reduction
-	 * and a multiplier from the empire upgrade tree before clamping, and there is
-	 * no upgrade tree here -- that is issue #38. With the tree's defaults, which
-	 * are no reduction and a multiplier of one, the model's answer is this one.
+	 * The most of a walk the empire upgrade tree may take off, whatever adds up: half. `config.run_time_removed_most`. The
+	 * owner's limit of 2026-12-17, "Min run time capped at half of the dungeons floors", and since 2027-01-01 what the
+	 * Explorer branch's four run time nodes come to together.
 	 */
-	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
-	static int32 RunDaysFor(int32 Floors);
+	static constexpr float MostRunTimeRemoved = 0.5f;
 
 	// ----------------------------------------------------------------------
 	// What a dungeon costs if it is ignored
@@ -206,9 +177,10 @@ public:
 	/**
 	 * A day figure as a player meets it: the nearest whole day, a half rounded up, and never below 0. The project
 	 * owner, 2026-12-21: "you can't have .x of a day. It's either a day or it isn't. ... it needs to round to the
-	 * nearest whole number." A dungeon's walk (`UCataclysmEmpireRun::EffectiveWalkDaysFor`) and a dungeon's timer
-	 * (`UCataclysmSurgeScheduler::MakeDungeon`) are rounded by this, once, where they are worked out, so every screen
-	 * and the clock read the same whole figure.
+	 * nearest whole number." And 2027-01-01: "days are whole numbers". A dungeon's timer is rounded by this, once, where it
+	 * is worked out (`UCataclysmSurgeScheduler::MakeDungeon`), so every screen and the clock read the same whole figure. A
+	 * walk is rounded to the nearest whole day too, with an exact half going to the player
+	 * (`UCataclysmEmpireRun::EffectiveWalkDaysFor`).
 	 */
 	static float WholeDays(float Days);
 
@@ -297,7 +269,7 @@ public:
 	 * (`UCataclysmEmpireRun::WalkDaysForFloor`), so a run begun since then holds
 	 * 0 here. From issue #1266 until then a shortened walk charged each floor the
 	 * same part of a day, and this kept what had not yet turned into one; a run
-	 * saved in that time can still hold it.
+	 * saved in that time can still hold it. Saved as `UCataclysmRunSave::PartialDay`.
 	 *
 	 * ALWAYS BETWEEN 0 AND 1. `TakeAWholeDay` takes a whole day out for each one
 	 * that accumulates, so this never reaches one.
@@ -373,9 +345,8 @@ public:
 	/**
 	 * Gives a standing dungeon another depth AND THE TIMER THAT GOES WITH IT: as much longer or shorter as
 	 * `ResolveDaysFor` makes the new depth's, with the same share of it left. Both are whole days, at least one, so a
-	 * change never makes a dungeon bite before tomorrow. The share, as a city keeps its share of its maxima when the
-	 * empire tree changes (issue #2859), and of the days shown: the tree's days on top (`ResolveBonusDaysFor`) count in
-	 * what is left and in the whole. Until 2026-12-31 a standing dungeon's depth never changed.
+	 * change never makes a dungeon bite before tomorrow. For the dungeons of a run saved before 2027-01-01
+	 * (`UCataclysmEmpireRun::GiveOldDungeonsTodaysDepth`); nothing else changes a standing dungeon's depth.
 	 *
 	 * @return whether the clock knew that dungeon
 	 */

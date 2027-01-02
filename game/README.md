@@ -135,7 +135,7 @@ by `git add` with no error and no warning. Guarded by
 
 ## What is not here yet
 
-- **Fourteen characters have art. Everything else is an engine primitive.** The
+- **Fifteen characters have art. Everything else is an engine primitive.** The
   Brute wears the Paragon Rampage model, the Abyssal Warden wears GruxMolten
   from the Paragon Grux pack, the Succubus
   wears SM_Countess from the Paragon Countess pack, and the Gatekeeper wears
@@ -143,6 +143,8 @@ by `git add` with no error and no warning. Guarded by
   Sparrow and Feng Mao, each in a skin the owner has still to confirm (slice 1a
   of the War creatures plan, 2026-12-10), and its Gunner, Diver and Centurion
   wear Murdock, Serath and Kwang the same way (slice 1b, the same day). The
+  Siege Commander wears Murdock in the Wasteland skin under a coat of our own
+  (the owner's pick, 2027-01-01). The
   Death boss's headstones wear HauntedVillage's tombs under Sevarog's green
   flame (the owner's picks, 2026-12-11). The Warlord, War's Cataclysm boss,
   wears Paragon's Greystone in the White Tiger skin with its tiger helm
@@ -306,14 +308,14 @@ by `git add` with no error and no warning. Guarded by
   dungeon re-draws its dungeon modifiers on every floor, so its creatures are
   worth a different amount on floor 3 than on floor 2. An **Elite** dungeon
   stands a Gatekeeper on every floor's exit rather than only on its last. A
-  **Horde** dungeon is one arena and its floor count is its wave count: it
-  carves one open space and fights every one of its floors as a wave into that
-  same space, so a 20-floor Horde dungeon is 20 waves. Each wave spawns around
+  **Horde** dungeon is one arena with two waves for each of its floors
+  (`FCataclysmDungeon::HordeWaves`): it carves one open space and every wave
+  comes into that same space, so a 10-floor Horde dungeon is 20 waves. Each wave spawns around
   the outside of the arena and runs at the player, every creature in it notices
   from thirty times its ordinary distance so all of them come, the next wave
   arrives when a tenth or less of the last is still standing, and there are no
-  stairs — the way to the next floor is beating the wave. Its floor count, its
-  day cost and what it is worth are all unchanged. The project owner's four
+  stairs — the way to the next wave is beating this one. Two waves count as one
+  floor in its day cost, its timer, its strength and what it is worth. The project owner's four
   rules for it are `docs/Cataclysm_GDD_v2.md`'s **Horde Dungeons** section.
   Every other dungeon keeps a boss on its last floor and nothing else changes.
 
@@ -421,9 +423,9 @@ by `git add` with no error and no warning. Guarded by
   something**: the ten Architect ones, which raise a city's maxima, restore its
   defence and population, resist what a dungeon takes, repair it on a schedule,
   and disperse the dungeons standing on it; and all four Explorer ones that shape
-  the dungeons a city receives. Those four are applied by
-  `UCataclysmSurgeScheduler` as a dungeon is rolled: two move its floor count,
-  one lowers the days walking it costs, and the fourth stops a city being a
+  the dungeons a city receives: none moves a dungeon's floors or its walk since
+  2027-01-01, and one, which
+  `UCataclysmSurgeScheduler` reads, stops a city being a
   target once it holds its cap of dungeons, so the wave lands elsewhere rather
   than the dungeon vanishing.
 
@@ -457,19 +459,15 @@ by `git add` with no error and no warning. Guarded by
   already saves. Its tests are in `Tests/CataclysmRiftsTests.cpp`.
 
   **Depth and reward are the same axis; depth and time are not, once a player has
-  invested.** A floor costs one day to begin with, so the two floor upgrades move
-  the resolve timer with the floor count — a deeper dungeon is slower to walk,
-  worth more, and slower to bite. Neither changes what the dungeon takes from
-  its city: `FCataclysmDungeon::BiteScale` sizes the hit by the floors the
-  dungeon was rolled with, and `UpgradeFloors` holds what the upgrades moved.
-  The upgrade that lowers the days a dungeon takes
-  to walk moves **only** that: `FCataclysmDungeon::WalkDays` is separate from
-  `Floors`, so a fifty floor dungeon can be made to cost twenty-five days while
-  staying fifty floors deep, worth what that is worth, and biting on the same
-  schedule. A walk is a whole number of days, rounded to the nearest, and
-  `UCataclysmEmpireRun::WalkDaysForFloor` charges each floor whole days that add
-  up to it; `UCataclysmEmpireRun::SpendFloorTime` spends them through the
-  ordinary day loop.
+  invested.** A dungeon has the floors it rolled and nothing adds or takes any:
+  3 to 5 on an Outpost, 6 to 10 on a Bulwark, 11 to 15 on a Sanctuary
+  (`UCataclysmSurgeScheduler::SpecFor`). A floor costs one day to begin with.
+  The empire tree's run time nodes take a share of the walk, added up and at
+  most half (`UCataclysmDayClock::MostRunTimeRemoved`), and move **only** that:
+  the depth, the worth and the timer stay. A walk is a whole number of days, the
+  nearest (`UCataclysmEmpireRun::EffectiveWalkDaysFor`), and
+  `UCataclysmEmpireRun::WalkDaysForFloor` spreads them over its floors, or over a
+  Horde's waves, so that each costs whole days and some cost none.
 
   The other ten are refused at purchase rather than sold, because each waits on a
   system that does not exist — a dungeon sub-type roll, a walk that reads a
@@ -529,7 +527,8 @@ by `git add` with no error and no warning. Guarded by
   progress in the same way (`docs/DECISIONS.md`, 2026-12-23).
 
   **`Cataclysm.WarField [tier] [seed] yes` does the same for War**: every floor is a
-  battlefield with trenches across it, in plain grey blocks, the first of three steps.
+  battlefield with trenches across it. **`Cataclysm.SiegeCommander [tier] [seed] yes`**
+  opens a Quest dungeon of War one floor deep instead: the Siege Commander on his own field.
 
   **Clicking a city opens its screen.** `UCataclysmCityScreenWidget` shows what
   the city is worth, the dungeons standing on it soonest to bite first, what it

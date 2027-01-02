@@ -12,6 +12,7 @@
 #include "Dungeon/CataclysmFloorWay.h"
 #include "Dungeon/CataclysmGraveyardHeadstones.h"
 #include "Dungeon/CataclysmHollowSeals.h"
+#include "Dungeon/CataclysmSiege.h"
 #include "Dungeon/CataclysmPowerGapRewards.h"
 #include "Dungeon/CataclysmTimedClock.h"
 #include "Empire/CataclysmEmpireRun.h"
@@ -392,10 +393,10 @@ public:
 	// walking down a floor is what spends it. Until this nothing in the game
 	// spent any.
 	//
-	// A STARTING RATE AND NOT AN INVARIANT. City upgrades and the empire tree
-	// lower the days a dungeon takes to walk while its floor count stays where
-	// it is, so some floors of an invested player's dungeon cost a day and others
-	// none: a floor is charged whole days since 2026-12-21, never part of one.
+	// A STARTING RATE AND NOT AN INVARIANT. The empire tree lowers the days a
+	// dungeon takes to walk while its floor count stays where it is, so some
+	// floors of an invested player's dungeon cost a day and others none: a floor
+	// is charged whole days, never part of one.
 	// `UCataclysmEmpireRun::WalkDaysForFloor` is what a floor is charged, and
 	// `SpendFloorTimeInTheEmpire` below spends it.
 	//
@@ -437,7 +438,7 @@ public:
 	 *   3. Spends a floor's worth of time, because the player is now standing
 	 *      on floor 1. A floor costs a day to begin with, so walking N floors
 	 *      costs N days at that starting rate -- one for arriving and one for
-	 *      each descent -- and less once a city upgrade or the empire tree has
+	 *      each descent -- and less once the empire tree has
 	 *      shortened the walk (`UCataclysmEmpireRun::WalkDaysForFloor`).
 	 *
 	 * @return whether a dungeon of that number is standing on the map
@@ -1025,7 +1026,7 @@ public:
 	FCataclysmEmpireTreePlayerBonuses EmpireTreePlayerBonusesHere() const;
 
 	/**
-	 * The empire upgrade tree's four drop chances for a kill on the floor being walked (`UCataclysmEmpireTree::
+	 * The empire upgrade tree's drop chances for a kill on the floor being walked (`UCataclysmEmpireTree::
 	 * DropRulesFor`). Issue #2741 slice 5b. None with no run or no dungeon bound, as `EmpireTreeStatModifiersHere` gives
 	 * none: the drop rules act inside a dungeon of the empire and nowhere else.
 	 */
@@ -1068,6 +1069,159 @@ public:
 
 	/** The same, for a kill in this world: what `ACataclysmEnemyCharacter::HandleDeath` asks. Issue #2824. */
 	static FCataclysmPowerGapRewards PowerGapRewardsIn(UWorld* World);
+
+	// ----------------------------------------------------------------------
+	// What the empire tree's nodes of 2027-01-01 do on a floor. The owner, 2027-01-01: "Let's be a bit creative here so the
+	// passive tree isn't just super repetitive". Defined in `Dungeon/CataclysmTreeOnTheFloor.cpp`; the sums they read are
+	// `UCataclysmEmpireTree`'s.
+	// ----------------------------------------------------------------------
+
+	/** What the bought player nodes add up to inside a dungeon of the empire; nothing with none bound, as every player node
+	 *  acts in such a dungeon and nowhere else. */
+	FCataclysmEmpireTreePlayerBonuses EmpireTreeOnThisFloor() const;
+
+	/** What this floor's enemies are multiplied by: the tree's share and the city's upgrade, added
+	 *  (`UCataclysmEmpireTree::EnemiesTimesFor`). One with no dungeon bound. */
+	float EnemiesTimesHere() const;
+
+	/** What the health of an enemy made on this floor is multiplied by: one less the city's upgrade. A fallen city's
+	 *  upgrades do nothing. One with no dungeon bound. */
+	float EnemyHealthTimesHere() const;
+
+	/** What a boss of this floor pays, in times what it would: all of it, gold included, by The High Roller, and its items
+	 *  once more by The Collector's Decree on the dungeon's last boss. One and one for any other enemy. */
+	struct FBossPay
+	{
+		int32 Times = 1;
+		int32 ItemsTimes = 1;
+	};
+
+	/**
+	 * What this enemy pays as a boss. THE HIGH ROLLER: every enemy of the rank Boss, drawn once, as it dies, from the
+	 * floor's seed and its turn among the floor's bosses, and kept on the enemy, so its drops and its guaranteed items
+	 * follow one draw; one line on the screen says which it was. NOT THE CATACLYSM BOSS'S OWN RANK, whose piece the owner
+	 * ruled "always" drops (issue #2853). THE COLLECTOR'S DECREE: the boss the dungeon's last floor ends with.
+	 */
+	FBossPay BossPayOf(ACataclysmEnemyCharacter& Enemy);
+
+	/** The same for a kill in this world; one and one without a dungeon game mode. */
+	static FBossPay BossPayIn(UWorld* World, ACataclysmEnemyCharacter& Enemy);
+
+	/** What an enemy carrying so many modifiers gives experience for, in times its own: Quality over Quantity's share and
+	 *  Lessons of War's for each modifier (`UCataclysmEmpireTree::EnemyExperienceTimes`). One outside a dungeon of the
+	 *  empire. */
+	static float EnemyExperienceTimesIn(UWorld* World, int32 ModifiersCarried);
+
+	/** Drops Marked Prey's items where `Enemy` fell, when it is the floor's marked one and its death pays. */
+	static int32 DropTheMarkedPreysItemsIn(UWorld* World, const ACataclysmEnemyCharacter& Enemy, float MagicFind,
+										   float LootQuantity);
+
+	/** Mixed with the floor plan's seed: The High Roller's draw, which enemy is Marked Prey and what it drops, Clean
+	 *  Sweep's item, and Endless Ranks' chance. */
+	static constexpr int32 HighRollerSalt = 0x68696768;
+	static constexpr int32 MarkedPreySalt = 0x70726579;
+	static constexpr int32 MarkedPreyModifiersSalt = 0x6D700000;
+	static constexpr int32 MarkedPreyDropsSalt = 0x70726F70;
+	static constexpr int32 CleanSweepSalt = 0x73776570;
+	static constexpr int32 EndlessRanksSalt = 0x72616E6B;
+
+	/** Marked Prey's rung: Legendary. */
+	static constexpr int32 MarkedPreyRung = 2;
+
+	/** The floor's marked enemy while it stands; null when there is none. */
+	ACataclysmEnemyCharacter* MarkedPreyNow() const;
+
+	/** Whether the floor map shows the stairs from the first second: Surveyor's Map. */
+	bool TheTreeShowsTheStairs() const { return bTreeShowsTheStairs; }
+
+	/** Whether the floor map shows the enemies still standing: Clean Sweep, once its share of the floor is dead. */
+	bool CleanSweepShowsTheRest() const { return bCleanSweepShowsTheRest; }
+
+	/** The floor's enemies still standing, which Clean Sweep marks. */
+	TArray<const ACataclysmEnemyCharacter*> FloorEnemiesStanding() const;
+
+	/** The floors of this dungeon left within `UCataclysmEmpireTree::DoubleTimeSeconds`. */
+	int32 QuickFloorsSoFar() const { return QuickFloors; }
+
+	/**
+	 * Whether this dead enemy is to rise again one rank higher: ENDLESS RANKS. Drawn once for each enemy the player or
+	 * anything of theirs kills, and kept on the enemy, so every rule that asks hears the same. Never a boss, one that pays
+	 * nothing, one a rule raised or one that has risen already.
+	 */
+	bool RisesAgain(const struct FCataclysmDeathNotice& Notice);
+	static bool RisesAgainIn(UWorld* World, const struct FCataclysmDeathNotice& Notice);
+
+	/** Stands every enemy waiting to rise up at once, for a test, which runs no timers. Answers how many. */
+	int32 StandTheWaitingUpForTests();
+
+	/** How many of the floor's dead are still to rise, which the floor is not cleared without. */
+	int32 WaitingToRise() const { return EndlessRisers.Num(); }
+
+	/** How many of them were in the Horde wave that is counted now (`CurrentWave`), which is not cleared without them. */
+	int32 WaitingToRiseInTheWave() const;
+
+	/** How long an enemy lies before it gets up, and how long it takes, in seconds. It never begins before its fall is
+	 *  over. */
+	static constexpr float LiesBeforeItRisesSeconds = 1.5f;
+	static constexpr float GetsUpSeconds = 0.9f;
+
+private:
+	/** At each floor's start, before anything is placed, and after everything stands. */
+	void BeginTheTreesFloor();
+	void TheTreesFloorStands(int32 Arriving);
+
+	/** Chooses the floor's Marked Prey from its seed and raises it when it has to. */
+	void ChooseTheMarkedPrey();
+
+	/** Clean Sweep: what the map shows, each beat, and its item when the last enemy is dead. */
+	void StepCleanSweep();
+	void PayTheCleanSweep(int32 LeftStanding);
+
+	/** Double Time: counts the floor being left when it is left in time, and says so once the next one stands. */
+	bool CountAQuickFloor();
+	void SayTheQuickFloors() const;
+
+	/** Endless Ranks: lays the dead one down to rise, and stands it up. */
+	void NoteDeathForEndlessRanks(const struct FCataclysmDeathNotice& Notice);
+	void BeginToGetUp(int32 Id, bool bMayWait);
+	void StandItUp(int32 Id);
+
+	/** One line on the screen of whoever is playing. */
+	void SayToThePlayer(const FString& Line) const;
+
+	/** The file's own answers about a creature, for `CataclysmTreeOnTheFloor.cpp`. */
+	static ECataclysmDungeonCreature KindOfCreature(const ACataclysmEnemyCharacter* Creature);
+	static bool MayHoldAPart(const ACataclysmEnemyCharacter* Creature);
+
+	bool bTreeShowsTheStairs = false;
+	float CleanSweepShareHere = 0.0f;
+	bool bCleanSweepShowsTheRest = false;
+	bool bCleanSweepPaid = false;
+	int32 CleanSweepStartedWith = 0;
+	TOptional<FVector> LastFloorDeathAt;
+	int32 BossesDrawnThisFloor = 0;
+	int32 QuickFloors = 0;
+	int32 EndlessRanksAsked = 0;
+
+	struct FEndlessRiser
+	{
+		int32 Id = 0;
+		TWeakObjectPtr<ACataclysmEnemyCharacter> Fallen;
+		ECataclysmDungeonCreature Kind;
+		int32 Rung = 0;
+		FVector Where = FVector::ZeroVector;
+		float Yaw = 0.0f;
+		int32 FloorSection = INDEX_NONE;
+		float SightRadiusMultiplier = 1.0f;
+		bool bFromAHollowsWave = false;
+	};
+	TArray<FEndlessRiser> EndlessRisers;
+	int32 EndlessRisersNamed = 0;
+
+	/** What the floor's or wave's density asked for when it was populated, for the one line that says it had no room. */
+	int32 LastPopulationWanted = 0;
+
+public:
 
 	/**
 	 * The two scores `PowerGapRewardsHere` and `FloorScoreLineHere` both read, from this one place so the factor a kill
@@ -1335,7 +1489,7 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Dungeon")
 	int32 WavesArrived = 0;
 
-	/** How many of the current wave are still alive. */
+	/** How many of the current wave are still alive, or about to rise again by Endless Ranks. */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Dungeon")
 	int32 WaveStillAlive() const;
 
@@ -1493,8 +1647,8 @@ public:
 
 	/**
 	 * `ClassAtRung` for a creature of the dungeon being walked: a Gatekeeper at the Boss rung is the Watcher in a dungeon the
-	 * Void sent. Not on a Cataclysm Boss's own floor, whose boss `CataclysmBossClassFor` names, and not in an Abomination
-	 * lair. 2026-12-23.
+	 * Void sent, not on a Cataclysm Boss's own floor, whose boss `CataclysmBossClassFor` names; and on the last floor of an
+	 * Abomination lair it is the Cursed Abomination. 2026-12-23 and 2027-01-01.
 	 */
 	TSubclassOf<ACataclysmEnemyCharacter> ClassAtRungHere(TSubclassOf<ACataclysmEnemyCharacter> Kind, int32 Rung) const;
 
@@ -1666,6 +1820,17 @@ public:
 	 */
 	virtual int32 RunTotalFloors() const override { return ChooseTotalFloors(); }
 
+	/** How many waves count as one floor: two in a Horde, one in every other dungeon. The owner's order of 2027-01-01. */
+	virtual int32 RunWavesAFloor() const override;
+
+	/** A floor or wave number as floors: waves 1 and 2 of a Horde are floor 1. For every rule that pays, scores or counts
+	 *  by floors. */
+	int32 FloorsDown(int32 FloorOrWave) const;
+
+	/** How many stacks this floor or wave adds, for the rows that add some a floor
+	 *  (`UCataclysmDungeonModifierEffects::StacksAFloor`). */
+	int32 StacksAddedHere() const;
+
 	/** True on a floor carrying `Chaos_Chaotic_Loot`. Issues #1820 and #41. */
 	virtual bool DropsAreChaotic() const override;
 
@@ -1714,6 +1879,9 @@ public:
 	{
 		return FloorBrief.ModifierScore;
 	}
+
+	/** The bound dungeon's run's `FCataclysmEmpireTreeBonuses::DungeonsStrongerByTierShare`; nought with none bound. */
+	virtual float RunStrongerByTierShare() const override;
 
 	/** The bound empire dungeon's ring, `DungeonCityTier`; an Outpost with none bound. Issue #2749's ring slice. */
 	virtual ECataclysmCityTier RunCityTier() const override
@@ -3462,6 +3630,24 @@ public:
 	 */
 	bool IsARift() const;
 
+	/**
+	 * Whether this is the floor of the Siege Commander: the last one of a Quest dungeon War sent whose floors are the
+	 * battlefield. It is a field of his own (`FCataclysmCommandersField`) with nobody on it but him and two squads.
+	 */
+	bool IsTheSiegeCommandersFloor() const;
+
+	/** Whether the dungeon is one that ends on that floor, whatever floor the player is on. */
+	bool EndsOnTheSiegeCommandersField() const;
+
+	/** The next free number of a squad (`ACataclysmEnemyCharacter::PackGroup`), for one that is called while the floor is played. */
+	int32 NextSquadsGroup();
+
+	/**
+	 * Puts a soldier the Siege Commander called onto the floor: at the Common rung, with the floor's own figures, worth nothing,
+	 * and saved as what it is (`NoteACalledCreature`). `Group` is its squad or INDEX_NONE. Null without a floor.
+	 */
+	ACataclysmEnemyCharacter* CallASoldier(ECataclysmDungeonCreature Kind, const FVector& OnTheFloor, int32 Group);
+
 	// ----------------------------------------------------------------------
 	// A Hollow's seals: the Void's Quest dungeon, since 2026-12-23
 	// ----------------------------------------------------------------------
@@ -3523,6 +3709,51 @@ public:
 
 	/** The seal the bar shows: the one stood on, or the one furthest on. Null while none is neither open nor shut. */
 	const FCataclysmHollowSeal* HollowSealOnTheBar() const;
+
+	// ----------------------------------------------------------------------
+	// War's siege: the army on its first three floors, and four weapons on each of the next four. 2027-01-01
+	// ----------------------------------------------------------------------
+
+	/** One weapon of this floor, in the order of the plan's gun pits. */
+	struct FSiegeWeaponHere
+	{
+		ECataclysmSiegeWeapon Kind = ECataclysmSiegeWeapon::Bombard;
+		TWeakObjectPtr<class ACataclysmSiegeWeaponCharacter> Body;
+		/** Where it stands or stood, on the floor. */
+		FVector Where = FVector::ZeroVector;
+	};
+
+	/** What this floor of War's siege asks, or nothing. */
+	ECataclysmSiegePart SiegePartHere() const { return FloorBrief.Siege; }
+
+	/** How many stood on an army's floor at the start, and how many of them have fallen. ONE THAT IS GONE COUNTS AS FALLEN, however it went. */
+	int32 SiegeArmyStarted() const { return SiegeArmyAtTheStart; }
+	int32 SiegeArmyFallen() const;
+
+	const TArray<FSiegeWeaponHere>& SiegeWeaponsNow() const { return SiegeWeapons; }
+	static bool SiegeWeaponStands(const FSiegeWeaponHere& Weapon);
+	int32 SiegeWeaponsDestroyed() const;
+
+	/** Whether the army or the weapons hold this floor's stairs. Not where nobody stood or no weapon could be placed: no floor is shut for ever. */
+	bool SiegeSealsTheStairs() const;
+
+	/** What `StairsSealedBy` names then, and the key of the siege's line in the floor panel (`UCataclysmFloorModifierPanelLayout::SiegeKey`). */
+	static constexpr const TCHAR* SiegeSealKey = TEXT("War_Siege");
+
+	/** The line over the game and the one under it, each empty where there is nothing to say; and how far the army has fallen, or below 0. */
+	FString SiegeGoalLine() const;
+	FString SiegeHelpLine() const;
+	float SiegeBarShare() const;
+
+	/** How long it is said that the stairs are open. */
+	static constexpr float SiegeOpenSaidSeconds = 6.0f;
+
+	/** The ordinary hit of an Elite of this floor, which a weapon's damage is a share of; and what a weapon's body holds. */
+	float SiegeEliteHit() const;
+	float SiegeWeaponHealth() const;
+
+	/** The shot under way, or none. */
+	class ACataclysmSiegeShot* SiegeShotNow() const;
 
 	// ----------------------------------------------------------------------
 	// A finished floor of a Quest dungeon, since 2026-12-23
@@ -5117,6 +5348,17 @@ private:
 	 * seals need no notice -- `RiftAltarsStandingNow` and `RiftBossNow` read the creatures -- so they open without one.
 	 */
 	void NoteDeathForTheRift(const struct FCataclysmDeathNotice& Notice);
+
+	/** The siege's weapons, one in each gun pit, as the floor is populated; its army counted once it stands; and all of it forgotten. */
+	void PlaceTheSiegeWeapons();
+	void CountTheSiegesArmy();
+	void ForgetTheSiege();
+
+	/** The siege's beat: who fires, and how long ago the stairs opened. */
+	void StepTheSiege(class ACataclysmPlayerCharacter* Player);
+
+	/** Any death of a weapon or of one of the army, whoever dealt it. */
+	void NoteDeathForTheSiege(const struct FCataclysmDeathNotice& Notice);
 
 	/** A Hollow's seals, placed where a new floor is populated, after every other object of it. */
 	void PlaceTheHollow();
@@ -7435,7 +7677,8 @@ private:
 	int32 DivineResurgenceFallen = 0;
 
 	/**
-	 * Every creature whose death Divine Resurgence's listener has been told of, on any floor, with or without the row.
+	 * Every creature whose death Divine Resurgence's listener has been told of, on any floor, with or without the row, but
+	 * for one that is about to rise again by Endless Ranks, which has not fallen for it yet.
 	 * Issue #2546. `DivineResurgencePlacedCount` counts a dead creature as standing until it is in here: a death being
 	 * announced, or waiting to be heard (#2482), is in neither of its counts until then. NEVER EMPTIED AT A FLOOR
 	 * CHANGE, because a Horde dungeon's next wave keeps the last wave's dead on `FloorEnemies` and they must stay out
@@ -7814,6 +8057,15 @@ private:
 	 */
 	TWeakObjectPtr<ACataclysmEnemyCharacter> RiftBoss;
 	bool bRiftBossPlaced = false;
+
+	/** War's siege on this floor: its weapons, who fires next, the shot under way, and how many the army had. */
+	TArray<FSiegeWeaponHere> SiegeWeapons;
+	FCataclysmSiegeTurn SiegeTurn;
+	TWeakObjectPtr<class ACataclysmSiegeShot> SiegeShot;
+	int32 SiegeArmyAtTheStart = 0;
+
+	/** How long ago its stairs opened, or below 0 while they are shut. Not saved: after a load it is not said again. */
+	float SiegeSecondsSinceOpen = -1.0f;
 
 	/** A Hollow's seals, and the marks on their cracks. */
 	TArray<FHollowSealHere> HollowSeals;
@@ -8685,11 +8937,11 @@ private:
 	 * whatever `game/README.md` says.
 	 *
 	 * ALWAYS WHOLE DAYS, AND SOMETIMES NONE. A floor costs one day by default,
-	 * and city upgrades and the empire tree shorten a dungeon's walk WITHOUT
-	 * lowering its floor count -- a fifty floor dungeon may cost twenty-five
-	 * days, so every other floor is charged a day and the rest none.
-	 * `UCataclysmEmpireRun::WalkDaysForFloor` spreads the days, since the owner's
-	 * rule of 2026-12-21; until then each floor cost the same part of a day.
+	 * and the empire tree shortens a dungeon's walk WITHOUT lowering its floor
+	 * count -- a ten floor dungeon may cost five days, so every other floor is
+	 * charged a day and the rest none. `UCataclysmEmpireRun::WalkDaysForFloor`
+	 * spreads the days, since the owner's rule of 2026-12-21; until then each
+	 * floor cost the same part of a day.
 	 *
 	 * A WHOLE DAY WHEN NO DUNGEON IS BOUND, which is what pressing Play gives
 	 * you: a sandbox descent has no empire dungeon to take a rate from.

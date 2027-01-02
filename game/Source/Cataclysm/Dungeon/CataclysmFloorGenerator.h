@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Dungeon/CataclysmFloorPlan.h"
+#include "Empire/CataclysmDungeonKind.h"
 
 /** What to build. Width and height of zero mean the generator's own defaults. */
 struct CATACLYSM_API FCataclysmFloorRequest
@@ -42,6 +43,13 @@ struct CATACLYSM_API FCataclysmFloorRequest
 	 * statue lies beside the stairs only there. Every other layout ignores it.
 	 */
 	bool bLastFloor = false;
+
+	/**
+	 * What War's siege asks on this floor, or nothing. THE GROUND IS THE SAME with it: the field stands clear where squads
+	 * gather, and on a weapons' floor its four gun pits are open on one side and hold what is to be destroyed.
+	 * THE COMMANDER'S FLOOR is a field of his own (`FCataclysmCommandersField`).
+	 */
+	ECataclysmSiegePart Siege = ECataclysmSiegePart::None;
 };
 
 /**

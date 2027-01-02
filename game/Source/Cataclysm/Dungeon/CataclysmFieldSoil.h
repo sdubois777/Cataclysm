@@ -32,6 +32,9 @@ struct CATACLYSM_API FCataclysmFieldMarks
 		float HalfCm = 600.0f;
 		float HighCm = 75.0f;
 		float ThickCm = 235.0f;
+
+		/** How wide it is open in the middle of the side toward the camera, or nothing. */
+		float GapCm = 0.0f;
 	};
 
 	/** Earth thrown up under a row of stakes, from corner to corner. Its foot wanders, nowhere more than 50 cm inside its side, where a body stops. */
@@ -40,6 +43,9 @@ struct CATACLYSM_API FCataclysmFieldMarks
 		FVector2f Low = FVector2f::ZeroVector;
 		FVector2f High = FVector2f::ZeroVector;
 		float HighCm = 50.0f;
+
+		/** Over how much ground it comes up to that height. */
+		float SlopeCm = 130.0f;
 	};
 
 	struct FCrater

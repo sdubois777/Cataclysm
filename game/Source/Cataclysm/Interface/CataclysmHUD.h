@@ -280,6 +280,9 @@ private:
 	/** A Hollow's seals: how many are shut, a bar for the one being held, and what to do. 2026-12-23. */
 	void DrawTheHollowsSeals();
 
+	/** War's siege: how much of its army has fallen or how many of its weapons, with a bar for the army. 2027-01-01. */
+	void DrawTheSiege();
+
 	/**
 	 * "Press any key or button to resume", centred, while the player's controller says a resumed walk is held
 	 * (`ACataclysmPlayerController::IsHeldUntilFirstInput`). Issue #2970. The heads-up display is drawn while the game

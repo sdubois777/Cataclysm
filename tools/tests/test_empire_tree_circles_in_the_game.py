@@ -464,9 +464,8 @@ def test_hunting_grounds_stands_in_circle_3_and_the_dungeon_reads_it_through_the
     assert rows["basic_expl_t3h"]["NodeName"] == "Hunting Grounds"
     assert rows["basic_expl_t3h"]["WorksFromTier"] == "3", (
         "Hunting Grounds stands where Charted Shortcuts stood, between the circles at 410 and 540")
-    collapsed = [row for row in rows.values() if row["NodeName"] == "Collapsed Passages"]
-    assert [row["WorksFromTier"] for row in collapsed] == ["4"], (
-        "the owner: \"swap charted shortcuts and collapsed passages so the floor cutting one is further up the tree\"")
+    # AND LORDS OF THE DEEP in circle 4, on the key Collapsed Passages had until 2027-01-01.
+    assert (rows["basic_expl_t4f"]["NodeName"], rows["basic_expl_t4f"]["WorksFromTier"]) == ("Lords of the Deep", "4")
     with (REPO_ROOT / "game" / "Data" / "EmpireTreeEffects.csv").open(encoding="utf-8", newline="") as handle:
         effects = [row for row in csv.DictReader(handle) if row["Node"] == "basic_expl_t3h"]
     assert [(row["Effect"], row["PerPoint"]) for row in effects] == [("CommonEnemiesRaised", "0.025")]

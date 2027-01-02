@@ -935,6 +935,9 @@ public:
 	 */
 	static FString RiftAltarTextFor(const AActor* Actor);
 
+	/** The same of a weapon of War's siege: "Bombard", "Catapult" or "Trebuchet". */
+	static FString SiegeWeaponTextFor(const AActor* Actor);
+
 	/**
 	 * What Death's enemy modifiers have done to this character, in words, or empty. Written 2026-11-24 ahead of their
 	 * window, so each effect a player cannot otherwise see is named where they look. A creature: "Bone Pyre",

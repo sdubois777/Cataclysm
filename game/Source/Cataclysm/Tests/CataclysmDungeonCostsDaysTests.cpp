@@ -96,13 +96,16 @@ namespace CataclysmDungeonCostsDaysTest
 	 * CHOOSING BY WHAT IT COSTS RATHER THAN BY SEED. A seed that happens to
 	 * produce an ordinary dungeon would work until the next distribution change
 	 * and then fail the same way; asking each dungeon what its walk costs cannot.
+	 *
+	 * NO HORDE EITHER, since 2027-01-01: two of its waves cost one day, so a
+	 * descent there costs a day or none.
 	 */
 	int32 FirstOrdinaryDungeon(const UCataclysmEmpireRun& Run)
 	{
 		for (int32 Index = 0; Index < Run.Dungeons.Num(); ++Index)
 		{
-			if (Run.Dungeons[Index].SubType
-				!= ECataclysmDungeonSubType::CowLevel)
+			if (Run.Dungeons[Index].SubType != ECataclysmDungeonSubType::CowLevel
+				&& Run.Dungeons[Index].SubType != ECataclysmDungeonSubType::Horde)
 			{
 				return Index;
 			}
@@ -673,7 +676,8 @@ bool FCataclysmDungeonWholeWaveTest::RunTest(const FString& Parameters)
 			continue;
 		}
 
-		const int32 Floors = Standing->Floors;
+		// A HORDE IS WALKED BY ITS WAVES, two for each floor of its depth.
+		const int32 Floors = Standing->FloorsWalked();
 
 		// WHAT THIS ONE COSTS TO WALK, WHICH IS NOT ALWAYS ITS FLOOR COUNT. One
 		// floor costs one day as a starting rate; a Cow Level costs two, and
@@ -911,7 +915,8 @@ bool FCataclysmDungeonCarriesItsSubTypeTest::RunTest(const FString& Parameters)
 		Trial->AdvanceDay();
 
 		if (Trial->DungeonCount() > 0 &&
-			Trial->Dungeons[0].SubType != ECataclysmDungeonSubType::CowLevel)
+			Trial->Dungeons[0].SubType != ECataclysmDungeonSubType::CowLevel
+			&& Trial->Dungeons[0].SubType != ECataclysmDungeonSubType::Horde)
 		{
 			PlainSeed = Seed;
 		}
@@ -2560,6 +2565,46 @@ bool FCataclysmEnteringLeavesTheWalkFirstTest::RunTest(const FString& Parameters
 	TestFalse(TEXT("after leaving no walk is under way"), Scene.Run->IsAWalkUnderWay());
 	TestEqual(TEXT("and nothing is owed"), Scene.Run->DaysOwed(), 0);
 
+	return true;
+}
+
+/**
+ * TWO WAVES OF A HORDE ARE ONE FLOOR FOR WHATEVER COUNTS FLOORS, the owner's order of 2027-01-01: its waves are halved,
+ * rounded up, where a rule reads how deep the player is, and a rule that adds two stacks a floor adds one a wave.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAHordesWaveIsHalfAFloorTest,
+	"Cataclysm.DungeonMode.AHordesWaveCountsAsHalfAFloorForTheRulesThatCountFloors",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmAHordesWaveIsHalfAFloorTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonCostsDaysTest;
+
+	FBound Bound = Make();
+	if (!TestNotNull(TEXT("a test world was created"), Bound.World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { Bound.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const int32 Ordinary = Bound.Run ? FirstOrdinaryDungeon(*Bound.Run) : INDEX_NONE;
+	if (!TestTrue(TEXT("set-up: an ordinary dungeon stands"), Bound.Mode != nullptr && Ordinary != INDEX_NONE))
+	{
+		return false;
+	}
+
+	FCataclysmDungeon& Dungeon = Bound.Run->Dungeons[Ordinary];
+	if (!TestTrue(TEXT("the ordinary dungeon is entered"), Bound.Mode->EnterEmpireDungeon(Dungeon.DungeonId)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("CONTROL: floor 5 of it is floor 5"), Bound.Mode->FloorsDown(5), 5);
+	TestEqual(TEXT("CONTROL: and a floor adds two stacks"), Bound.Mode->StacksAddedHere(), 2);
+
+	Dungeon.SubType = ECataclysmDungeonSubType::Horde;
+	TestEqual(TEXT("wave 1 of a Horde is floor 1"), Bound.Mode->FloorsDown(1), 1);
+	TestEqual(TEXT("and so is wave 2"), Bound.Mode->FloorsDown(2), 1);
+	TestEqual(TEXT("wave 5 is floor 3"), Bound.Mode->FloorsDown(5), 3);
+	TestEqual(TEXT("and a wave adds one stack"), Bound.Mode->StacksAddedHere(), 1);
 	return true;
 }
 

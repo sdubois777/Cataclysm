@@ -7,7 +7,7 @@ that issue #1397 found the same way -- by chance, while proving an unrelated
 guard -- are the reason that sweep happened.
 
 **THIS IS THE WIRING HALF AND NOT THE VALUE HALF.** It does not say 0.85 is the
-right multiplier; it says that whatever `run_days_mult` holds, the day loop reads
+right share; it says that whatever `run_time_removed` holds, the day loop reads
 it, so a call site that stops reading a field fails here. The value half is
 `tools/tests/test_the_explorer_preset_matches_the_tree.py`,
 `test_the_architect_preset_scales_with_the_tier.py`,
@@ -20,7 +20,7 @@ other does:
   * a field that is read with a wrong value is issue #1288, #1319 and #1409.
 
 **THE PROBE TABLE IS WRITTEN OUT AND NOT DERIVED.** Every field of `EmpireTree`
-is named here with the engine quantity it must move. A thirteenth field added
+is named here with the engine quantity it must move. A field added
 without a probe fails `test_every_field_has_a_probe`, so leaving one uncovered is
 a decision somebody makes rather than an omission -- the same reasoning
 `tools/tests/test_the_tree_is_read_per_tier.py` gives for its own list.
@@ -41,9 +41,7 @@ from cataclysm_sim.engine import Simulation
 from cataclysm_sim.world import build_empire
 
 #: Enough floors that `run_days_for` is not sitting on `run_days_min` or
-#: `run_days_max`. The Explorer preset removes 90 days from a walk at difficulty
-#: tier 3 upwards, so a small dungeon clamps to 1 day with or without the tree
-#: and a probe built on one would compare two clamps and pass on anything.
+#: `run_days_max`, with the whole half of its days removed or none.
 DEEP_ENOUGH = 200
 
 #: A difficulty tier with more than one active Cataclysm type, so a per-type
@@ -74,11 +72,6 @@ def a_city(sim: Simulation, tier: CityTier = CityTier.SANCTUARY):
 def walk_days(tree: EmpireTree, tier: int = 1) -> float:
     """How many days a deep dungeon takes to walk."""
     return sim_at(tree, tier).run_days_for(DEEP_ENOUGH)
-
-
-def dungeon_floors(tree: EmpireTree, tier: int = 1) -> float:
-    sim = sim_at(tree, tier)
-    return sim._make_dungeon(DungeonType.BASIC, a_city(sim)).floors
 
 
 def resolve_timer(tree: EmpireTree, tier: int = 1) -> float:
@@ -114,32 +107,11 @@ def days_between_surges(tree: EmpireTree, tier: int = 1) -> float:
 # field -> (probe, tier to probe at, tree A kwargs, tree B kwargs, why)
 # ---------------------------------------------------------------------------
 #
-# A and B differ in ONE field, except where a field only means anything
-# alongside another -- `run_days_flat_per_type_cap` caps a per-type rate and
-# says nothing without one, so both trees carry the rate and differ in the cap.
+# A and B differ in ONE field.
 PROBES: dict[str, tuple] = {
-    "run_days_flat": (
-        walk_days, 1, {}, {"run_days_flat": 60.0},
-        "flat days come off every dungeon's walk"),
-    "run_days_mult": (
-        walk_days, 1, {}, {"run_days_mult": 0.85},
-        "the scalar multiplies the walk after the flat days come off"),
-    "run_days_flat_per_type": (
-        walk_days, HIGH_TIER, {}, {"run_days_flat_per_type": 10.0},
-        "Sovereign's Haste removes a day per point per active Cataclysm type"),
-    "run_days_flat_per_type_cap": (
-        walk_days, HIGH_TIER,
-        {"run_days_flat_per_type": 10.0, "run_days_flat_per_type_cap": 30.0},
-        {"run_days_flat_per_type": 10.0, "run_days_flat_per_type_cap": 50.0},
-        "the cap holds the per-type part down at a high tier. BOTH SIDES CARRY "
-        "A CAP: a cap of 0 means NO cap, so comparing 30 against 0 would "
-        "measure the special case rather than the cap"),
-    "floor_delta": (
-        dungeon_floors, 1, {}, {"floor_delta": 20.0},
-        "floors added or removed change how deep a dungeon is"),
-    "floor_delta_per_type": (
-        dungeon_floors, HIGH_TIER, {}, {"floor_delta_per_type": 20.0},
-        "Infinite Depths adds floors per active Cataclysm type"),
+    "run_time_removed": (
+        walk_days, 1, {}, {"run_time_removed": 0.15},
+        "the share of its days a dungeon's walk loses"),
     "city_damage_mult": (
         defence_removed, 1, {}, {"city_damage_mult": 0.55},
         "the share of a resolve's damage a city actually takes"),

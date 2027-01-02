@@ -795,15 +795,12 @@ bool FCataclysmEmpireGameInstanceTest::RunTest(const FString& Parameters)
 
 	TestTrue(TEXT("an accelerating run escalates"),
 			 Heretic->Surges->Mode == ECataclysmSurgeMode::Accelerating);
-	// ITS OPENING WAVE HAS LANDED, on day 0: 12 since 2026-10-20, and
-	// trunc(12 x 1.25) = 15 on Heretic. Until then it was trunc(5 x 1.25) = 6
-	// against 5. UNTIL ISSUE #2733 THE WAVE WAITED FOR DAY 1, and this asked
-	// `DungeonsInNextSurge` for the 15; the game instance now fires it as the
-	// run begins, so the next surge is the second, trunc(8 x 1.25) = 10.
-	TestEqual(TEXT("and a Heretic run opens with fifteen dungeons rather than twelve"),
-			  Heretic->DungeonCount(), 15);
-	TestEqual(TEXT("and its next surge brings trunc(8 x 1.25) = 10"),
-			  Heretic->Surges->DungeonsInNextSurge(), 10);
+	// ITS OPENING WAVE HAS LANDED, on day 0: 24 since 2027-01-01, and 24 x 1.25 = 30 on Heretic, the most one surge
+	// brings. The next surge is the second, 24 again.
+	TestEqual(TEXT("and a Heretic run opens with thirty dungeons rather than twenty-four"),
+			  Heretic->DungeonCount(), 30);
+	TestEqual(TEXT("and its next surge brings 24 x 1.25 = 30"),
+			  Heretic->Surges->DungeonsInNextSurge(), 30);
 
 	// `GetOrBeginEmpireRun` KEEPS WHAT IS THERE. It is what a console command
 	// asking to see the empire calls, and it must not restart a campaign.
@@ -1585,14 +1582,14 @@ bool FCataclysmEmpireDaysOwedLineTest::RunTest(const FString& Parameters)
  * Each dungeon's line names the days the run charges to walk it. The owner, 2026-12-03: "OH I see, i'm lowering the
  * amount of time it takes to run those 17 floors, and we don't show the time right now. Go ahead and add that line to
  * the dungeons then." The figure is `UCataclysmEmpireRun::EffectiveWalkDaysFor`, shown by
- * `UCataclysmEmpireMapLayout::WalkDaysShown`: a whole number of days, rounded to the nearest, "day" singular only at
- * exactly one. It showed tenths ("walk 6.8 days") until the owner's rule of 2026-12-21: "you can't have .x of a day".
+ * `UCataclysmEmpireMapLayout::WalkDaysShown`: a whole number of days, rounded to the nearest, "day" singular only at exactly
+ * one. The owner, 2026-12-21: "you can't have .x of a day", and 2027-01-01: "days are whole numbers".
  */
 namespace CataclysmEmpireScreenWalkTest
 {
 	// The tree file's identifiers, as `CataclysmEmpireTreeWalkTests.cpp` names them.
-	const FName Pacing(TEXT("basic_00000029"));			// -1% walk a point, 10 points (2.5% until 2026-12-17)
-	const FName FleetFooted(TEXT("keystone_0000002b"));	// -12% walk
+	const FName Pacing(TEXT("basic_00000029"));			// 1% of the walk a point, 10 points
+	const FName FleetFooted(TEXT("keystone_0000002b"));	// 10% of the walk
 
 	/** What the run holds with Pacing at these points, and Fleet Footed if asked, added up through the real tables. */
 	FCataclysmEmpireTreeBonuses BonusesOf(int32 PacingPoints, bool bFleetFooted)
@@ -1643,16 +1640,14 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireWalkShownTest,
 	"Cataclysm.EmpireScreen.TheWalkIsShownInWholeDays",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/**
- * The figure's words: whole days, rounded to the nearest, the owner's rule of 2026-12-21. Tenths, with ".0" dropped,
- * from the coordinating session's ruling of 2026-12-03 until then.
- */
+/** The figure's words: whole days, rounded to the nearest, the owner's rule of 2026-12-21. And so every other count of days. */
 bool FCataclysmEmpireWalkShownTest::RunTest(const FString& Parameters)
 {
 	TestEqual(TEXT("6.84 is shown as the nearest whole day"), UCataclysmEmpireMapLayout::WalkDaysShown(6.84f),
 			  FString(TEXT("walk 7 days")));
 	TestEqual(TEXT("6.4 rounds down"), UCataclysmEmpireMapLayout::WalkDaysShown(6.4f), FString(TEXT("walk 6 days")));
-	TestEqual(TEXT("6.5 rounds up"), UCataclysmEmpireMapLayout::WalkDaysShown(6.5f), FString(TEXT("walk 7 days")));
+	TestEqual(TEXT("**and a countdown of 2.3 days is 2**"), UCataclysmEmpireMapLayout::DaysShown(2.3f), FString(TEXT("2 days")));
+	TestEqual(TEXT("one day is one day"), UCataclysmEmpireMapLayout::DaysShown(1.0f), FString(TEXT("1 day")));
 	TestEqual(TEXT("a whole number is itself"), UCataclysmEmpireMapLayout::WalkDaysShown(7.0f),
 			  FString(TEXT("walk 7 days")));
 	TestEqual(TEXT("exactly one is singular"), UCataclysmEmpireMapLayout::WalkDaysShown(1.0f),
@@ -1669,11 +1664,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireWalkOnEachLineTest,
 
 /**
  * An ordinary dungeon, a Quest dungeon, a Rift, a lair, a Fallen City dungeon and the boss, each line read in three
- * states: no tree; Pacing at 10 and Fleet Footed held, which leave 0.99^10 x 0.88 = 0.7959 of a walk (0.975^10 x 0.88
- * until the owner set Pacing at 1% a point on 2026-12-17), none of them reaching half its floors, each rounded to the
- * nearest whole day since the owner's rule of 2026-12-21 (17.51 is 18, 14.33 is 14, 3.18 is 3, 9.55 is 10, 7.96 is 8
- * and 23.88 is 24; they were shown to a tenth until then); and a stored
- * walk a city upgrade lowered, the floors unchanged. Each figure is written out, and each is also the run's own
+ * states: no tree; Pacing at 10 and Fleet Footed held, which take 10% and 10% of a walk away, so a fifth of each; and
+ * a stored walk that is not the floors, as a dungeon of an older run can hold. Each figure is written out, and each is also the run's own
  * `EffectiveWalkDaysFor`. The Fallen City dungeon stores no walk, so it is charged a day a floor. Prints "WALK LINE".
  */
 bool FCataclysmEmpireWalkOnEachLineTest::RunTest(const FString& Parameters)
@@ -1736,22 +1728,22 @@ bool FCataclysmEmpireWalkOnEachLineTest::RunTest(const FString& Parameters)
 
 	// (b) PACING AT 10 AND FLEET FOOTED.
 	const FCataclysmEmpireTreeBonuses Held = BonusesOf(10, true);
-	if (!TestEqual(TEXT("set-up: they leave 0.99^10 x 0.88 of a walk"), Held.WalkTimeFactor,
-				   FMath::Pow(0.99f, 10.0f) * 0.88f, 0.0001f))
+	if (!TestEqual(TEXT("set-up: together they take a fifth of a walk away"), Held.RunTimeRemoved, 0.2f, 0.0001f))
 	{
 		return false;
 	}
 	Run->ChangeTreeBonuses(Held);
+	// WHOLE DAYS: 17.6, 14.4, 3.2 and 9.6 rounded to the nearest.
 	const TArray<FString> WithTree = { TEXT("walk 18 days"), TEXT("walk 14 days"), TEXT("walk 3 days"),
 									   TEXT("walk 10 days"), TEXT("walk 8 days"), TEXT("walk 24 days") };
 	Check(TEXT("Pacing and Fleet Footed"), WithTree);
 	TestNotEqual(TEXT("the tree changed what the line shows"), LineOf(960), OrdinaryBefore);
 
-	// (c) A CITY UPGRADE TOOK FOUR DAYS OFF THE ORDINARY DUNGEON'S STORED WALK WHEN IT WAS MADE; its floors are still 22.
+	// (c) THE ORDINARY DUNGEON'S STORED WALK IS FOUR DAYS SHORTER THAN ITS FLOORS, as an older run's can be.
 	Run->ChangeTreeBonuses(FCataclysmEmpireTreeBonuses());
 	Run->Dungeons.FindByPredicate([](const FCataclysmDungeon& Dungeon) { return Dungeon.DungeonId == 960; })->WalkDays =
 		18.0f;
-	TestEqual(TEXT("a city upgrade's shorter walk is shown, and the depth is not"), LineOf(960),
+	TestEqual(TEXT("the stored walk is shown, and the depth is not"), LineOf(960),
 			  FString(TEXT("dungeon of 22 floors, walk 18 days, 7 days left")));
 	TestEqual(TEXT("and it is what the run charges"), UCataclysmEmpireMapLayout::WalkPartFor(Run, 960),
 			  UCataclysmEmpireMapLayout::WalkDaysShown(Run->EffectiveWalkDaysFor(*Run->FindDungeon(960))));
@@ -1786,7 +1778,7 @@ bool FCataclysmEmpireWalkNodeBoughtTest::RunTest(const FString& Parameters)
 	AddInfo(FString::Printf(TEXT("WALK BOUGHT: \"%s\" then \"%s\""), *Before, *After));
 
 	TestEqual(TEXT("before, the stored walk"), Before, FString(TEXT("dungeon of 22 floors, walk 22 days, 7 days left")));
-	TestEqual(TEXT("after, 0.99^10 of it, 19.9, in whole days"), After,
+	TestEqual(TEXT("after, nine tenths of it, 19.8, in whole days"), After,
 			  FString(TEXT("dungeon of 22 floors, walk 20 days, 7 days left")));
 	TestEqual(TEXT("which is what the run now charges"), UCataclysmEmpireMapLayout::WalkPartFor(Run, 970),
 			  UCataclysmEmpireMapLayout::WalkDaysShown(Run->EffectiveWalkDaysFor(*Run->FindDungeon(970))));

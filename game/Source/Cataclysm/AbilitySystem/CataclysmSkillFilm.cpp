@@ -1310,9 +1310,9 @@ namespace CataclysmSkillFilm
 				// a set of armour showed it without its helm, and every set of 2026-12-31 under the iron one.
 				FString GearOn;
 				FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilmWears="), GearOn, /*bShouldStopOnSeparator=*/false);
-				TArray<FString> Told;
-				GearOn.ParseIntoArray(Told, TEXT(","));
-				const FString* const ItsOwnHelm = Told.FindByPredicate([](const FString& One) { return One.StartsWith(TEXT("Head_")); });
+				const TArray<CataclysmPlayerFigure::FWornBase> Told = CataclysmPlayerFigure::WornBasesFrom(GearOn, /*Otherwise=*/-1.0f);
+				const CataclysmPlayerFigure::FWornBase* const ItsOwnHelm =
+					Told.FindByPredicate([](const CataclysmPlayerFigure::FWornBase& One) { return One.Base.ToString().StartsWith(TEXT("Head_")); });
 				if (ACataclysmPlayerState* const Its = Player.GetPlayerState<ACataclysmPlayerState>())
 				{
 					FCataclysmPassiveAllocation Nodes;
@@ -1329,7 +1329,11 @@ namespace CataclysmSkillFilm
 				if (Take.Wears || Take.Suffers || Take.AreaGems > 0 || ItsOwnHelm)
 				{
 					FCataclysmItem Helm;
-					Helm.Base = ItsOwnHelm ? FName(**ItsOwnHelm) : FName(TEXT("Head_Helm"));
+					Helm.Base = ItsOwnHelm ? ItsOwnHelm->Base : FName(TEXT("Head_Helm"));
+					if (ItsOwnHelm && ItsOwnHelm->Condition >= 0.0f)
+					{
+						CataclysmPlayerFigure::MakeOfCondition(Helm, ItsOwnHelm->Condition);
+					}
 					if (Take.Wears || Take.Suffers)
 					{
 						FCataclysmRolledEnchantment Rolled;
@@ -2144,22 +2148,25 @@ namespace CataclysmSkillFilm
 				   *GetNameSafe(Player.GetMesh() ? Player.GetMesh()->GetSkeletalMeshAsset() : nullptr));
 		}
 		// WHAT THE FIGURE HAS ON (`-CataclysmSkillFilmWears=Head_Helm,Chest_Cuirass`): item bases, each put on as the bag puts it on.
+		// `Head_Helm@0.5` is a helm of the quality that is drawn that well kept (`CataclysmPlayerFigure::ConditionFor`); without an `@` as it is made.
 		FString GearOn;
 		if (FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilmWears="), GearOn, /*bShouldStopOnSeparator=*/false))
 		{
-			TArray<FString> Bases;
-			GearOn.ParseIntoArray(Bases, TEXT(","));
-			for (const FString& Base : Bases)
+			for (const CataclysmPlayerFigure::FWornBase& One : CataclysmPlayerFigure::WornBasesFrom(GearOn, /*Otherwise=*/-1.0f))
 			{
 				FCataclysmItem Piece;
-				Piece.Base = FName(*Base);
+				Piece.Base = One.Base;
+				if (One.Condition >= 0.0f)
+				{
+					CataclysmPlayerFigure::MakeOfCondition(Piece, One.Condition);
+				}
 				FCataclysmItem Off;
 				FCataclysmItem AlsoOff;
 				ECataclysmGearSlot Into;
 				const ECataclysmEquipResult Went = Player.GetEquipment()->Equip(Piece, Off, AlsoOff, Into);
 				if (Went != ECataclysmEquipResult::Equipped && Went != ECataclysmEquipResult::Swapped)
 				{
-					Quit(false, FString::Printf(TEXT("the %s could not be put on"), *Base));
+					Quit(false, FString::Printf(TEXT("the %s could not be put on"), *One.Base.ToString()));
 					return false;
 				}
 			}
