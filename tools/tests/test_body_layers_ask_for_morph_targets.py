@@ -16,7 +16,7 @@ import pathlib
 
 TOOLS = pathlib.Path(__file__).resolve().parents[1]
 SCRIPTS = ("generate_death_signs.py", "generate_death_bare.py", "generate_death_body.py",
-           "generate_void_forms.py", "generate_war_signs.py", "generate_ghost_material.py",
+           "generate_void_forms.py", "generate_void_dagger.py", "generate_war_signs.py", "generate_ghost_material.py",
            "generate_reaper_glow.py", "generate_body_materials.py")
 SKELETAL, MORPHS = "used_with_skeletal_mesh", "used_with_morph_targets"
 #: Each function of those scripts that asks for skeletal meshes, and the materials it makes.
@@ -26,6 +26,9 @@ MAKES = {
     "generate_death_bare.py::surface": ("/Game/Effects/Materials/M_Death_Bare",),
     "generate_death_body.py::parent": ("/Game/Models/DeathServants/M_Death_Body",),
     "generate_void_forms.py::coat": ("/Game/Effects/Materials/M_Void_Slime",),
+    "generate_void_dagger.py::coat": ("/Game/Effects/Materials/M_Void_Swells", "/Game/Effects/Materials/M_Void_Outline",
+                                      "/Game/Effects/Materials/M_Void_FarEdge",
+                                      "/Game/Effects/Materials/M_Void_WetAll"),
     "generate_void_forms.py::test_floor": ("/Game/Effects/Materials/M_FX_TestFloor",),
     "generate_war_signs.py::layer": ("/Game/Effects/Materials/M_War_Stripe",
                                      "/Game/Effects/Materials/M_War_Dents"),

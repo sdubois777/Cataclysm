@@ -8,6 +8,10 @@ in `sim/cataclysm_sim/loot.py`, and the What a Kill Drops table in
 does not read the workbook, so it mirrors those numbers as constants, and the
 design document restates them for a reader.
 
+THE THREE COUNTS ARE FOUR THIRDS OF THE SHEET'S SINCE 2027-01-01, except a Cataclysm boss's: the dungeons became 5, 10 and
+15 floors deep and a campaign walks fewer floors. The workbook keeps the figures it had; `SHORT_DUNGEON_PAY` in
+`tools/generate_datatables.py` is the one place the share is written, and the sheet is compared through it here.
+
 Three copies of twelve numbers drift. This project has been bitten by exactly that
 twice with `sim/cataclysm_sim/scoring.py`, which is why
 `sim/verify_scoring_port.py` exists, and the same comparison is made for the drop
@@ -37,6 +41,21 @@ import pytest
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 WORKBOOK = REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx"
 SHEET = "Enemy Drops"
+
+
+if str(REPO_ROOT / "tools") not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT / "tools"))
+
+from generate_datatables import SHORT_DUNGEON_PAY  # noqa: E402
+
+
+def paid(row: dict, column: str) -> float:
+    """What a row of the sheet pays in the game: its figure times the share, and a Cataclysm boss's as it is."""
+    return float(row[column]) * (1.0 if text(row["Enemy Rarity"]) == "Cataclysm Boss" else SHORT_DUNGEON_PAY)
+
+
+#: The design document gives three decimals, so a count there may differ by half of the last one.
+DOCUMENT_ROUNDING = 0.0005
 
 
 def text(value) -> str:
@@ -106,9 +125,9 @@ def test_every_gear_drop_rate_matches_the_model(sheet, loot) -> None:
     wrong = []
     for row in sheet:
         rarity = text(row["Enemy Rarity"])
-        stated = float(row["Gear Drops"])
+        stated = paid(row, "Gear Drops")
         mirrored = loot.ENEMY_GEAR_DROPS.get(rarity)
-        if mirrored is None or stated != pytest.approx(mirrored):
+        if mirrored is None or stated != pytest.approx(mirrored, rel=1e-5):
             wrong.append(f"{rarity}: sheet {stated:g}, model {mirrored}")
     assert not wrong, (
         f"the {SHEET} sheet and loot.ENEMY_GEAR_DROPS disagree about how many "
@@ -231,7 +250,7 @@ def test_the_document_states_the_drop_rates_the_model_uses(stated,
                                                            loot) -> None:
     wrong = [f"{rarity}: document {drops:g}, model {loot.ENEMY_GEAR_DROPS[rarity]:g}"
              for rarity, (drops, _mats, _find) in sorted(stated.items())
-             if drops != pytest.approx(loot.ENEMY_GEAR_DROPS[rarity])]
+             if drops != pytest.approx(loot.ENEMY_GEAR_DROPS[rarity], abs=DOCUMENT_ROUNDING)]
     assert not wrong, (
         f"{DESIGN_DOCUMENT.name} states drop rates the simulation does not "
         "use: " + "; ".join(wrong)
@@ -357,19 +376,19 @@ def test_the_material_counts_match_the_crafting_sheet(material_tiers,
 
 def test_every_gem_drop_rate_matches_the_model(sheet, loot) -> None:
     # ISSUE #46, SLICE G5: the Gem Drops column is `loot.ENEMY_GEM_DROPS`, the measured share of the gear column.
-    wrong = [f"{text(row['Enemy Rarity'])}: sheet {float(row['Gem Drops']):g}, "
+    wrong = [f"{text(row['Enemy Rarity'])}: sheet {paid(row, 'Gem Drops'):g}, "
              f"model {loot.ENEMY_GEM_DROPS.get(text(row['Enemy Rarity']))}"
              for row in sheet
-             if float(row["Gem Drops"]) != pytest.approx(loot.ENEMY_GEM_DROPS.get(text(row["Enemy Rarity"]), -1))]
+             if paid(row, "Gem Drops") != pytest.approx(loot.ENEMY_GEM_DROPS.get(text(row["Enemy Rarity"]), -1), abs=1e-6)]
     assert not wrong, f"the {SHEET} sheet and loot.ENEMY_GEM_DROPS disagree about gems a kill drops: " + "; ".join(wrong)
 
 
 def test_every_material_drop_rate_matches_the_model(sheet, loot) -> None:
-    wrong = [f"{text(row['Enemy Rarity'])}: sheet {float(row['Material Drops']):g}, "
+    wrong = [f"{text(row['Enemy Rarity'])}: sheet {paid(row, 'Material Drops'):g}, "
              f"model {loot.ENEMY_MATERIAL_DROPS.get(text(row['Enemy Rarity']))}"
              for row in sheet
-             if float(row["Material Drops"]) != pytest.approx(
-                 loot.ENEMY_MATERIAL_DROPS.get(text(row["Enemy Rarity"]), -1))]
+             if paid(row, "Material Drops") != pytest.approx(
+                 loot.ENEMY_MATERIAL_DROPS.get(text(row["Enemy Rarity"]), -1), rel=1e-5)]
     assert not wrong, (
         f"the {SHEET} sheet and loot.ENEMY_MATERIAL_DROPS disagree about how "
         "many crafting materials a kill drops: " + "; ".join(wrong))
@@ -380,7 +399,7 @@ def test_the_document_states_the_material_rates_the_model_uses(stated,
     wrong = [f"{rarity}: document {mats:g}, "
              f"model {loot.ENEMY_MATERIAL_DROPS[rarity]:g}"
              for rarity, (_drops, mats, _find) in sorted(stated.items())
-             if mats != pytest.approx(loot.ENEMY_MATERIAL_DROPS[rarity])]
+             if mats != pytest.approx(loot.ENEMY_MATERIAL_DROPS[rarity], abs=DOCUMENT_ROUNDING)]
     assert not wrong, (
         f"{DESIGN_DOCUMENT.name} states crafting material drop rates the "
         "simulation does not use: " + "; ".join(wrong))

@@ -13,6 +13,7 @@
 #include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillVisualRows.h"
 #include "Character/CataclysmBodySlide.h"
+#include "Character/CataclysmPlayerFigure.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
@@ -361,6 +362,7 @@ namespace CataclysmSkillVisualsDeathCrossbowFile
 			bDone = true;
 			UStaticMeshComponent* Copy = NewObject<UStaticMeshComponent>(&Shown);
 			Copy->SetStaticMesh(Held->GetStaticMesh());
+			CataclysmPlayerFigure::KeptLike(*Copy, *Held);
 			for (int32 Slot = 0; Slot < Held->GetNumMaterials(); ++Slot)
 			{
 				Copy->SetMaterial(Slot, Held->GetMaterial(Slot));

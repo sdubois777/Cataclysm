@@ -470,6 +470,7 @@ UCataclysmAccountSave* UCataclysmGameInstance::AccountFor(const FCataclysmCharac
 		// NO FREE RESPEC FOR A NEW ACCOUNT: the one of 2026-12-30 is for the accounts that existed that day, whose files
 		// do not hold the field and so read its default of 1.
 		Fresh->FreeEmpireTreeRespecs = 0;
+		Fresh->EmpireTreeNodesMade = UCataclysmEmpireTree::NodesMadeNow; // Nor the one of 2027-01-01.
 		HeldAccount = Fresh;
 		return HeldAccount;
 	}
@@ -508,6 +509,14 @@ UCataclysmAccountSave* UCataclysmGameInstance::AccountFor(const FCataclysmCharac
 			   TEXT("The account record in '%s' held %d empire upgrade points in nodes the tree no longer has; they are "
 					"back in its bank."),
 			   *Slot, Returned);
+	}
+
+	// AND ONE FREE RESPEC AGAIN FOR A TREE OF BEFORE 2027-01-01, whose changed nodes do something else now.
+	if (UCataclysmEmpireTree::GiveAFreeRespecForOlderNodes(Account->EmpireTreeNodesMade, Account->FreeEmpireTreeRespecs))
+	{
+		UE_LOG(LogCataclysm, Log,
+			   TEXT("The account record in '%s' holds an empire tree from before its nodes changed; its next respec is free."),
+			   *Slot);
 	}
 
 	HeldAccount = Account;
@@ -1392,12 +1401,8 @@ void UCataclysmGameInstance::RefreshEmpireTreeBonuses(const UObject* WorldContex
 	{
 		// A TREE CHANGED IN PLAY, so every city keeps its share of its maxima: "It should maintain the % they were at
 		// before buying the upgrades." Issue #2859.
-		const TArray<int32> Followed = Run->ChangeTreeBonuses(EmpireTreeBonusesFor(WorldContext));
+		Run->ChangeTreeBonuses(EmpireTreeBonusesFor(WorldContext));
 		WireTheRunToTheBalance(WorldContext, Run);
-		if (!Followed.IsEmpty())
-		{
-			FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::DungeonsFollowedLine(Run, Followed));
-		}
 	}
 }
 
@@ -1409,14 +1414,6 @@ void UCataclysmGameInstance::HandEmpireTreeBonusesToALoadedRun(const UObject* Wo
 		// shares from a run that has had no tree since it was rebuilt would scale them by the whole tree. Issue #2859.
 		Run->SetTreeBonuses(EmpireTreeBonusesFor(WorldContext));
 		WireTheRunToTheBalance(WorldContext, Run);
-
-		// ITS DUNGEONS DO FOLLOW, because the account's tree may have been changed since that run was saved, by another
-		// character or by a build that changed a node. One saved under the tree held now is left as it is.
-		const TArray<int32> Followed = Run->StandingDungeonsFollowTheUpgrades();
-		if (!Followed.IsEmpty())
-		{
-			FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::DungeonsFollowedLine(Run, Followed));
-		}
 	}
 }
 

@@ -227,18 +227,17 @@ bool FCataclysmRarityByTierSharesTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRarityByTierHighRollerTest,
-	"Cataclysm.RarityByTier.TheHighRollersItemIsLegendaryOrRarerAtEveryTier",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRarityByTierLowestRarityTest,
+	"Cataclysm.RarityByTier.AnItemOfALowestRarityIsThatOrRarerAtEveryTier",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * RB4. The High Roller's extra item, rolled from Legendary up (`RollRarityAtLeast`), at tiers 1, 2 and 3 with a Boss's
+ * RB4. An item rolled from a lowest rarity up (`RollRarityAtLeast`), Legendary here, at tiers 1, 2 and 3 with a Boss's
  * 300%, 5,000 draws each: nothing below Legendary, Legendary and Mythical both seen, and each rung from Legendary up
- * within 0.03 of its share of the ordinary roll from Legendary up (`RarityDistribution`, renormalized). THE OWNER'S
- * EXCEPTION OF 2026-11-24 LAPSED WITH THE CAP: "Exception: exactly Legendary (Recommended)" made the item exactly
- * Legendary where the cap was below it, at tiers 1 and 2. With no cap there is nothing to except it from.
+ * within 0.03 of its share of the ordinary roll from Legendary up (`RarityDistribution`, renormalized). Clean
+ * Sweep's item is rolled this way from Superb up.
  */
-bool FCataclysmRarityByTierHighRollerTest::RunTest(const FString&)
+bool FCataclysmRarityByTierLowestRarityTest::RunTest(const FString&)
 {
 	using namespace CataclysmRarityByTierTest;
 

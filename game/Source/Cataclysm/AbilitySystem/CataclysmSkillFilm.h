@@ -102,6 +102,8 @@ namespace CataclysmSkillFilm
 		float WalksFrom = 0.0f;
 		/** It has a floor boss's rank and so its size, and stands as much farther from the player as it is wider. */
 		bool bFloorBoss = false;
+		/** It keeps its own mind, which walks it and lets it strike. For a skill that steers it or sets it on another; then no two films of it are quite alike. */
+		bool bHasItsMind = false;
 	};
 
 	struct FTake
@@ -141,6 +143,11 @@ namespace CataclysmSkillFilm
 		 * play does it, the mana stays full, and the throws of the first act's skill are counted: `CountTheThrows`.
 		 */
 		float HeldAtAttackSpeed = 0.0f;
+		/** A second enchantment on that helm, beside `Wears`. */
+		const TCHAR* AlsoWears = nullptr;
+		/** THE FLOOR IS NOT LEVEL: 23 m square of it lean by so many degrees, higher toward +X; or what is beyond X = 200 is so many cm higher. One of the two, or none. */
+		float FloorLeansDegrees = 0.0f;
+		float FloorStepCm = 0.0f;
 	};
 
 	/** The same scene at 100, 150 and 200 percent area of effect, named `area_<what>_<percent>`, with the skill's reach as a ring. */

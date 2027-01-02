@@ -5,6 +5,7 @@
 #include "Character/CataclysmSuccubusCharacter.h"
 #include "Character/CataclysmEnemyRarity.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
+#include "Dungeon/CataclysmSiege.h"
 #include "Math/RandomStream.h"
 
 const TCHAR* CataclysmDungeonCreatureName(ECataclysmDungeonCreature Creature)
@@ -520,8 +521,18 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		: Plan.Layout == ECataclysmFloorLayout::WarField ? WarFieldCrowding : 1.0f;
 	// THE ENTRANCE KEEP-OUT FOR THIS LAYOUT: six cells on an arena, eight elsewhere. Issue #3020; see the header.
 	const int32 KeepOut = LeastCellsFromEntranceOn(Plan.Layout);
-	const float Density = EnemiesPerWalkableCell * OnIslands * FMath::Max(0.0f, Scale) * Crowding;
-	Out.Wanted = FMath::RoundToInt(static_cast<float>(Plan.FloorCount()) * Density);
+	// AND MORE OR FEWER BY THE EMPIRE TREE AND THE CITY, `FCataclysmFloorBrief::EnemiesTimes`: HERE AND NOWHERE ELSE, for a
+	// floor and for a Horde's wave. An outdoor floor takes what it has room for, as it always has (`FullSize`). 2027-01-01.
+	const float Density =
+		EnemiesPerWalkableCell * OnIslands * FMath::Max(0.0f, Scale) * Crowding * FMath::Max(0.0f, Brief.EnemiesTimes);
+	// AS MANY AS THE SAME FIELD HAS WITHOUT THE SIEGE: the gun pits a weapons' floor opens are ground and hold nobody.
+	const bool bOpenPits = Plan.Field.Siege == ECataclysmSiegePart::Weapons;
+	int32 CellsOfPits = 0;
+	for (const FIntRect& Pit : Plan.Field.Pits)
+	{
+		CellsOfPits += bOpenPits ? Pit.Area() : 0;
+	}
+	Out.Wanted = FMath::RoundToInt(static_cast<float>(Plan.FloorCount() - CellsOfPits) * Density);
 
 	// HOW FAR EVERY CELL IS FROM WHERE THE PLAYER ARRIVES, walked. It answers two
 	// questions at once: which cells are far enough from the entrance to put a
@@ -532,6 +543,13 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 
 	/** Cells with a creature standing on them. No cell holds two. */
 	TSet<int32> Occupied;
+	for (int32 Index = 0; bOpenPits && Index < Plan.Field.Cells.Num(); ++Index)
+	{
+		if (Plan.Field.Cells[Index] == ECataclysmFieldCell::Pit)
+		{
+			Occupied.Add(Index);
+		}
+	}
 
 	// THE BOSS GOES DOWN FIRST, AND IT IS NOT PART OF THE DENSITY. "Every floor
 	// ends with a boss fight" and "every dungeon has a boss on the final floor"
@@ -856,6 +874,32 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		Candidates.Append(InAStreet);
 	}
 
+	// ON A FLOOR OF WAR'S SIEGE THE FIRST SQUADS STAND WHERE THEY BELONG: on the ground kept for them in each strip, or, where the
+	// weapons are, beside each weapon. The rest as on any field. IT DRAWS NO NUMBERS.
+	if (Plan.Field.Siege == ECataclysmSiegePart::Army || bOpenPits)
+	{
+		TArray<FIntPoint> First;
+		if (bOpenPits)
+		{
+			First = FCataclysmSiege::CrewSites(Plan, LeastCellsBetweenPacks);
+		}
+		else
+		{
+			for (const FIntRect& Squad : Plan.Field.Squads)
+			{
+				First.Add(FIntPoint((Squad.Min.X + Squad.Max.X) / 2, (Squad.Min.Y + Squad.Max.Y) / 2));
+			}
+		}
+		for (int32 Which = First.Num() - 1; Which >= 0; --Which)
+		{
+			const int32 Index = Plan.IndexOf(First[Which]);
+			if (Candidates.Remove(Index) > 0)
+			{
+				Candidates.Insert(Index, 0);
+			}
+		}
+	}
+
 	/** Cells too close to a group already placed to hold the middle of another. */
 	TSet<int32> Claimed;
 
@@ -875,7 +919,8 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 	int32 Placed = GuardPlaced;
 	int32 Budget = GuardBudget;
 
-	/** A group with room round it, on lava islands: what may still join it when the floor has no place for a further group. */
+	/** A group with room round it: what may still join it when the floor has no place for a further group. On lava islands, in
+	 *  Death's village and on any floor that is given more enemies. */
 	struct FRoomyGroup
 	{
 		int32 Site = 0;
@@ -971,6 +1016,8 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 				Placement.Creature = Squad[Member];
 				Placement.Pack = SquadPack;
 				Placement.Rung = Member == 0 ? WarSquadLeaderRung(SquadRung) : SquadRung;
+				// IN THE SIEGE'S ARMY NOBODY IS A COMMON: each of them is an Elite, and nobody else changes.
+				Placement.Rung = Brief.Siege == ECataclysmSiegePart::Army ? FMath::Max(1, Placement.Rung) : Placement.Rung;
 				Out.Enemies.Add(Placement);
 				Occupied.Add(Nearby[Member].Value);
 				++Placed;
@@ -1035,8 +1082,11 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		const int32 Pack = Out.PackCount++;
 		Out.PackSites.Add(Plan.CellAt(MiddleIndex));
 		// IN DEATH'S VILLAGE TOO, whose courts and open places are what its islands are. 2026-12-31.
-		if ((Plan.Layout == ECataclysmFloorLayout::LavaIslands || Plan.Layout == ECataclysmFloorLayout::DeathVillage) && Kind.Count > 1
-			&& HasAFreeCircle(SiteIndex))
+		// AND ON ANY FLOOR THE TREE OR THE CITY GIVES MORE ENEMIES, the halls included: groups stand four cells apart there, and
+		// twelve such floors asked for half again as many had places for 1.35 times. A floor with no more is what it was. 2027-01-01.
+		const bool bGroupsMayGrow = Plan.Layout == ECataclysmFloorLayout::LavaIslands
+			|| Plan.Layout == ECataclysmFloorLayout::DeathVillage || (bSpreadOut && Brief.EnemiesTimes > 1.0f);
+		if (bGroupsMayGrow && Kind.Count > 1 && HasAFreeCircle(SiteIndex))
 		{
 			Roomy.Add({SiteIndex, Pack, Kind.Creature, Kind.Count / 2});
 		}
@@ -1133,7 +1183,7 @@ FCataclysmFloorPopulation FCataclysmFloorPopulator::Populate(
 		}
 	}
 
-	// ON LAVA ISLANDS WHO FOUND NO PLACE JOINS A GROUP THAT HAS ROOM. Ordered 2026-12-25. One more for each group in turn, of the group's own kind and as near its middle as the
+	// WHO FOUND NO PLACE JOINS A GROUP THAT HAS ROOM, where groups may grow (`bGroupsMayGrow`, above). Ordered 2026-12-25 for lava islands. One more for each group in turn, of the group's own kind and as near its middle as the
 	// others, until the floor has its number or each group has half as many again. One that stands alone stays alone, and so do the few in a narrow place. IT DRAWS NO NUMBERS.
 	for (bool bJoined = true; bJoined && Budget < Out.Wanted;)
 	{

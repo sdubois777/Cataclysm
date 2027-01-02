@@ -91,6 +91,7 @@ none of them settles a colour:
 | The Archer | `Sparrow/Skins/Rogue/Meshes/Sparrow_Rogue` | Sparrow, black cloak | `Skins/Raven` |
 | The Legionary | `FengMao/Skins/Tier_2/RoyalGuard/Meshes/RoyalGuard` | Feng Mao, golden armour | `Skins/Tier_1/Winter2016` |
 | The Gunner | `Murdock/Skins/CS_MatteBlack/Mesh/Murdock_SF` | Murdock, all black | `Skins/Tier2/Corrupt`, `Skins/Tier2/Merc`, `Skins/Tier_1_5/Shogun` |
+| The Siege Commander | `Murdock/Skins/Tier_1_5/Wasteland/Mesh/Murdock_Wasteland_GDC` | the owner's own pick, 2027-01-01: "Armor 1" | `Skins/Tier_1_5/Shogun`, `Skins/A_Executioner` |
 | The Diver | `Serath/Skins/Tier1/Serath_Future/Meshes/Serath_Future` | Serath, mostly grey | `Skins/Tier1/Serath_Frost`, `Skins/Tier1/Serath_Gold` |
 | The Centurion | `Kwang/Skins/Tier2/Kwang_Manbun_Zombie/Meshes/KwangFrostwalker` | Kwang, all grey | `Meshes/KwangAlbino` (the proposal's guess, drawn dark with gold), `Skins/Tier2/Kwang_Manban` |
 

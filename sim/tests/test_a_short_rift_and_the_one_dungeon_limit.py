@@ -66,7 +66,7 @@ def test_a_rift_made_with_the_defaults_is_the_ruled_one() -> None:
         sim = simulation(seed=seed)
         sim.modifier_pool = pool_for(sim.active_types)
         d = quest_on(sim, CityTier.BULWARK)
-        assert (d.floors, d.strength_floors, d.tree_floors, d.run_days) == (4, 0, 0, 4)
+        assert (d.floors, d.strength_floors, d.run_days) == (4, 0, 4)
         assert (d.subtype, len(slotted(d))) == ("Sacrificial", 2)
         assert d.resolve_max <= int((cfg.resolve_base_days + 4 * cfg.resolve_floor_ratio) * (1 + cfg.resolve_jitter))
         deep = quest_on(simulation(seed=seed, rift_floors=0), CityTier.BULWARK)
@@ -127,7 +127,7 @@ def test_a_rift_carries_two_a_tier_so_eight_at_tier_four_and_sixteen_at_tier_eig
 
 def test_with_its_own_strength_a_short_rift_fights_its_own_four_floors() -> None:
     d = quest_on(simulation(rift_floors=4, rift_strength_from_quest_depth=False), CityTier.BULWARK)
-    assert (d.floors, d.strength_floors, d.tree_floors) == (4, 0, 0)
+    assert (d.floors, d.strength_floors) == (4, 0)
     control = quest_on(simulation(rift_strength_from_quest_depth=True), CityTier.BULWARK)
     assert control.strength_floors > 4
 
@@ -139,7 +139,7 @@ def test_a_short_rift_has_four_floors_and_keeps_its_rolled_depth_as_its_strength
     for seed in range(20):
         deep = quest_on(simulation(seed=seed, rift_floors=0), CityTier.BULWARK)
         short = quest_on(simulation(seed=seed, rift_strength_from_quest_depth=True), CityTier.BULWARK)
-        assert (short.floors, short.run_days, short.tree_floors) == (4, 4, 0)
+        assert (short.floors, short.run_days) == (4, 4)
         assert short.strength_floors == deep.floors, "the strength is not the depth the Rift was rolled at"
         lo, hi = TuningConfig().spec(DungeonType.QUEST, CityTier.BULWARK).floors
         assert lo <= short.strength_floors <= hi

@@ -820,8 +820,8 @@ struct CATACLYSM_API FCataclysmPlayerFloorEffects
  *
  * | Row | Its words | What happens |
  * | :-- | :-- | :-- |
- * | `Famine_Starvation` | "Each floor the players's maximum hp and energy shield are reduced by 1%. Up to 60%." | maximum health and maximum energy shield are 1% less per floor, up to 60% |
- * | `Famine_Dehydration` | "Each floor the player's maximum resource is reduced by 1%." | maximum mana is 1% less per floor, up to 60% |
+ * | `Famine_Starvation` | "Each floor the players's maximum hp and energy shield are reduced by 3%. Up to 60%." | maximum health and maximum energy shield are 3% less per floor, up to 60% |
+ * | `Famine_Dehydration` | "Each floor the player's maximum resource is reduced by 3%." | maximum mana is 3% less per floor, up to 60% |
  * | `War_Forced_March` | "You take stacking damage if you stand still for >3s. It forces a ""run and gun"" playstyle." | after 3 seconds without moving, one stack a second, each costing 1% of maximum health a second, up to 5 stacks, every stack cleared by moving |
  * | `Void_The_Nihil_s_Embrace` | "As you move, your resistances are slowly and permanently reduced. To cleanse the effect, you must defeat a high tier enemy. The boss's defeat will restore all of your resistances and grant a temporary buff." | 1% off every resistance for each 10 metres walked, down to 10% off; defeating a Boss or Cataclysm Boss gives every point back and grants 10% more for 20 seconds |
  * | `Death_Death_s_Embrace` | "Players periodically gain stacks of a debuff called ""Embrace of Death,"" which reduces healing received. Stacks reset when entering a new floor." | one stack every 10 seconds spent on the floor, each taking 10 percentage points off every amount of health restored, up to 5 stacks; the stairs clear them |
@@ -1220,7 +1220,7 @@ public:
 	 *
 	 * THAT IS NOT UNIQUE AND THE FIRST DRAFT OF THIS COMMENT SAID IT WAS.
 	 * Measured across the seventeen rows built before this one:
-	 * `Famine_Starvation` states two ("reduced by 1%. Up to 60%") and
+	 * `Famine_Starvation` states two ("reduced by 3%. Up to 60%") and
 	 * `Celestial_Edict_of_Silence` states two ("Every 90 seconds ... for 15
 	 * seconds"). What IS true is narrower and worth the line: the only figure
 	 * this rule decides is the nova's radius, which is one fewer than
@@ -2583,7 +2583,8 @@ public:
 	 * final floor's boss is placed, the total is added to it.
 	 *
 	 * RULED BY THE COORDINATING SESSION UNDER THE OWNER'S DELEGATION, 2026-09-23:
-	 * - FIVE PERCENT OF EACH, a judgement: no figure in the design settles it.
+	 * - TWELVE AND A HALF PERCENT OF EACH since 2027-01-01, a judgement: no figure in the design settles it. Five until
+	 *   then, in dungeons two and a half times as deep.
 	 * - THE HEALTH IS UNCAPPED; THE DAMAGE IS CAPPED at `NothingIsForgottenMostDamagePercent`
 	 *   of the boss's own, so it hits at most twice as hard. Capped by the master session
 	 *   under the owner's delegation, because uncapped damage over a long dungeon could make
@@ -2600,8 +2601,8 @@ public:
 	 * Issues #1820 and #41.
 	 *
 	 * "Each new floor adds a starvation debuff, such as slower movement or reduced max
-	 * health. These debuffs persist unless cleansed." Each floor carrying the row adds one
-	 * stack of one of the row's two examples, drawn at random: movement speed or maximum
+	 * health. These debuffs persist unless cleansed." Each floor carrying the row adds
+	 * `StacksAFloor` stacks, each of one of the row's two examples, drawn at random: movement speed or maximum
 	 * health, `StarvationCursePercentPerStack` less per stack. A draw for a kind already at
 	 * its cap goes to the other kind; a floor adds nothing only when both are at their cap. The stacks are the dungeon's
 	 * and stay on floors that do not carry the row.
@@ -2697,7 +2698,7 @@ public:
 	 *
 	 * "Every floor, a random buff or debuff is added to the player. These do not have the
 	 * normal time limits and will continue to stack unless cleansed." Each floor carrying the
-	 * row adds one stack of one of `ChaosTouchedKinds` kinds, drawn evenly: 10% more or 10%
+	 * row adds `StacksAFloor` stacks, each of one of `ChaosTouchedKinds` kinds, drawn evenly: 10% more or 10%
 	 * less of maximum health, movement speed, attack speed or all eight resistances.
 	 *
 	 * RULED BY THE COORDINATING SESSION UNDER THE OWNER'S DELEGATION, 2026-09-24:
@@ -3743,6 +3744,7 @@ public:
 	 * - `PactsOffered` OF THE FIVE OFFERED, DIFFERENT EACH FLOOR; AT MOST ONE ACCEPTED, and the altar goes then.
 	 * - THE BUFF LASTS THE NEXT FLOOR. THE CURSE LASTS UNTIL THE PLAYER LEAVES THE DUNGEON; it is not cleansed, and
 	 *   curses add, the same pact twice included.
+	 * - A PACT'S CURSE COUNTS `StacksAFloor` TIMES since 2027-01-01, and its button says the figure that adds up to.
 	 */
 	static const TCHAR* PactOfTemptationKey;
 
@@ -3760,8 +3762,9 @@ public:
 	/** The pact a choice's key names, or INDEX_NONE. */
 	static int32 PactOfChoice(FName ChoiceKey);
 
-	/** A pact's button: "Pact of Wrath: 50% more damage next floor; 10% less maximum health for the dungeon". */
-	static FString PactButtonLabel(int32 Pact);
+	/** A pact's button: "Pact of Wrath: 50% more damage next floor; 20% less maximum health for the dungeon", the curse at
+	 *  the stacks of it taking the pact here adds. */
+	static FString PactButtonLabel(int32 Pact, int32 CurseStacks);
 
 	/** A pact's curse at this many of it, for the panel: "-10% health", "creatures +20% damage". */
 	static FString PactCurseText(int32 Pact, int32 Taken);
@@ -4013,25 +4016,33 @@ public:
 	static const TCHAR* WitheredGroundKey;
 
 	/**
+	 * HOW MANY STACKS A FLOOR ADDS, for the three rows that add one thing a floor and keep it: Starvation Curse, Chaos
+	 * Touched and a pact's curse. Two since 2027-01-01, when dungeons became less than half as deep; one until then. A
+	 * Horde's waves share them, two waves a floor: `ACataclysmDungeonGameMode::StacksAddedHere`.
+	 */
+	static constexpr int32 StacksAFloor = 2;
+
+	/**
 	 * What Starvation takes per floor, and the most it takes.
 	 *
-	 * BOTH ARE THE ROW'S OWN FIGURES: "reduced by 1%. Up to 60%."
+	 * BOTH ARE THE ROW'S OWN FIGURES: "reduced by 3%. Up to 60%." Three, and not one, since 2027-01-01: a dungeon has
+	 * about 4, 8 or 13 floors where it had 7, 20 or 32, and its last floor is to take what it took.
 	 * `tools/tests/test_dungeon_modifier_rules_are_the_rows.py` fails if the row
 	 * stops saying either number.
 	 */
-	static constexpr float StarvationPercentPerFloor = 1.0f;
+	static constexpr float StarvationPercentPerFloor = 3.0f;
 	static constexpr float StarvationMostPercent = 60.0f;
 
 	/**
 	 * What Dehydration takes per floor, and the most it takes.
 	 *
-	 * THE 1% IS THE ROW'S. **THE 60% IS NOT.** The row states no cap, and without
+	 * THE 3% IS THE ROW'S (1% until 2027-01-01, as Starvation's). **THE 60% IS NOT.** The row states no cap, and without
 	 * one a 100-floor dungeon would take every point of mana a character has, so
 	 * it stops where its sister row, Starvation, stops. That is a judgement and
 	 * `docs/DECISIONS.md` says so. The Python test above fails if the row ever
 	 * states a cap of its own, so the two cannot quietly disagree.
 	 */
-	static constexpr float DehydrationPercentPerFloor = 1.0f;
+	static constexpr float DehydrationPercentPerFloor = 3.0f;
 	static constexpr float DehydrationMostPercent = 60.0f;
 
 	/**
@@ -4582,10 +4593,9 @@ public:
 	 * makes it: 67.5 seconds, three quarters of its 90 second cycle. Since
 	 * 2026-10-22.
 	 *
-	 * A CAP AND NOT A NEW CADENCE. An Edict in an Ascendant is 10% stronger a
-	 * floor deeper, and Quest dungeons are 20 to 70 floors deep, so on floor 70
-	 * the silence would be 7.9 times 15, longer than the cycle, and skills
-	 * would never come back. The coordinating session ruled the cap on
+	 * A CAP AND NOT A NEW CADENCE. An Edict in an Ascendant is 25% stronger a
+	 * floor deeper, so from 21 floors down the silence would be six times 15, as
+	 * long as the cycle, and skills would never come back. The coordinating session ruled the cap on
 	 * 2026-10-22 under the owner's delegation of the numbers the design leaves
 	 * open; it is written into the design beside the 10% rule. The static
 	 * assertions below keep it inside the cycle and above the base length.
@@ -6262,10 +6272,11 @@ public:
 
 	/**
 	 * The share of a killed creature's maximum health, and of its attack damage, that the
-	 * void keeps for the final boss. THE ROW SAYS "a portion" AND GIVES NO FIGURE: five is
-	 * a judgement, ruled under the owner's delegation on 2026-09-23.
+	 * void keeps for the final boss. THE ROW SAYS "a portion" AND GIVES NO FIGURE: five was
+	 * a judgement, ruled under the owner's delegation on 2026-09-23, and 12.5 since the dungeons
+	 * are short (2027-01-01).
 	 */
-	static constexpr float NothingIsForgottenPortionPercent = 5.0f;
+	static constexpr float NothingIsForgottenPortionPercent = 12.5f;
 
 	/**
 	 * The most attack damage the void may add to the final boss, as a share of the boss's
@@ -7546,7 +7557,7 @@ public:
 	 * - ONE FLAG ON THE GAME MODE, "on the dark floor", with the floor fallen from kept beside it. Only a fall sets
 	 *   it. It is cleared when the dark floor's stairs are taken and when the dungeon is left.
 	 * - A FALL GOES TO THE DARK FLOOR, WHICH CARRIES THE NUMBER OF THE FLOOR ITS STAIRS LEAD TO: the floor fallen
-	 *   from plus `ThoseInTheDarkFloorsDeeper`, or the dungeon's final floor when that is nearer
+	 *   from plus `ThoseInTheDarkFloorsDeeper` (two since 2027-01-01, ten until then), or the dungeon's final floor when that is nearer
 	 *   (`ThoseInTheDarkDestinationFloor`). So every rule that scales by depth reads on the dark floor what it will
 	 *   read on arrival. No walk time is charged for the fall, for the floors passed over or for arriving, and
 	 *   neither is counted as a descent.
@@ -7567,7 +7578,7 @@ public:
 	 *   Until 2026-12-30 each of the floor's own was raised by one rung and what a rule added stayed as it was.
 	 * - TWICE THE LOOT: what a creature killed on the dark floor drops is `ThoseInTheDarkLootMore` times as many, as
 	 *   a city's Treasurer multiplies it. A JUDGEMENT OF 2026-12-30, the owner's word being "significant": a floor of
-	 *   Heralds alone gives about what the ten floors it passes over would have (a Herald's gear is 1.0 a kill, a
+	 *   Heralds alone gives about what the ten floors it then passed over would have (a Herald's gear is 1.0 a kill, a
 	 *   Common's 0.08, `game/Data/EnemyDrops.csv`), and the row promises "great rewards". Twice is what the Cow Level
 	 *   gives over its own table. Gold and experience are not changed.
 	 * - DARK: on the dark floor the player sees `ThoseInTheDarkSightCm`, Fog of War's distance, through the vision
@@ -7576,7 +7587,7 @@ public:
 	 *   owner: "it seems like you can see the entire floor until enemies just start appearing out of nowhere. I'm
 	 *   thinking it should be like really thick, deeeep purple fog."
 	 */
-	static constexpr int32 ThoseInTheDarkFloorsDeeper = 10;
+	static constexpr int32 ThoseInTheDarkFloorsDeeper = 2;
 	static constexpr int32 ThoseInTheDarkHeraldRung = VolatileEvolutionHighestRung;
 	static constexpr float ThoseInTheDarkLootMore = 2.0f;
 	static constexpr float ThoseInTheDarkSightCm = FogOfWarSightCm;

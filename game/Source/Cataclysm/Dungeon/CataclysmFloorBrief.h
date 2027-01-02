@@ -34,6 +34,9 @@
  */
 struct CATACLYSM_API FCataclysmDungeonIdentity
 {
+	/** Whether it is War's siege, whose floors each ask something of their own (`FCataclysmDungeon::IsTheSiege`). */
+	bool bTheSiege = false;
+
 	/** The dungeon's seed. Every floor of one dungeon is derived from it. */
 	int32 DungeonSeed = 0;
 
@@ -107,6 +110,12 @@ struct CATACLYSM_API FCataclysmDungeonIdentity
 	 * nothing more.
 	 */
 	TArray<FCataclysmDungeonModifier> EveryBuiltModifier;
+
+	/**
+	 * Rows the last floor does not have though the dungeon carries them, because nothing of theirs finds a place on it: the
+	 * Siege Commander's field (`UCataclysmDungeonModifierRules::RowsTheCommandersFieldNeverHas`). Empty for every other dungeon.
+	 */
+	TArray<FName> NeverOnTheLastFloor;
 
 	/**
 	 * Whether the floor asked about is the dark floor a fall into a chasm leads to (`Void_Those_in_the_Dark`).
@@ -205,6 +214,20 @@ struct CATACLYSM_API FCataclysmDungeonIdentity
 	 * A FIELD AND NOT A QUESTION TO THE GAME MODE, for the reason `ArenaCataclysm` gives.
 	 */
 	float CommonEnemiesRaised = 0.0f;
+
+	/**
+	 * What the number of enemies on every floor of it is multiplied by: the empire tree's Crowded Halls and the city's
+	 * upgrade, added up, and Quality over Quantity's quarter off that, held between a half and one and a half
+	 * (`UCataclysmEmpireTree::EnemiesTimesFor`), 2027-01-01. One outside a dungeon of the empire.
+	 */
+	float EnemiesTimes = 1.0f;
+
+	/** The chance, from nought to one, that a floor of it that is not the last ends with a boss: the empire tree's Lords of
+	 *  the Deep, 2027-01-01. Read by `BossAtTheExit`, which says where it does not count. */
+	float FloorBossChance = 0.0f;
+
+	/** Whether it is a Quest dungeon, whose floors have goals of their own. Read by `BossAtTheExit`. */
+	bool bQuest = false;
 };
 
 /**
@@ -228,6 +251,9 @@ struct CATACLYSM_API FCataclysmFloorBrief
 
 	/** Which family carves it. */
 	ECataclysmFloorLayout Layout = ECataclysmFloorLayout::Halls;
+
+	/** What War's siege asks on this floor: nothing in every other dungeon and on the dark floor. */
+	ECataclysmSiegePart Siege = ECataclysmSiegePart::None;
 
 	/**
 	 * The modifiers in force on THIS floor, as row keys.
@@ -336,11 +362,11 @@ struct CATACLYSM_API FCataclysmFloorBrief
 	 * Whether this floor is the same space the floor before it was.
 	 *
 	 * **THIS IS WHAT MAKES A HORDE DUNGEON ONE ARENA.** The design sentence is
-	 * "Number of floors equals number of enemy waves", and the owner's rule is
+	 * "Two enemy waves for each floor.", and the owner's rule is
 	 * that a Horde dungeon is "one big open space". Both are true at once only
-	 * if the dungeon's floors are waves into one arena rather than twenty
-	 * separate carves: a 20-floor Horde dungeon is 20 waves, its floor count is
-	 * untouched, and so is what it is worth and what it costs to walk.
+	 * if the waves come into one arena rather than ten separate carves: a
+	 * 10-floor Horde dungeon is 20 waves, and it is worth and costs to walk what
+	 * 10 floors do. What this seam calls a floor is a wave in a Horde.
 	 *
 	 * WHAT THE GAME MODE DOES WITH IT. It does not re-carve the floor, does not
 	 * clear what is lying on it, does not move the player back to the entrance,
@@ -416,6 +442,10 @@ struct CATACLYSM_API FCataclysmFloorBrief
 	 */
 	float CommonEnemiesRaised = 0.0f;
 
+	/** `FCataclysmDungeonIdentity::EnemiesTimes`, for the one place that works out how many enemies a floor or a wave
+	 *  holds (`FCataclysmFloorPopulator::Populate`). */
+	float EnemiesTimes = 1.0f;
+
 	/**
 	 * `Modifiers` without the row the arena's room carries of itself (`FCataclysmDungeonFloorRules::RoomModifierOf`):
 	 * the modifiers the run rolled, which is what the empire tree counts as active. THE COORDINATING SESSION'S RULING
@@ -438,7 +468,7 @@ struct CATACLYSM_API FCataclysmFloorBrief
  * | :-- | :-- | :-- |
  * | Volatile sub-type | "Dungeon modifiers change every floor." | `Modifiers`, `ModifierScore` |
  * | Elite sub-type | "Every floor ends with a boss fight." | `bBossAtTheExit` |
- * | Horde sub-type | "Number of floors equals number of enemy waves", and the owner's four rules of 2026-09-07 | `Layout`, `bOneWave`, `bWaveWalksIn`, `bSameArenaAsLastFloor`, `SightRadiusMultiplier` |
+ * | Horde sub-type | "Two enemy waves for each floor.", and the owner's four rules of 2026-09-07 | `Layout`, `bOneWave`, `bWaveWalksIn`, `bSameArenaAsLastFloor`, `SightRadiusMultiplier` |
  * | Unstable Dimensions modifier | "Every time you clear a floor ... a new, random modifier ... on the next floor." | `Modifiers`, `ModifierScore` |
  *
  * TWO USERS SHARE ONE FIELD AND DO DIFFERENT THINGS WITH IT, which is the point
@@ -566,8 +596,8 @@ public:
 	 * A RIFT IS FOUR FLOORS DEEP, the owner's ruling later the same day: "A Rift is a Quest dungeon of exactly 4 floors,
 	 * one altar on each floor (this replaces the altar spread ceil(i x floors / 4), which now always gives one per
 	 * floor)." At four floors this gives 1, 2, 3, 4. THE SPREAD IS KEPT FOR ANY OTHER DEPTH, ruled by the coordinating
-	 * session that evening: a Quest dungeon Demonic rolled before the empire makes Rifts four floors deep (slice B2, not
-	 * this) is 20 to 70 floors deep, and a city's floor upgrades may move a Rift's depth if slice B2 lets them.
+	 * session that evening: a Quest dungeon Demonic rolled before the empire made Rifts four floors deep (slice B2) was 20 to
+	 * 70 floors deep.
 	 */
 	static int32 RiftAltarFloor(int32 TotalFloors, int32 Altar);
 
@@ -587,10 +617,10 @@ public:
 	/**
 	 * Whether this floor's creatures arrive as one wave.
 	 *
-	 * ONE FLOOR IS ONE WAVE, WHICH IS WHAT THE DESIGN SENTENCE COUNTS:
-	 * "Number of floors equals number of enemy waves."
-	 * It is an equation between two counts, and one wave per floor is what
-	 * satisfies it: a Horde dungeon of twenty floors is twenty waves.
+	 * ONE OF THIS SEAM'S FLOORS IS ONE WAVE. The design counts
+	 * "Two enemy waves for each floor." since 2027-01-01, so the game mode asks
+	 * for twice as many of them as the dungeon has floors
+	 * (`FCataclysmDungeon::FloorsWalked`): ten floors are twenty waves.
 	 *
 	 * **THE TWENTY WAVES ARE FOUGHT IN ONE ARENA, AND THAT COSTS THE DUNGEON
 	 * NOTHING.** `SameArenaAsLastFloor` is what keeps the space the same from
@@ -832,6 +862,9 @@ public:
 	 * a number that already decided the size of a room.
 	 */
 	static constexpr int32 ModifierSalt = 0x6D6F64;
+
+	/** Mixed with the dungeon's seed and a floor's number for Lords of the Deep's chance. */
+	static constexpr int32 LordsOfTheDeepSalt = 0x6C6F7264;
 
 	/**
 	 * Mixed with the dungeon's seed for the dark floor a fall into a chasm leads to (`Void_Those_in_the_Dark`),

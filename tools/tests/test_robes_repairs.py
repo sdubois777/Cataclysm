@@ -118,8 +118,8 @@ class Parent:
 
 class Library:
     get_texture_parameter_names = staticmethod(lambda look: list(look.reads))
-    get_scalar_parameter_names = staticmethod(lambda look: [gear_wear.CONDITION])
-    get_vector_parameter_names = staticmethod(lambda look: [gear_wear.BARE, gear_wear.BEATEN, gear_wear.FADED])
+    get_scalar_parameter_names = staticmethod(lambda look: [gear_wear.CONDITION, gear_wear.TOLD])
+    get_vector_parameter_names = staticmethod(lambda look: [gear_wear.BARE, gear_wear.BEATEN, gear_wear.FADED, *gear_wear.OF_METAL])
     get_static_switch_parameter_names = staticmethod(lambda look: [gear_wear.WORN])
     get_material_default_texture_parameter_value = staticmethod(lambda look, kind: look.reads[kind])
 

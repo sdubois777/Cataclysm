@@ -1,4 +1,4 @@
-"""What the materials of the Void's Staff work out, as text for the engine's shader compiler (`generate_void_staff.py`).
+"""What the materials of the Void's Staff and of its Greatsword work out, as text for the engine's shader compiler (`generate_void_staff.py`).
 
 THE GAME TELLS EACH FORM THE SAME SEVEN NUMBERS as every other (`AGE` in `generate_void_forms.py`): `When` is how late it comes, how long it lasts and its
 own number, and the script puts that text before each that moves something; `Shape` is its length, its size and one number more; `See` is how much of it is
@@ -176,6 +176,13 @@ float3 C = lerp(lerp(Black, Dust, saturate(Smear * 3) * (1 - Streak)), Carried, 
     VOIDOVER(float3(0.79, 0.60, 1.0), Shines * Rays)
     VOIDOVER(float3(1.0, 0.91, 1.0), Shines * smoothstep(6.0, 3.0, length(float2(Cm.x * 0.8 + Cm.y * 0.3, Cm.y * 1.15 - Cm.x * 0.2))))
 }
+// ROUND A CLOT (`FCataclysmVoidFormAsk::bBendsAlone`) IT ONLY BENDS, and draws a soft shade with no edge and nothing of all that stands above.
+if (Told.x > 0.5 && Told.x < 1.5)
+{
+    float From = Out * R / max(Told.z, 1);
+    C = Black;
+    A = 0.24 * smoothstep(2.6, 1.0, From) * smoothstep(0.95, 1.10, From);
+}
 Clear = A * (Told.y > 0 ? 1 : 0);
 return C;
 """
@@ -203,6 +210,12 @@ float Crescent = B > 0.62 && !Ends ? (1 + (1 - B) * 9) * Half - Far : 0;
 float Went = Ends ? saturate((Since - (Total - 0.12)) / 0.12) : 0;
 float Round = atan2(Side.y, Side.x);
 float Ripple = Went > 0 ? 45 * (0.6 + 0.25 * sin(Round * 3 + 1.0) + 0.15 * sin(Round * 7 + 2.3)) * sin(clamp((Far - R / Near * pow(Went, 0.7)) / 10, -1, 1) * 3.14159) * sqrt(saturate(1 - pow(Went, 0.7))) : 0;
+// ROUND A CLOT: as far as the lens goes, by 32 cm at most, and by nothing on the clot itself, whose own lumps are seen.
+if (Told.x > 0.5 && Told.x < 1.5)
+{
+    Crescent = 0;
+    Pinch = 32 * 2.6 * Out * pow(saturate(1 - Out * Out), 1.5) * smoothstep(1.0, 1.3, B);
+}
 float2 Shift = Crush ? Side * (Space * Cm + Edge) : Side / max(Out, 0.0001) * ((Half > 0.3 && B < 1 ? Crescent : Pinch) + Ripple) * Near;
 return Shift * Drawn * View.ViewSizeAndInvSize.zw / (0.00023 * View.ViewSizeAndInvSize.x * View.ViewToClip[0][0]) * (Told.y > 0 ? 1 : 0);
 """
@@ -374,4 +387,155 @@ float3 Under = float3(0.006, 0.005, 0.009) + Violet * Violet * 0.10 * Veins;
 // THIN FROM THE MOMENT IT STANDS ON ITS EDGE, 0.35 seconds after it began (the coordinating session, 2027-01-01): it goes over ten metres of enemies.
 Clear = lerp(0.95, 0.55, smoothstep(20, 120, Told.w)) * lerp(1, 0.29, smoothstep(0.20, 0.35, Told.y)) * smoothstep(0.0, 0.06, Told.x) * (1 - smoothstep(0.80, 1.0, Told.x)) * (Told.y > 0 ? 1 : 0);
 return lerp(Floor * lerp(1, 0.38, Stands), Under, Over) + float3(0.30, 0.28, 0.36) * Edge * (0.25 + 0.75 * Stands);
+"""
+#: A HEAVY LUMPY BALL OF SLIME, the Greatsword's: Dark Star, and the drop its user falls as. Its three numbers are how wide it is as it begins to burst, how wide it
+#: is, and what it does (`ECataclysmVoidClot`): at 0 it grows and stays, AT 1 IT BURSTS: it swells in 0.16 seconds, its lumps turn into hollows as it does, which is the
+#: inside coming out, and is gone in the last 0.08; at 2 it was there already; at 3 it is a drop, drawn out behind and above. UNLIKE THE STAFF'S BALL, which is
+#: smooth and a hole that throws nothing back, it is wet, rolls forward over its lumps and sags. No lot of its own is in its shape, so that one that
+#: takes another's place (the star that stops and sinks) has the same lumps.
+CLOT = """
+bool Bursts = Shape.z > 0.5 && Shape.z < 1.5, Was = Shape.z > 1.5 && Shape.z < 2.5, Drops = Shape.z > 2.5;
+float Swell = Bursts ? smoothstep(0.0, 0.16, t) : 0, Goes = saturate((t - (When.y - 0.08)) / 0.08);
+float Wide = Bursts ? lerp(Shape.x, Shape.y, Swell) * (1 - Goes * Goes) : Shape.y * (Was ? 1 : smoothstep(0.0, 0.14, t)) * smoothstep(0.33, 0.44, Left);
+Wide *= t > 0 && Left > 0 ? 1 : 0;
+float Roll = Drops ? 0 : Now * 1.5, c = cos(Roll), n = sin(Roll);
+float3 U = normalize(P), Along = normalize(cross(U, float3(0.31, 0.22, 0.92))), Beside = cross(U, Along);
+float3 At[3];
+[unroll] for (int i = 0; i < 3; ++i)
+{
+    float3 D = normalize(U + 0.06 * (i == 1 ? Along : i == 2 ? Beside : float3(0, 0, 0)));
+    float3 Q = float3(D.x * c + D.z * n, D.y, D.z * c - D.x * n);
+    float Lump = 0.13 * sin(Q.x * 3.4 + 1.1 + 1.3 * sin(Q.y * 2.6 + 0.4)) + 0.10 * sin(Q.y * 5.1 + 2.0 + 1.1 * sin(Q.z * 3.2)) + 0.07 * sin(Q.z * 7.3 + 0.7 + 1.4 * sin(Q.x * 2.1));
+    Lump = Drops ? 0.35 * Lump + 1.05 * pow(saturate(dot(D, float3(-0.64, 0, 0.77))), 5) : lerp(Lump, -1.5 * Lump, Swell);
+    // IT IS HEAVY: below it sags, and trembles.
+    // A DROP STANDS HIGHER THAN IT IS WIDE, so that the whole body is in it, its head too.
+    At[i] = D * (Drops ? float3(0.95, 0.95, 1.35) : float3(1, 1, 1)) * (1 + Lump + 0.10 * pow(saturate(-D.z), 2) * (1 + 0.4 * sin(Now * 6)));
+}
+Bent = normalize(cross(At[1] - At[0], At[2] - At[0]));
+On = float2(UV.x / 0.96 * 4, UV.y * 2);
+Told = float4(See, t, Swell, Wide);
+return At[0] * 0.5 * Wide - P;
+"""
+#: BLACK AND WET, with a little violet deep in its folds; as it bursts its inside shows as THIN VEINS, no wider than a finger, torn and never all over it: in patches as bright as these were it was a cow's hide
+#: (the coordinating session, 2027-01-01).
+CLOT_SKIN = """
+float Open = saturate(Told.z), Finest = max(length(float2(Hx, Hy)), 0.001);
+float Vein = 1 - smoothstep(0.022, 0.022 + 1.2 * Finest + 0.02, abs(H - 0.74)), Second = 1 - smoothstep(0.012, 0.012 + 1.2 * Finest + 0.02, abs(H - 0.96));
+float Torn = smoothstep(0.25, 0.75, 0.5 + 0.5 * sin(On.x * 5.1 + 2.3 * sin(On.y * 7.7 + 1.1)));
+Cover = Told.w < 0.5 ? 0 : Cover;
+Glow = Glow * (1 - 0.4 * Open) + Violet * Violet * pow(1 - Deep, 3) * 0.07 + Violet * Open * (Vein * Torn + 0.6 * Second * (1 - Torn)) * 0.24;
+return Skins * (1 - 0.5 * Open);
+"""
+#: THE EIGHT FOLDS OF THE CLOTH, NO TWO ALIKE (the coordinating session, 2027-01-01: 13 equal ones were a flower round the user). Each has its way in turns, how far from the middle it ends, how
+#: long it runs and how wide it is out there, all in cm on a cloth of 10 meters; then how far its far end bends aside as a share of its length, how high it is, and how much later than the first it
+#: comes. `At` is a place on the cloth, `Rim` how far out its edge is, `T` the time. What comes out: `High` in cm; `Lit`, over nought on the side that is turned to the light and under it on the other;
+#: `Shade`, the crease on both sides of a fold; `Gather`, how far the floor beside a fold has been drawn away from it; `Line`, a thin violet line along two of them. Smaller cloths have them smaller,
+#: and a dip has seven.
+CLOTH_FOLDS = """
+static const float4 Fold[8] = {float4(0.030, 90, 340, 64), float4(0.118, 190, 170, 34), float4(0.262, 120, 480, 86), float4(0.371, 240, 220, 40),
+    float4(0.508, 80, 390, 54), float4(0.655, 210, 150, 30), float4(0.742, 150, 500, 76), float4(0.905, 110, 270, 46)};
+static const float3 Kind[8] = {float3(0.20, 22, 0.02), float3(-0.30, 12, 0.07), float3(-0.13, 25, 0.0), float3(0.34, 14, 0.09), float3(-0.24, 18, 0.03), float3(0.16, 11, 0.12), float3(0.26, 24, 0.05), float3(-0.19, 15, 0.08)};
+float High = 0, Lit = 0, Shade = 0, Line = 0, Small = min(Rim / 1000, 1.2), Runs = Dips ? 0.10 : 0.24, Lies = Dips ? smoothstep(0.16, 0.55, T) : smoothstep(0.42, 0.85, T);
+float2 Gather = 0;
+[unroll] for (int k = 0; k < 8; ++k)
+{
+    float2 D = float2(cos(Fold[k].x * 6.2831853), sin(Fold[k].x * 6.2831853)), Side = float2(-D.y, D.x);
+    float u = (dot(At, D) / Small - Fold[k].y) / Fold[k].z, Off = dot(At, Side) / Small - Kind[k].x * Fold[k].z * u * u;
+    float n = Off / (Fold[k].w * lerp(0.35, 1.0, saturate(u))), Front = 1.0 - 1.4 * saturate((T - Kind[k].z) / Runs);
+    float Here = smoothstep(0.0, 0.15, u) * smoothstep(1.0, 0.45, u) * smoothstep(Front - 0.25, Front + 0.05, u) * (1 - Lies) * (Dips && k == 5 ? 0 : 1), Back = exp(-n * n) * Here;
+    High = max(High, Kind[k].y * (Dips ? 0.55 : 1.0) * min(Small, 1) * Back);
+    float Turned = n * dot(Side, float2(-0.60, 0.80));
+    Lit += 4.2 * Turned * Back;
+    Shade += exp(-9 * (abs(n) - 1.3) * (abs(n) - 1.3)) * Here * (Turned < 0 ? 1.0 : 0.1);
+    Gather += Side * Off * 0.8 * Back * Small;
+    Line += (k == 2 || k == 6 ? 1 : 0) * exp(-(Off - 1.3 * Fold[k].w * lerp(0.35, 1.0, saturate(u))) * (Off - 1.3 * Fold[k].w * lerp(0.35, 1.0, saturate(u))) / 6) * Here;
+}
+"""
+#: THE FLOOR ITSELF AS A CLOTH. Its second number is how wide it is, its third what it does: AT 0 (Collapse) it is drawn to the middle: folds run in from the edge in
+#: a third of a second, the light goes out before them, and all of it lies flat again at 0.85; AT 1 (Fall Inward) it dips under what lands on it, with lower folds, and is flat at
+#: 0.55. THE FLOOR SLIDES INWARD, unevenly round the middle, and is gathered into the folds: what is drawn at a place is taken from as far away as `Moves` says. At its edge it neither rises nor
+#: slides, so nobody sees where it begins, and its edge is no circle. NO FOLD IS HIGHER THAN 25 CM.
+CLOTH = """
+bool Dips = Shape.z > 0.5;
+float Round = UV.x * 6.2831853, c = cos(Round), s = sin(Round), Out = UV.y, T = t;
+float Rim = 0.5 * Shape.y * (0.93 + 0.04 * sin(Round * 3 + 0.9) + 0.03 * sin(Round * 7 + 2.3)), Far = Out * Rim;
+float2 At = float2(c, s) * Far;
+""" + CLOTH_FOLDS + """
+float Slides = smoothstep(1 - saturate(t / Runs) - 0.12, 1 - saturate(t / Runs) + 0.20, Out) * smoothstep(0.0, 0.05, t) * (1 - Lies);
+float Pull = min(0.10 * Rim, Dips ? 45.0 : 95.0) * sin(3.14159265 * pow(Out, 0.65)) * Slides * (0.70 + 0.18 * sin(Round * 2 + 0.7) + 0.12 * sin(Round * 3 + 2.6));
+float3 To = float3(At, High + 1.5);
+Bent = float3(0, 0, High + 1.5) - float3(float2(c, s) * Pull + Gather, 0);
+On = At;
+// A DIP IS KNOWN BY THE SIGN of how far its edge is.
+Told = float4(High + 1.5, t, Out, Dips ? -Rim : Rim);
+return To - P;
+"""
+#: WHERE THE FLOOR THAT LIES ON THIS PLACE OF THE CLOTH IS ON THE SCREEN.
+CLOTH_WHERE = """
+float4 Lay = mul(float4(Where - Moves, 1), View.TranslatedWorldToClip);
+return saturate(float2(Lay.x, -Lay.y) / max(Lay.w, 0.001) * 0.5 + 0.5);
+"""
+#: ONLY THE FLOOR MOVES (the coordinating session, 2027-01-01): an enemy, a stone, the player and whatever else stands on it look as they would without the cloth. TWO PLACES ARE ASKED HOW
+#: HIGH THEY ARE OVER THE FLOOR, by how far away the game drew them: what is behind this pixel, and what is at the place the picture would be taken from. THE FLOOR IS THE PLANE THE CLOTH LIES
+#: IN, which leans as the floor does (`FCataclysmVoidForms::FloorFaces`), and `Up` is the way out of it. Where the first stands 7 cm over it or lies 14 under it nothing is drawn (`Is`),
+#: and over the 6 cm before that it thins, so that it ends softly where the floor is no plane; where the second stands higher than 4 cm or lies 14 lower, this pixel's own picture is taken
+#: and not that one's. Red warnings are drawn after it, over it.
+CLOTH_TAKES = """
+float3 Lay = Where - Moves, Seen = Where * Behind / max(dot(Where, View.ViewForward), 1), SeenThat = Lay * BehindThat / max(dot(Lay, View.ViewForward), 1);
+float Here = dot(Seen - Where, Up) + Told.x, There = dot(SeenThat - Lay, Up);
+Is = smoothstep(7, 1, Here) * smoothstep(-14, -8, Here);
+float4 Own = mul(float4(Where, 1), View.TranslatedWorldToClip);
+return There < 4 && There > -14 ? That : saturate(float2(Own.x, -Own.y) / max(Own.w, 0.001) * 0.5 + 0.5);
+"""
+#: LIGHT AND SHADE ALONE: the same light from the upper left falls on all the folds, so one side of each is lit and the other dark, and the crease beside it is darkest. Worked out for each pixel,
+#: from the same folds as the corners. COLLAPSE'S LIGHT GOES OUT FROM THE EDGE INWARD: a dark that runs in ahead of the folds with a torn front that is no ring; then only the middle stays dark.
+#: WIDER THAN 3 METERS IT TAKES AT MOST 0.55 OF THE LIGHT in the first 0.2 seconds and 0.3 from 0.35 on. NO VIOLET SURFACE: a line two centimetres wide along two of the folds is all there is.
+CLOTH_SKIN = """
+bool Dips = Told.w < 0;
+float Rim = abs(Told.w), T = Told.y, Out = Told.z;
+float2 At = On;
+""" + CLOTH_FOLDS + """
+float Up = (1 - Lies) * smoothstep(0.0, 0.10, T);
+float Front = 1 - saturate(T / 0.35) + 0.07 * sin(At.x / 130 + 1.3 * sin(At.y / 170)) + 0.05 * sin(At.y / 90 + 2.0);
+float Dark = Dips ? 0.24 * smoothstep(0.55, 0.0, Out) * Up : 0.34 * smoothstep(Front - 0.10, Front + 0.04, Out) * smoothstep(Front + 0.75, Front + 0.10, Out) * smoothstep(0.0, 0.06, T);
+Dark = max(Dark, Dips ? 0.0 : 0.22 * smoothstep(0.45, 0.05, Out) * Up);
+Dark = saturate(Dark + 0.55 * saturate(Shade) + 0.62 * saturate(-Lit));
+Dark = min(Dark, lerp(0.55, 0.30, smoothstep(0.20, 0.35, T)));
+Clear = Is * smoothstep(1.0, 0.94, Out) * (T > 0 ? 1 : 0);
+return Floor * (1 - Dark) * (1 + 1.1 * saturate(Lit)) + Violet * 0.10 * saturate(Line);
+"""
+#: AN EYE IN THE STEEL OF A BLADE: Swallowed Light's four and Fall Inward's large one. ITS OWN X IS OUT OF THE FLAT, Y toward the point, Z across the blade, and it stands in the blade's middle, so
+#: that its back lies in the back of the one on the other flat. Its first number is how long it is along the blade, its second how wide across, its third where it looks: at 0 about it in small
+#: jumps, else toward the point (1) or the hand (-1). THE LIDS LIE IN THE STEEL AND OPEN like a slit; it winks. NOTHING HANGS FROM IT OR STANDS OUT OF IT: its highest place is `Top` over the middle.
+BLADE_EYE = """
+const float Flat = 0.7, Top = 3.1;
+float Turn = UV.x * 6.2831853, c = cos(Turn), s = sin(Turn), Ball = min(UV.y, 1), Lid = saturate(UV.y - 1);
+float There = smoothstep(0.0, 0.12, t) * smoothstep(0.0, 0.14, Left), Wink = frac(Now * 0.23 + Seed * 7);
+float Opens = smoothstep(0.04, 0.32, t) * smoothstep(0.04, 0.28, Left) * (1 - 0.95 * smoothstep(0.955, 0.970, Wink) * smoothstep(0.995, 0.980, Wink));
+float Half = 0.5 * Shape.y * There, Long = 0.5 * Shape.x * There, Gap = 0.80 * Half, Bow = sign(s) * pow(abs(s), 1.25);
+float2 Inner = float2(c * Long * 0.88, Bow * Gap * Opens), Outer = float2(c * Long, sign(s) * pow(abs(s), 1.1) * Half * lerp(0.45, 1.0, Opens));
+float2 Lies = UV.y < 1 ? Inner * Ball : lerp(Inner, Outer, Lid);
+float Edge = Flat + 0.50 * Top, High = UV.y < 1 ? lerp(Flat + Top * lerp(0.6, 1.0, Opens), Edge, Ball * Ball) : lerp(Edge, 0, Lid * Lid) + 0.36 * Top * sin(3.14159265 * pow(Lid, 0.7));
+Bent = normalize(UV.y < 1 ? float3(1, 0.25 * c * Ball, 0.7 * Bow * Ball) : float3(1.05 - Lid, c * (0.2 + Lid), s * (0.2 + Lid)));
+// MEASURED IN HALF THE WIDTH OF ITS OPENING, so that the lids come over the iris and do not press it flat.
+On = Lies / max(Gap, 0.1);
+float Beat = Now * 1.1 + Seed * 31, Whole = floor(Beat);
+float2 Jump = frac(sin(float2(Whole, Whole + 1) * 12.9898 + Seed * 7) * 43758.5453) - 0.5;
+Told = float4(See, t, UV.y, abs(Shape.z) > 0.1 ? 0.5 * Shape.z : 0.7 * lerp(Jump.x, Jump.y, smoothstep(0.85, 1.0, Beat - Whole)));
+return float3(High * There, Lies) - P;
+"""
+#: A LARGE LIGHT VIOLET IRIS WITH A BLACK SLIT, in a black lid: from the game's camera the whole eye is 7 pixels wide, so the iris fills it from lid to lid and has light of its own. Anything finer is only seen near.
+BLADE_EYE_SKIN = """
+if (Told.z < 1)
+{
+    float2 Q = float2((On.x - Told.w) * 0.88, On.y);
+    float Out = length(Q), Turns = atan2(Q.y, Q.x), Slit = 0.31 * sqrt(saturate(1 - Q.y * Q.y / 0.85));
+    float Iris = smoothstep(1.00, 0.90, Out) * smoothstep(Slit - 0.03, Slit + 0.05, abs(Q.x));
+    Glow = lerp(Violet, float3(1, 1, 1), 0.25) * 0.85 * Iris * lerp(1.0, 0.55, smoothstep(0.55, 1.0, Out)) * (0.88 + 0.12 * sin(Turns * 19 + 2.5 * sin(Turns * 5))) + Shine * Sheen * 0.5;
+    Skin = normalize(Nn + 0.15 * (Skin - Nn));
+    Rough = 0.12;
+    return float3(0.004, 0.003, 0.006);
+}
+Glow *= 0.6;
+return Skins;
 """

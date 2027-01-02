@@ -244,6 +244,7 @@ AActor* FCataclysmSkillBodies::SinkAway(const ACharacter& Of, const FVector& At)
 			{
 				UStaticMeshComponent* Copied = NewObject<UStaticMeshComponent>(Figure);
 				Copied->SetStaticMesh(One->GetStaticMesh());
+				CataclysmPlayerFigure::KeptLike(*Copied, *One);
 				Copied->SetupAttachment(Look, One->GetAttachSocketName());
 				Copied->SetRelativeTransform(One->GetRelativeTransform());
 				Dress(*Copied, *One);
@@ -387,6 +388,7 @@ AActor* FCataclysmSkillBodies::Ghost(const ACataclysmPlayerCharacter& Of, const 
 			{
 				UStaticMeshComponent* Copied = NewObject<UStaticMeshComponent>(Figure);
 				Copied->SetStaticMesh(One->GetStaticMesh());
+				CataclysmPlayerFigure::KeptLike(*Copied, *One);
 				Copied->SetupAttachment(Look, One->GetAttachSocketName());
 				Copied->SetRelativeTransform(One->GetRelativeTransform());
 				Dress(*Copied);

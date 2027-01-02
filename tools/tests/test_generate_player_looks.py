@@ -369,3 +369,13 @@ def test_the_buttons_pictures_are_the_work_folders_and_only_of_the_three_kinds(t
     script = (REPO_ROOT / "tools" / "generate_player_looks.py").read_text(encoding="utf-8")
     for line in ("unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS", "unreal.TextureGroup.TEXTUREGROUP_UI", 'made.set_editor_property("never_stream", True)', "holds no picture of a button"):
         assert line in script, line
+
+
+def test_a_gear_material_drawn_grey_ends_a_film_s_run_as_a_body_s_does():
+    """Every worn piece hangs on two materials: one that does not compile is grey on all of them, and only the log says so."""
+    done = "[1][ 9]LogCataclysm: Display: PLAYER BODIES: done\n"
+    for line in ("LogMaterial: Warning: [AssetLog] C:\\x\\Content\\Models\\PlayerGear\\M_Player_Gear_Solid.uasset: Failed to compile Material for platform PCD3D_SM6\n",
+                 "LogMaterial: Warning: Material /Game/Models/PlayerGear/Iron/MI_Iron_Chest_Man_Solid.MI_Iron_Chest_Man_Solid missing usage flag SkeletalMesh! Default Material\n"):
+        assert film.verdict(film.said(done)) == []
+        wrong = film.verdict(film.said(line + done))
+        assert len(wrong) == 1 and "PlayerGear" in wrong[0] and "grey" in wrong[0]

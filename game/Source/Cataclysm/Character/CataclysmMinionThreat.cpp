@@ -12,6 +12,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmSiegeWeaponCharacter.h"
 #include "Character/CataclysmTargetCandidates.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -247,7 +248,8 @@ void UCataclysmMinionThreat::Note(AActor* Attacker, AActor* Target, float OnPlay
 
 	// AND A BLOW ON THE PLAYER ITSELF IS REMEMBERED FOR `RetaliationTargetFor`. Not a blow on a minion, and not an attack
 	// only begun: the owner's rule is about an enemy that hits you.
-	if (bIsABlow && Against == ECataclysmThreatAgainst::Player)
+	// NOT A FAR SIEGE WEAPON'S BLOW: no minion goes to one, and it would take a place among the few that are remembered.
+	if (bIsABlow && Against == ECataclysmThreatAgainst::Player && !IsAWeaponTooFarFrom(Attacker, Player))
 	{
 		TArray<FRetaliation::FHit>& Hits = Retaliations.FindOrAdd(Player).Hits;
 		const double Window = RetaliationSecondsFor(Player);
@@ -267,11 +269,22 @@ void UCataclysmMinionThreat::Note(AActor* Attacker, AActor* Target, float OnPlay
 	}
 }
 
+bool UCataclysmMinionThreat::IsAWeaponTooFarFrom(const AActor* Enemy, const AActor* Player)
+{
+	const ACataclysmSiegeWeaponCharacter* const Weapon = Cast<ACataclysmSiegeWeaponCharacter>(Enemy);
+	if (!Weapon || !Player)
+	{
+		return false;
+	}
+	const FVector At = Player->GetActorLocation();
+	return FVector::Dist2D(At, Weapon->GetActorLocation()) - Weapon->EdgeTowardCm(At) > ACataclysmEnemyController::LeashResumeCm();
+}
+
 AActor* UCataclysmMinionThreat::StillRetaliatedAgainst(const TWeakObjectPtr<AActor>& Who, double HitSeconds,
 													   const AActor* Player, double Window) const
 {
 	AActor* Enemy = Who.Get();
-	return Enemy && Player && !UCataclysmSkillEffects::IsDead(Enemy)
+	return Enemy && Player && !UCataclysmSkillEffects::IsDead(Enemy) && !IsAWeaponTooFarFrom(Enemy, Player)
 			&& Now() - HitSeconds <= Window
 			&& FVector::Dist(Enemy->GetActorLocation(), Player->GetActorLocation())
 				<= ACataclysmEnemyController::LeashBreakCm()

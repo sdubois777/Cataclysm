@@ -125,15 +125,13 @@ def test_a_rift_is_a_demonic_quest_dungeon_in_both() -> None:
 
 
 def test_a_rift_is_exactly_its_floors_with_the_timer_of_those_floors_in_both() -> None:
-    """The game rolls a Rift's depth from four to four, one draw as any roll is, and lets no upgrade or tree floor move
-    it; the walk and the timer are worked out from those floors after, so the timer is a 4-floor dungeon's. The model's
+    """The game rolls a Rift's depth from four to four, one draw as any roll is, and nothing moves it; the walk and the timer are worked out from those floors after, so the timer is a 4-floor dungeon's. The model's
     `_make_dungeon` gives the same with `rift_timer_from_quest_depth` off."""
     game = body_of(read(SURGE_CPP), "FCataclysmDungeon UCataclysmSurgeScheduler::MakeDungeon(")
     in_order(game, ["const bool bARift = Kind == ECataclysmDungeonType::Quest && Cataclysm == ECataclysmType::Demonic;",
                     "if (bARift) { Spec.LeastFloors = RiftFloors; Spec.MostFloors = RiftFloors; }",
                     "Dungeon.Floors = FMath::Max(1, Stream.RandRange(Spec.LeastFloors, Spec.MostFloors));",
-                    "if (!bFixedFloors) { Dungeon.Floors = UpgradedFloors(Rolled, ECataclysmDungeonSubType::None, &City); }",
-                    "Dungeon.UpgradeFloors = Dungeon.Floors - Rolled;",
+                    "Dungeon.WalkDays = WalkDaysAsMade(Dungeon.Floors, Dungeon.SubType);",
                     "UCataclysmDayClock::ResolveDaysFor(Dungeon.Floors)"], "MakeDungeon")
     from cataclysm_sim.engine import Simulation
     model = inspect.getsource(Simulation._make_dungeon)
@@ -194,7 +192,7 @@ def test_what_it_sends_is_a_basic_demonic_dungeon_made_as_a_surge_makes_one_in_b
         assert mark in game, f"SendFromRifts no longer holds {mark}"
     from cataclysm_sim.engine import Simulation
     model = inspect.getsource(Simulation._rift_spawns)
-    assert 'self.making_for = "Demonic"' in model and "self._make_dungeon(DungeonType.BASIC, target," in model
+    assert 'self.making_for = "Demonic"' in model and "self._make_dungeon(DungeonType.BASIC, target)" in model
 
 
 def test_it_sends_after_the_days_resolves_and_before_the_empty_board_check_in_both() -> None:

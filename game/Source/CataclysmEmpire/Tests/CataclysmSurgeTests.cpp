@@ -77,20 +77,18 @@ bool FCataclysmSurgeStaticTest::RunTest(const FString& Parameters)
 	// surges escalate is an open tuning question; this is what "no escalation"
 	// has to mean for the sweep comparing them to say anything.
 	//
-	// THE OPENING WAVE IS THE ONE EXCEPTION, since 2026-10-20: the first surge
-	// of a run brings `OpeningDungeonsPerSurge`, 12, and every later one
-	// `DungeonsPerSurge`, 8. Until then every wave here was 5. "The same wave
-	// for ever" is the 8 from index 1 on.
-	TestEqual(TEXT("the opening surge, at index 0, brings twelve dungeons"),
-			  CountAtIndex(Scheduler, 0), 12);
+	// THE OPENING WAVE HAS A SIZE OF ITS OWN, `OpeningDungeonsPerSurge`, and it is
+	// 24 as `DungeonsPerSurge` is, since 2027-01-01. They were 12 and 8 before.
+	TestEqual(TEXT("the opening surge, at index 0, brings twenty-four dungeons"),
+			  CountAtIndex(Scheduler, 0), 24);
 	TestEqual(TEXT("and the gap after it is 90 days"),
 			  GapAtIndex(Scheduler, 0), 90.0f, 0.001f);
 
 	for (const int32 Index : { 1, 5, 20, 100 })
 	{
 		TestEqual(FString::Printf(
-			TEXT("surge %d still brings eight dungeons"), Index),
-			CountAtIndex(Scheduler, Index), 8);
+			TEXT("surge %d still brings twenty-four dungeons"), Index),
+			CountAtIndex(Scheduler, Index), 24);
 		TestEqual(FString::Printf(
 			TEXT("and the gap after surge %d is still 90 days"), Index),
 			GapAtIndex(Scheduler, Index), 90.0f, 0.001f);
@@ -141,14 +139,11 @@ bool FCataclysmSurgeAcceleratingTest::RunTest(const FString& Parameters)
 	// between accelerating and swelling, and a test that only checked the gap
 	// would pass if the two modes had been swapped.
 	//
-	// THE OPENING WAVE OF 12 AND THEN 8, as in a static run, since 2026-10-20.
-	// A swelling wave would be 8 + 0.5 x 20 = 18, capped at 14, after twenty.
-	TestEqual(TEXT("an accelerating surge opens with twelve dungeons"),
-			  CountAtIndex(Scheduler, 0), 12);
-	TestEqual(TEXT("then brings eight"),
-			  CountAtIndex(Scheduler, 1), 8);
-	TestEqual(TEXT("and still eight after twenty surges"),
-			  CountAtIndex(Scheduler, 20), 8);
+	// A swelling wave after twenty would be at the limit of 30.
+	TestEqual(TEXT("an accelerating surge opens with twenty-four dungeons"),
+			  CountAtIndex(Scheduler, 0), 24);
+	TestEqual(TEXT("and still brings twenty-four after twenty surges"),
+			  CountAtIndex(Scheduler, 20), 24);
 
 	return true;
 }
@@ -164,35 +159,16 @@ bool FCataclysmSurgeSwellingTest::RunTest(const FString& Parameters)
 	UCataclysmSurgeScheduler* Scheduler =
 		MakeScheduler(ECataclysmSurgeMode::Swelling);
 
-	// HALF A DUNGEON PER SURGE, TRUNCATED, so it grows every other surge rather
-	// than every one. The opening wave is 12 + 0.5 x 0 = 12, and from index 1
-	// the growth is added to 8: 8.5, 9, 9.5, 10 as a real number. So a
-	// swelling run's second wave is SMALLER than its first, since 2026-10-20,
-	// as the model's is. Until then the ladder was 5, 5, 6, 6, 7.
-	TestEqual(TEXT("the first wave is the opening twelve"),
-			  CountAtIndex(Scheduler, 0), 12);
-	TestEqual(TEXT("the second is eight"), CountAtIndex(Scheduler, 1), 8);
-	TestEqual(TEXT("the third is nine"), CountAtIndex(Scheduler, 2), 9);
-	TestEqual(TEXT("the fourth is still nine"), CountAtIndex(Scheduler, 3), 9);
-	TestEqual(TEXT("the fifth is ten"), CountAtIndex(Scheduler, 4), 10);
-
-	// AND IT STOPS AT FOURTEEN. From 8 the ceiling is first reached at index
-	// 12: 8 + 0.5 x 12 is 14. From 5 it was first reached at index 18, and
-	// from 4 at index 20. The pair at 11 and 12 is the one that says where.
-	TestEqual(TEXT("by the twelfth it is thirteen"),
-			  CountAtIndex(Scheduler, 11), 13);
-	TestEqual(TEXT("the thirteenth is the ceiling"),
-			  CountAtIndex(Scheduler, 12), 14);
-	TestEqual(TEXT("the eighteenth is the ceiling, and was thirteen at 5 a wave"),
-			  CountAtIndex(Scheduler, 17), 14);
-	TestEqual(TEXT("the nineteenth is still the ceiling"),
-			  CountAtIndex(Scheduler, 18), 14);
-	TestEqual(TEXT("the twenty-first is the ceiling"),
-			  CountAtIndex(Scheduler, 20), 14);
-	TestEqual(TEXT("and it never goes above it"),
-			  CountAtIndex(Scheduler, 21), 14);
-	TestEqual(TEXT("nor after a hundred surges"),
-			  CountAtIndex(Scheduler, 100), 14);
+	// A DUNGEON AND A HALF PER SURGE, TRUNCATED, from 24: 24, 25.5, 27, 28.5, 30 as real numbers. AND NO WAVE BRINGS MORE
+	// THAN `MostNewDungeonsInOneSurge`, 30, which it reaches at index 4. The escalation's own ceiling of 42, first reached at
+	// index 12, is above that; `Cataclysm.ShortDungeons.` has the two apart.
+	TestEqual(TEXT("the first wave is twenty-four"), CountAtIndex(Scheduler, 0), 24);
+	TestEqual(TEXT("the second is twenty-five"), CountAtIndex(Scheduler, 1), 25);
+	TestEqual(TEXT("the third is twenty-seven"), CountAtIndex(Scheduler, 2), 27);
+	TestEqual(TEXT("the fourth is twenty-eight"), CountAtIndex(Scheduler, 3), 28);
+	TestEqual(TEXT("the fifth is thirty"), CountAtIndex(Scheduler, 4), 30);
+	TestEqual(TEXT("**and the sixth is thirty as well**"), CountAtIndex(Scheduler, 5), 30);
+	TestEqual(TEXT("nor is there more after a hundred surges"), CountAtIndex(Scheduler, 100), 30);
 
 	// THE GAP DOES NOT SHORTEN IN THIS MODE.
 	TestEqual(TEXT("a swelling surge still comes every 90 days"),
@@ -218,14 +194,14 @@ bool FCataclysmSurgeBothTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("down to the same floor"),
 			  GapAtIndex(Scheduler, 13), 25.0f, 0.001f);
 	TestEqual(TEXT("and the wave grows like a swelling one"),
-			  CountAtIndex(Scheduler, 4), 10);
-	TestEqual(TEXT("up to the same ceiling"),
-			  CountAtIndex(Scheduler, 20), 14);
+			  CountAtIndex(Scheduler, 3), 28);
+	TestEqual(TEXT("up to the same limit"),
+			  CountAtIndex(Scheduler, 20), 30);
 
-	// SO THE WORST IT EVER GETS IS FOURTEEN DUNGEONS EVERY TWENTY-FIVE DAYS.
+	// SO THE WORST IT EVER GETS IS THIRTY DUNGEONS EVERY TWENTY-FIVE DAYS.
 	Scheduler->SurgeIndex = 100;
-	TestEqual(TEXT("at its worst it is fourteen dungeons"),
-			  Scheduler->DungeonsInNextSurge(), 14);
+	TestEqual(TEXT("at its worst it is thirty dungeons"),
+			  Scheduler->DungeonsInNextSurge(), 30);
 	TestEqual(TEXT("every twenty-five days"),
 			  Scheduler->GapAfterThisSurge(), 25.0f, 0.001f);
 
@@ -233,7 +209,7 @@ bool FCataclysmSurgeBothTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSurgeHereticTest,
-	"Cataclysm.Surge.HereticBringsAQuarterMoreDungeonsEvenAtTheCeiling",
+	"Cataclysm.Surge.HereticBringsAQuarterMoreDungeonsAndNeverMoreThanThirty",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmSurgeHereticTest::RunTest(const FString& Parameters)
@@ -249,36 +225,22 @@ bool FCataclysmSurgeHereticTest::RunTest(const FString& Parameters)
 	UCataclysmSurgeScheduler* Heretic =
 		MakeScheduler(ECataclysmSurgeMode::Static, 2);
 
-	// THE OPENING WAVE, since the three schedulers have fired nothing.
-	// FIFTEEN IS A QUARTER MORE THAN TWELVE: trunc(12 x 1.25) is 15, and a
-	// later wave's trunc(8 x 1.25) is 10, a quarter more again. At 5 a wave,
-	// from 2026-10-13 to 2026-10-20, it was trunc(6.25) = 6, a fifth more;
-	// at a wave of four it was trunc(5.0) = 5. The design document says "25%
-	// more dungeons".
-	TestEqual(TEXT("Standard opens with twelve"),
-			  Standard->DungeonsInNextSurge(), 12);
-	TestEqual(TEXT("Hardcore opens with twelve as well"),
-			  Hardcore->DungeonsInNextSurge(), 12);
-	TestEqual(TEXT("and Heretic opens with fifteen"),
-			  Heretic->DungeonsInNextSurge(), 15);
+	// THIRTY IS A QUARTER MORE THAN TWENTY-FOUR. The design document says "25% more dungeons".
+	TestEqual(TEXT("Standard brings twenty-four"),
+			  Standard->DungeonsInNextSurge(), 24);
+	TestEqual(TEXT("Hardcore brings twenty-four as well"),
+			  Hardcore->DungeonsInNextSurge(), 24);
+	TestEqual(TEXT("and Heretic brings thirty"),
+			  Heretic->DungeonsInNextSurge(), 30);
 
-	// THE ORDER IS THE WHOLE POINT, AND THIS IS THE ASSERTION THAT PROVES IT.
-	// The ceiling is 14. Multiplying by 1.25 BEFORE the ceiling gives
-	// min(17.5, 14) = 14, which is what Standard gets, so Heretic would stop
-	// being harder at exactly the surge where the extra dungeons hurt most.
-	// After the ceiling it gives 17.
-	UCataclysmSurgeScheduler* SwellingStandard =
-		MakeScheduler(ECataclysmSurgeMode::Swelling, 0);
+	// A WAVE THAT HAS GROWN IS A QUARTER LARGER TOO, AND THE LIMIT OF THIRTY HOLDS FOR HERETIC AS FOR THE REST: 25.5 and a
+	// quarter is 31. Since 2027-01-01; until then only the escalation had a ceiling, and Heretic passed it.
 	UCataclysmSurgeScheduler* SwellingHeretic =
 		MakeScheduler(ECataclysmSurgeMode::Swelling, 2);
-
-	SwellingStandard->SurgeIndex = 20;
-	SwellingHeretic->SurgeIndex = 20;
-
-	TestEqual(TEXT("a swelling Standard run tops out at fourteen"),
-			  SwellingStandard->DungeonsInNextSurge(), 14);
-	TestEqual(TEXT("and a swelling Heretic run at seventeen, not fourteen"),
-			  SwellingHeretic->DungeonsInNextSurge(), 17);
+	TestEqual(TEXT("**a grown Heretic wave is held at thirty**"),
+			  CountAtIndex(SwellingHeretic, 1), 30);
+	TestEqual(TEXT("and so is one after twenty surges"),
+			  CountAtIndex(SwellingHeretic, 20), 30);
 
 	// AND THE MODE DOES NOT TOUCH THE GAP.
 	TestEqual(TEXT("Heretic waves come no more often"),
@@ -370,41 +332,40 @@ bool FCataclysmSurgeCityFallTest::RunTest(const FString& Parameters)
 }
 
 /**
- * A city's fall brings a wave of 4 where the clock's brings 8: issue #3018, the coordinating session's ruling of
- * 2026-12-03 under the owner's delegation of numbers. `DungeonsInNextSurge(false, true)` starts from
- * `DungeonsOnCityFall` in place of `DungeonsPerSurge`, or of `OpeningDungeonsPerSurge` before the first wave; growth,
- * the cap and the lethality multiplier then apply as to any wave (judgements of the same day), so Heretic makes it
- * trunc(4 x 1.25) = 5 and a swelling run grows it by `CountGrowthPerSurge` a surge. CONTROL: each from the clock, 12, 8,
- * 10 and the clock's grown wave.
+ * A city's fall brings a wave of 12 where the clock's brings 24: issue #3018, the coordinating session's ruling of
+ * 2026-12-03 under the owner's delegation of numbers, tripled with every other count on 2027-01-01.
+ * `DungeonsInNextSurge(false, true)` starts from `DungeonsOnCityFall` in place of `DungeonsPerSurge`, or of
+ * `OpeningDungeonsPerSurge` before the first wave; growth, the limits and the lethality multiplier then apply as to any
+ * wave, so Heretic makes it 15 and a swelling run grows it by `CountGrowthPerSurge` a surge. CONTROL: each from the clock.
  *
  * NO ACTOR AND NO WORLD. Every figure is a count written by hand.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSurgeCityFallWaveTest,
-	"Cataclysm.Surge.ACityFallsWaveIsFourWhereTheClocksIsEight",
+	"Cataclysm.Surge.ACityFallsWaveIsHalfTheClocks",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmSurgeCityFallWaveTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmSurgeTest;
 
-	TestEqual(TEXT("the constant is 4"), UCataclysmSurgeScheduler::DungeonsOnCityFall, 4);
+	TestEqual(TEXT("the constant is 12"), UCataclysmSurgeScheduler::DungeonsOnCityFall, 12);
 
 	UCataclysmSurgeScheduler* Scheduler = MakeScheduler(ECataclysmSurgeMode::Static);
-	TestEqual(TEXT("a fall before the opening wave: 4, not the opening 12"),
-			  Scheduler->DungeonsInNextSurge(/* bFromEmptyBoard */ false, /* bFromCityFall */ true), 4);
-	TestEqual(TEXT("CONTROL: the opening wave from the clock: 12"), Scheduler->DungeonsInNextSurge(), 12);
+	TestEqual(TEXT("a fall before the opening wave: 12, not the opening 24"),
+			  Scheduler->DungeonsInNextSurge(/* bFromEmptyBoard */ false, /* bFromCityFall */ true), 12);
+	TestEqual(TEXT("CONTROL: the opening wave from the clock: 24"), Scheduler->DungeonsInNextSurge(), 24);
 
 	Scheduler->RecordSurge(0);
-	TestEqual(TEXT("a fall after the opening wave: 4"),
-			  Scheduler->DungeonsInNextSurge(/* bFromEmptyBoard */ false, /* bFromCityFall */ true), 4);
-	TestEqual(TEXT("CONTROL: the clock's wave after the opening one: 8"), Scheduler->DungeonsInNextSurge(), 8);
+	TestEqual(TEXT("a fall after the opening wave: 12"),
+			  Scheduler->DungeonsInNextSurge(/* bFromEmptyBoard */ false, /* bFromCityFall */ true), 12);
+	TestEqual(TEXT("CONTROL: the clock's wave after the opening one: 24"), Scheduler->DungeonsInNextSurge(), 24);
 
 	UCataclysmSurgeScheduler* Heretic = MakeScheduler(ECataclysmSurgeMode::Static);
 	Heretic->LethalityRung = 2;
 	Heretic->RecordSurge(0);
-	TestEqual(TEXT("at Heretic, the multiplier applies: trunc(4 x 1.25) = 5"),
-			  Heretic->DungeonsInNextSurge(/* bFromEmptyBoard */ false, /* bFromCityFall */ true), 5);
-	TestEqual(TEXT("CONTROL: at Heretic from the clock, 8 x 1.25 = 10"), Heretic->DungeonsInNextSurge(), 10);
+	TestEqual(TEXT("at Heretic, the multiplier applies: 12 x 1.25 = 15"),
+			  Heretic->DungeonsInNextSurge(/* bFromEmptyBoard */ false, /* bFromCityFall */ true), 15);
+	TestEqual(TEXT("CONTROL: at Heretic from the clock, 24 x 1.25 = 30"), Heretic->DungeonsInNextSurge(), 30);
 
 	// NOT SHIPPED (the run's mode is Static), and held because the ruling says growth applies to a fall's wave too.
 	UCataclysmSurgeScheduler* Swelling = MakeScheduler(ECataclysmSurgeMode::Swelling);
@@ -412,13 +373,10 @@ bool FCataclysmSurgeCityFallWaveTest::RunTest(const FString& Parameters)
 	{
 		Swelling->RecordSurge(Day * 100);
 	}
-	const float Growth = UCataclysmSurgeScheduler::CountGrowthPerSurge * static_cast<float>(Swelling->SurgeIndex);
 	TestEqual(TEXT("set-up: five surges recorded"), Swelling->SurgeIndex, 5);
-	TestEqual(TEXT("in a swelling run a fall's wave grows as any wave does: trunc(4 + 0.5 x 5) = 6"),
-			  Swelling->DungeonsInNextSurge(/* bFromEmptyBoard */ false, /* bFromCityFall */ true),
-			  FMath::TruncToInt(4.0f + Growth));
-	TestEqual(TEXT("CONTROL: the clock's wave grows the same: trunc(8 + 0.5 x 5) = 10"),
-			  Swelling->DungeonsInNextSurge(), FMath::TruncToInt(8.0f + Growth));
+	TestEqual(TEXT("in a swelling run a fall's wave grows as any wave does: trunc(12 + 1.5 x 5) = 19"),
+			  Swelling->DungeonsInNextSurge(/* bFromEmptyBoard */ false, /* bFromCityFall */ true), 19);
+	TestEqual(TEXT("CONTROL: the clock's wave grows the same and is held at 30"), Swelling->DungeonsInNextSurge(), 30);
 
 	return true;
 }
@@ -521,11 +479,11 @@ bool FCataclysmSurgeSeedTest::RunTest(const FString& Parameters)
 	const TArray<FCataclysmDungeon> WaveElse =
 		Scheduler->RollWave(*Map, 0, 0, Different);
 
-	// THE OPENING WAVE, because a new scheduler is at `SurgeIndex` 0: 12 since
-	// 2026-10-20, and 5 until then. The bare map has no dungeon caps, so
+	// THE OPENING WAVE, because a new scheduler is at `SurgeIndex` 0: 24 since
+	// 2027-01-01, 12 and 5 before. The bare map has no dungeon caps, so
 	// every target `PickTargets` rolls becomes a dungeon.
-	if (!TestEqual(TEXT("a static opening wave is twelve dungeons"),
-				   WaveOne.Num(), 12))
+	if (!TestEqual(TEXT("a static opening wave is twenty-four dungeons"),
+				   WaveOne.Num(), 24))
 	{
 		return false;
 	}
@@ -583,43 +541,43 @@ bool FCataclysmSurgeDungeonDepthTest::RunTest(const FString& Parameters)
 	const FCataclysmDungeonSpec Pillar = UCataclysmSurgeScheduler::SpecFor(
 		ECataclysmDungeonType::Basic, ECataclysmCityTier::Pillar);
 
-	// AN OUTPOST'S ORDINARY DUNGEON IS 5 TO 10 FLOORS SINCE ISSUE #2749 (B9); it was 8 to 15.
-	TestEqual(TEXT("an Outpost dungeon is 5 to 10 floors"), Outpost.LeastFloors, 5);
-	TestEqual(TEXT("at most"), Outpost.MostFloors, 10);
-	TestEqual(TEXT("a Bulwark dungeon is 15 to 25"), Bulwark.LeastFloors, 15);
-	TestEqual(TEXT("at most"), Bulwark.MostFloors, 25);
-	TestEqual(TEXT("a Sanctuary dungeon is 25 to 40"), Sanctuary.LeastFloors, 25);
-	TestEqual(TEXT("at most"), Sanctuary.MostFloors, 40);
-	TestEqual(TEXT("and a Pillar dungeon is 40 to 60"), Pillar.LeastFloors, 40);
-	TestEqual(TEXT("at most"), Pillar.MostFloors, 60);
+	// BY RING, AT MOST 5, 10 AND 15 FLOORS, the owner's of 2027-01-01. They were 5 to 10, 15 to 25 and 25 to 40.
+	TestEqual(TEXT("an Outpost dungeon is 3 to 5 floors"), Outpost.LeastFloors, 3);
+	TestEqual(TEXT("at most"), Outpost.MostFloors, 5);
+	TestEqual(TEXT("a Bulwark dungeon is 6 to 10"), Bulwark.LeastFloors, 6);
+	TestEqual(TEXT("at most"), Bulwark.MostFloors, 10);
+	TestEqual(TEXT("a Sanctuary dungeon is 11 to 15"), Sanctuary.LeastFloors, 11);
+	TestEqual(TEXT("at most"), Sanctuary.MostFloors, 15);
+	TestEqual(TEXT("and a Pillar dungeon is 15 to 20"), Pillar.LeastFloors, 15);
+	TestEqual(TEXT("at most"), Pillar.MostFloors, 20);
 
 	// THE DAMAGE IS POINTS, AND THE FOUR NUMBERS ARE WRITTEN OUT. Issue #1331.
 	// Each was first the fraction it replaced multiplied by that tier's base
 	// maximum: 10% of 1,000, 9% of 3,000, 8% of 8,000 and 6% of 20,000, which
 	// is 100, 270, 640 and 1,200 defence and 250, 1,000, 2,400 and 4,500
-	// people. SINCE 2026-10-20 EACH IS 0.7 OF THAT, as the model's has been
-	// since 2026-10-16. Written here as literals rather than as either
+	// people. Since 2026-10-20 each was 0.7 of that, AND SINCE 2027-01-01,
+	// with three times the dungeons, 0.7 OF THAT AGAIN. Written here as literals rather than as either
 	// product, because a test that recomputed the product would agree with
 	// the code by construction.
-	TestEqual(TEXT("an Outpost dungeon takes 70 defence points"),
-			  Outpost.DefenceDamage, 70.0f);
-	TestEqual(TEXT("and 175 people"), Outpost.PopulationDamage, 175.0f);
-	TestEqual(TEXT("a Bulwark dungeon takes 189"), Bulwark.DefenceDamage, 189.0f);
-	TestEqual(TEXT("and 700 people"), Bulwark.PopulationDamage, 700.0f);
-	TestEqual(TEXT("a Sanctuary dungeon takes 448"), Sanctuary.DefenceDamage,
-			  448.0f);
-	TestEqual(TEXT("and 1,680 people"), Sanctuary.PopulationDamage, 1680.0f);
-	TestEqual(TEXT("and a Pillar dungeon takes 840"), Pillar.DefenceDamage,
-			  840.0f);
-	TestEqual(TEXT("and 3,150 people"), Pillar.PopulationDamage, 3150.0f);
+	TestEqual(TEXT("an Outpost dungeon takes 49 defence points"),
+			  Outpost.DefenceDamage, 49.0f);
+	TestEqual(TEXT("and 122.5 people"), Outpost.PopulationDamage, 122.5f);
+	TestEqual(TEXT("a Bulwark dungeon takes 132.3"), Bulwark.DefenceDamage, 132.3f);
+	TestEqual(TEXT("and 490 people"), Bulwark.PopulationDamage, 490.0f);
+	TestEqual(TEXT("a Sanctuary dungeon takes 313.6"), Sanctuary.DefenceDamage,
+			  313.6f);
+	TestEqual(TEXT("and 1,176 people"), Sanctuary.PopulationDamage, 1176.0f);
+	TestEqual(TEXT("and a Pillar dungeon takes 588"), Pillar.DefenceDamage,
+			  588.0f);
+	TestEqual(TEXT("and 2,205 people"), Pillar.PopulationDamage, 2205.0f);
 
 	// A BIGGER CITY TAKES MORE POINTS AND A SMALLER SHARE OF ITSELF, and both
 	// halves are asserted because each on its own would be satisfied by the
 	// wrong table. Before issue #1331 the first half was false -- a Sanctuary
 	// carried 0.08 against an Outpost's 0.10 -- so a test written against the
 	// old field would now fail rather than silently reverse. Multiplying every
-	// row by 0.7 moves neither half: 448 against 70 points, and 5.6% against
-	// 7%.
+	// row by 0.7 moves neither half: 313.6 against 49 points, and 3.9% against
+	// 4.9%.
 	TestTrue(TEXT("a Sanctuary dungeon takes more points than an Outpost one"),
 			 Sanctuary.DefenceDamage > Outpost.DefenceDamage);
 
@@ -685,12 +643,8 @@ bool FCataclysmSurgeDungeonDepthTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("and no population"), Bites.PopulationDamage, 0.0f);
 	}
 
-	// AND A DEEPER KIND IS DEEPER ON THE SAME CITY. The three ladders never
-	// cross: on any one tier a Fallen City is deeper than a Quest, which is
-	// deeper than a Basic, at both ends of the range. Checked on every tier
-	// rather than on one, because the ranges OVERLAP -- a Sanctuary Basic is
-	// 25 to 40 and a Sanctuary Quest is 30 to 50 -- so the stronger claim that
-	// one range starts where another ends is false and must not be asserted.
+	// AND A FALLEN CITY IS NEVER SHALLOWER THAN AN ORDINARY DUNGEON ON THE SAME CITY. Until 2027-01-01 a Quest dungeon stood
+	// between the two; its row is Death's Horde alone now, whose floors are two waves each.
 	for (const ECataclysmCityTier Tier : { ECataclysmCityTier::Outpost,
 										   ECataclysmCityTier::Bulwark,
 										   ECataclysmCityTier::Sanctuary,
@@ -703,16 +657,9 @@ bool FCataclysmSurgeDungeonDepthTest::RunTest(const FString& Parameters)
 		const FCataclysmDungeonSpec Fallen = UCataclysmSurgeScheduler::SpecFor(
 			ECataclysmDungeonType::FallenCity, Tier);
 
-		TestTrue(TEXT("a quest dungeon is deeper than a basic one, both ends"),
-				 Quest.LeastFloors > Basic.LeastFloors
-				 && Quest.MostFloors > Basic.MostFloors);
-
-		// AT LEAST AS DEEP AT THE SHALLOW END AND STRICTLY DEEPER AT THE DEEP
-		// END. On an Outpost both start at 20, so the shallow end is not
-		// strictly greater and asserting that it is would fail.
-		TestTrue(TEXT("and a fallen city is deeper again"),
-				 Fallen.LeastFloors >= Quest.LeastFloors
-				 && Fallen.MostFloors > Quest.MostFloors);
+		TestTrue(TEXT("a fallen city is at least as deep as an ordinary dungeon, both ends"),
+				 Fallen.LeastFloors >= Basic.LeastFloors
+				 && Fallen.MostFloors >= Basic.MostFloors);
 
 		TestTrue(TEXT("and every range runs shallow to deep"),
 				 Basic.LeastFloors <= Basic.MostFloors
@@ -767,6 +714,8 @@ bool FCataclysmSurgeDungeonDepthTest::RunTest(const FString& Parameters)
 				Case.Spec.LeastFloors, Case.Spec.MostFloors),
 				Dungeon.Floors >= Case.Spec.LeastFloors
 				&& Dungeon.Floors <= Case.Spec.MostFloors);
+			TestEqual(TEXT("walked at a day a floor, a Cow Level at two"), Dungeon.WalkDays,
+					  Dungeon.Floors * (Dungeon.SubType == ECataclysmDungeonSubType::CowLevel ? 2.0f : 1.0f));
 		}
 
 		TestTrue(FString::Printf(
@@ -841,16 +790,16 @@ bool FCataclysmSurgeTimerTest::RunTest(const FString& Parameters)
 		Timers.Num() > 1 && DepthsThatVary > 0);
 
 	// A DEEPER DUNGEON IS ALWAYS SLOWER TO BITE THAN A SHALLOW ONE, even at the
-	// extremes of the jitter. 15% is small enough that the ranges of an
-	// 8-floor and a 40-floor dungeon cannot overlap.
-	const float ShallowMost = UCataclysmDayClock::ResolveDaysFor(8)
+	// extremes of the jitter. 15% is small enough that the ranges of a
+	// 3-floor and a 15-floor dungeon cannot overlap.
+	const float ShallowMost = UCataclysmDayClock::ResolveDaysFor(3)
 		* (1.0f + UCataclysmSurgeScheduler::ResolveJitter);
-	const float DeepLeast = UCataclysmDayClock::ResolveDaysFor(40)
+	const float DeepLeast = UCataclysmDayClock::ResolveDaysFor(15)
 		* (1.0f - UCataclysmSurgeScheduler::ResolveJitter);
 
 	TestTrue(FString::Printf(
-		TEXT("the slowest 8-floor timer, %.2f days, is still shorter than the "
-			 "fastest 40-floor one, %.2f"), ShallowMost, DeepLeast),
+		TEXT("the slowest 3-floor timer, %.2f days, is still shorter than the "
+			 "fastest 15-floor one, %.2f"), ShallowMost, DeepLeast),
 		ShallowMost < DeepLeast);
 
 	return true;
@@ -862,43 +811,42 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSurgeBiteScaleTest,
 
 bool FCataclysmSurgeBiteScaleTest::RunTest(const FString& Parameters)
 {
-	// AN OUTPOST DUNGEON IS 5 TO 10 FLOORS, so a typical one is 7.5. Since issue #2749 (B9); it was 8 to 15, and
-	// this test read 8, 12 and 15 over 11.5.
+	// AN OUTPOST DUNGEON IS 3 TO 5 FLOORS, so a typical one is 4.
 	FCataclysmDungeon Shallow;
 	Shallow.CityTier = ECataclysmCityTier::Outpost;
-	Shallow.Floors = 5;
+	Shallow.Floors = 3;
 
 	FCataclysmDungeon Typical;
 	Typical.CityTier = ECataclysmCityTier::Outpost;
-	Typical.Floors = 8;
+	Typical.Floors = 4;
 
 	FCataclysmDungeon Deep;
 	Deep.CityTier = ECataclysmCityTier::Outpost;
-	Deep.Floors = 10;
+	Deep.Floors = 5;
 
-	TestEqual(TEXT("the shallowest takes 5 over 7.5 of its type's bite"),
-			  Shallow.BiteScale(), 5.0f / 7.5f, 0.001f);
-	TestEqual(TEXT("a typical one takes about all of it"),
-			  Typical.BiteScale(), 8.0f / 7.5f, 0.001f);
-	TestEqual(TEXT("and the deepest takes 10 over 7.5"),
-			  Deep.BiteScale(), 10.0f / 7.5f, 0.001f);
+	TestEqual(TEXT("the shallowest takes three quarters of its type's bite"),
+			  Shallow.BiteScale(), 0.75f, 0.001f);
+	TestEqual(TEXT("a typical one takes all of it"),
+			  Typical.BiteScale(), 1.0f, 0.001f);
+	TestEqual(TEXT("and the deepest takes a quarter more"),
+			  Deep.BiteScale(), 1.25f, 0.001f);
 
 	TestTrue(TEXT("so the shallowest takes less than its type's full bite"),
 			 Shallow.BiteScale() < 1.0f);
 	TestTrue(TEXT("and the deepest takes more"), Deep.BiteScale() > 1.0f);
 
 	// THE SCALE IS AGAINST ITS OWN TIER AND NOT AGAINST SOME ABSOLUTE DEPTH. A
-	// 25-floor dungeon is shallow for a Sanctuary and deep for a Bulwark, so it
+	// 10-floor dungeon is shallow for a Sanctuary and deep for a Bulwark, so it
 	// scales differently on each.
 	FCataclysmDungeon OnABulwark;
 	OnABulwark.CityTier = ECataclysmCityTier::Bulwark;
-	OnABulwark.Floors = 25;
+	OnABulwark.Floors = 10;
 
 	FCataclysmDungeon OnASanctuary;
 	OnASanctuary.CityTier = ECataclysmCityTier::Sanctuary;
-	OnASanctuary.Floors = 25;
+	OnASanctuary.Floors = 10;
 
-	TestTrue(TEXT("25 floors is deep for a Bulwark"),
+	TestTrue(TEXT("10 floors is deep for a Bulwark"),
 			 OnABulwark.BiteScale() > 1.0f);
 	TestTrue(TEXT("and shallow for a Sanctuary"),
 			 OnASanctuary.BiteScale() < 1.0f);
@@ -956,206 +904,6 @@ namespace CataclysmSurgeTest
 
 		return Found;
 	}
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSurgeFloorUpgradeTest,
-	"Cataclysm.Surge.AFloorUpgradeMovesTheDepthAndTheTimerTogether",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmSurgeFloorUpgradeTest::RunTest(const FString& Parameters)
-{
-	using namespace CataclysmSurgeTest;
-
-	UCataclysmSurgeScheduler* Scheduler =
-		MakeScheduler(ECataclysmSurgeMode::Static);
-	UCataclysmEmpireMap* Map = MakeMap();
-
-	// FIVE CITIES OF THE SAME TIER, so what differs between the dungeons rolled
-	// for them is the upgrade and not the city. Found rather than written out:
-	// city identifiers run in lattice scan order, so a block of low identifiers
-	// is a mixture of tiers.
-	const TArray<int32> Rim =
-		CitiesAtTier(*Map, ECataclysmCityTier::Outpost, 5);
-
-	if (!TestEqual(TEXT("five Outposts were found to compare"), Rim.Num(), 5))
-	{
-		return false;
-	}
-
-	// TWO FEWER AND NOT FIVE, since 2026-12-30: a dungeon's floors stop at half its starting depth, and five off an
-	// Outpost's 7 to 10 would be stopped there. The stopped case is the last check of this test.
-	Give(*Map, Rim[1], ECataclysmCityUpgradeEffect::DungeonFloorsMore, 5.0f);
-	Give(*Map, Rim[2], ECataclysmCityUpgradeEffect::DungeonFloorsFewer, 2.0f);
-	Give(*Map, Rim[3], ECataclysmCityUpgradeEffect::DungeonFloorsMore, 5.0f);
-	Give(*Map, Rim[3], ECataclysmCityUpgradeEffect::DungeonFloorsFewer, 2.0f);
-
-	// FOUR STREAMS AT THE SAME SEED, so every one of the four dungeons is rolled
-	// from the same two draws and the only difference between them is the
-	// upgrade.
-	FRandomStream A(9001), B(9001), C(9001), D(9001);
-
-	const FCataclysmDungeon Plain =
-		Scheduler->MakeDungeon(0, *Map->Find(Rim[0]), 1, A);
-	const FCataclysmDungeon Deeper =
-		Scheduler->MakeDungeon(1, *Map->Find(Rim[1]), 1, B);
-	const FCataclysmDungeon Shallower =
-		Scheduler->MakeDungeon(2, *Map->Find(Rim[2]), 1, C);
-	const FCataclysmDungeon Both =
-		Scheduler->MakeDungeon(3, *Map->Find(Rim[3]), 1, D);
-
-	// THE CONTROL. If the plain dungeon were already near half its depth,
-	// taking two off would be clamped and nothing below would mean anything.
-	if (!TestTrue(TEXT("the plain dungeon is deep enough to shorten"),
-				  Plain.Floors > 6))
-	{
-		return false;
-	}
-
-	TestEqual(TEXT("five more floors is five more floors"), Deeper.Floors,
-			  Plain.Floors + 5);
-	TestEqual(TEXT("two fewer is two fewer"), Shallower.Floors,
-			  Plain.Floors - 2);
-	TestEqual(TEXT("and holding both gives the difference"), Both.Floors,
-			  Plain.Floors + 3);
-
-	// THE SAME DRAWS FOR BOTH, the jitter among them: two streams that began at
-	// one seed and stand at one seed have drawn equally often.
-	TestEqual(TEXT("both dungeons took the same draws"), B.GetCurrentSeed(),
-			  A.GetCurrentSeed());
-
-	// AND THE TIMER FOLLOWED THE DEPTH. Depth and reward are the same axis, so a
-	// deeper dungeon is worth more and slower to bite. With one jitter, the plain
-	// timer times the growth is the deeper timer, within what rounding each to a
-	// whole day can move: half a day on the deeper one, and half a day times the
-	// growth on the plain one. Until 2026-12-21 a timer kept its fraction and the
-	// ratio was exact.
-	const float PlainBase = UCataclysmDayClock::ResolveDaysFor(Plain.Floors);
-	const float DeeperBase = UCataclysmDayClock::ResolveDaysFor(Deeper.Floors);
-	const float Growth = DeeperBase / PlainBase;
-
-	TestEqual(TEXT("the deeper dungeon's timer grew in step with its depth"),
-			  Deeper.ResolveDays, Plain.ResolveDays * Growth,
-			  0.5f * Growth + 0.5f + 0.001f);
-
-	TestTrue(TEXT("so a deeper dungeon takes longer to bite"),
-			 Deeper.ResolveDays > Plain.ResolveDays);
-	TestTrue(TEXT("and a shallower one bites sooner"),
-			 Shallower.ResolveDays < Plain.ResolveDays);
-
-	// A DUNGEON NEVER HAS FEWER THAN HALF THE FLOORS IT STARTED WITH, ROUNDED UP: the owner, 2026-12-30, "limiting how
-	// many floors you can reduce dungeons to". Until then this was one floor, "to a minimum of 1" in the sheet.
-	Give(*Map, Rim[4], ECataclysmCityUpgradeEffect::DungeonFloorsFewer, 500.0f);
-
-	FRandomStream E(9001);
-	const FCataclysmDungeon Floored =
-		Scheduler->MakeDungeon(4, *Map->Find(Rim[4]), 1, E);
-
-	TestEqual(TEXT("**five hundred fewer floors still leaves half of them, rounded up**"),
-			  Floored.Floors, FMath::DivideAndRoundUp(Plain.Floors, 2));
-	TestTrue(TEXT("which is more than the one floor it left until 2026-12-30"), Floored.Floors > 1);
-
-	// AND THE CITY AND THE TREE TOGETHER STOP AT THE SAME HALF: three from the tree on top of the city's five hundred,
-	// and three from the tree on top of the city's two, which alone would not reach it.
-	Scheduler->FloorsTheTreeAdds = -3;
-	FRandomStream F(9001), G(9001);
-	const FCataclysmDungeon Together = Scheduler->MakeDungeon(5, *Map->Find(Rim[4]), 1, F);
-	const FCataclysmDungeon CityAndTree = Scheduler->MakeDungeon(6, *Map->Find(Rim[2]), 1, G);
-	Scheduler->FloorsTheTreeAdds = 0;
-	TestEqual(TEXT("**the tree's floors on top of the city's take no more**"), Together.Floors, Floored.Floors);
-	TestEqual(TEXT("**two from the city and three from the tree: five fewer, or half, whichever is more**"),
-			  CityAndTree.Floors, FMath::Max(FMath::DivideAndRoundUp(Plain.Floors, 2), Plain.Floors - 5));
-	TestEqual(TEXT("the starting depth is still the roll"), Together.BaseFloors(), Plain.Floors);
-	TestEqual(TEXT("the fewest floors of 5 are 3"), UCataclysmSurgeScheduler::FewestFloorsFor(5), 3);
-	TestEqual(TEXT("of 10, 5"), UCataclysmSurgeScheduler::FewestFloorsFor(10), 5);
-	TestEqual(TEXT("of 51, 26"), UCataclysmSurgeScheduler::FewestFloorsFor(51), 26);
-	TestEqual(TEXT("and of 1, 1"), UCataclysmSurgeScheduler::FewestFloorsFor(1), 1);
-
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSurgeWalkDaysTest,
-	"Cataclysm.Surge.AQuickerDungeonKeepsItsFloorsItsRewardAndItsTimer",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmSurgeWalkDaysTest::RunTest(const FString& Parameters)
-{
-	using namespace CataclysmSurgeTest;
-
-	UCataclysmSurgeScheduler* Scheduler =
-		MakeScheduler(ECataclysmSurgeMode::Static);
-	UCataclysmEmpireMap* Map = MakeMap();
-
-	const TArray<int32> Rim =
-		CitiesAtTier(*Map, ECataclysmCityTier::Outpost, 2);
-
-	if (!TestEqual(TEXT("two Outposts were found to compare"), Rim.Num(), 2))
-	{
-		return false;
-	}
-
-	Give(*Map, Rim[1], ECataclysmCityUpgradeEffect::DungeonWalkDaysFewer, 4.0f);
-
-	FRandomStream A(5150), B(5150);
-
-	const FCataclysmDungeon Plain =
-		Scheduler->MakeDungeon(0, *Map->Find(Rim[0]), 1, A);
-	const FCataclysmDungeon Quicker =
-		Scheduler->MakeDungeon(1, *Map->Find(Rim[1]), 1, B);
-
-	if (!TestTrue(TEXT("the plain dungeon is deep enough to shorten"),
-				  Plain.Floors > 6))
-	{
-		return false;
-	}
-
-	// THE OTHER CONTROL. A Cow Level's walk is doubled and cannot be reduced, so
-	// this seed rolling one would make both dungeons cost the same and every
-	// figure below meaningless. Both are rolled from the same seed and so get the
-	// same sub-type; checking one is checking both. If this ever fails, change
-	// the seed rather than the assertions -- the doubling has its own test.
-	if (!TestTrue(TEXT("the seed did not roll a Cow Level, whose walk is fixed"),
-				  Plain.SubType != ECataclysmDungeonSubType::CowLevel))
-	{
-		return false;
-	}
-
-	// THIS IS THE WHOLE POINT OF THE UPGRADE. It buys time and gives up nothing:
-	// the dungeon is the same depth, so it is worth the same and it bites on the
-	// same schedule. `DungeonFloorsFewer` beside it buys the same speed by giving
-	// up all three, which is what makes them different upgrades rather than one
-	// upgrade written twice.
-	TestEqual(TEXT("the floor count did not move"), Quicker.Floors,
-			  Plain.Floors);
-
-	TestEqual(TEXT("so the resolve timer did not move either"),
-			  Quicker.ResolveDays, Plain.ResolveDays, 0.0001f);
-
-	TestEqual(TEXT("and its bite is unchanged"), Quicker.BiteScale(),
-			  Plain.BiteScale(), 0.0001f);
-
-	// WHAT DID MOVE IS THE TIME TO WALK IT.
-	TestEqual(TEXT("a plain dungeon costs one day a floor"), Plain.WalkDays,
-			  Plain.Floors * UCataclysmDayClock::DaysPerFloor, 0.0001f);
-
-	TestEqual(TEXT("and the upgraded one costs four days fewer"),
-			  Quicker.WalkDays, Plain.WalkDays - 4.0f, 0.0001f);
-
-	// A DUNGEON NEVER COSTS LESS THAN A DAY IN TOTAL, which the sheet states.
-	// One that cost nothing would be free, and the empire layer's whole tension
-	// is that nothing is.
-	Give(*Map, Rim[0], ECataclysmCityUpgradeEffect::DungeonWalkDaysFewer,
-		 500.0f);
-
-	FRandomStream C(5150);
-	const FCataclysmDungeon Floored =
-		Scheduler->MakeDungeon(2, *Map->Find(Rim[0]), 1, C);
-
-	TestEqual(TEXT("five hundred days off still leaves one"), Floored.WalkDays,
-			  1.0f, 0.0001f);
-	TestEqual(TEXT("and it is still as deep as it was"), Floored.Floors,
-			  Plain.Floors);
-
-	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSurgeDungeonCapTest,
@@ -1839,214 +1587,41 @@ bool FCataclysmSurgeCataclysmNoCowLevelTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSurgeCowLevelWalkTest,
-	"Cataclysm.Surge.ACowLevelTakesTwiceAsLongAndCannotBeHurried",
+	"Cataclysm.Surge.ACowLevelTakesTwiceAsLong",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmSurgeCowLevelWalkTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmSurgeTest;
 
-	UCataclysmSurgeScheduler* Scheduler =
-		MakeScheduler(ECataclysmSurgeMode::Static);
-	UCataclysmEmpireMap* Map = MakeMap();
-
-	const TArray<int32> Rim =
-		CitiesAtTier(*Map, ECataclysmCityTier::Outpost, 2);
-
-	if (!TestEqual(TEXT("two Outposts were found to compare"), Rim.Num(), 2))
-	{
-		return false;
-	}
-
-	// ONE OF THEM BOUGHT THE UPGRADE THAT SHORTENS A WALK. On an ordinary
-	// dungeon it takes four days off. On this one it must take nothing off at
-	// all, which is the half of the rule that is easy to lose.
-	Give(*Map, Rim[1], ECataclysmCityUpgradeEffect::DungeonWalkDaysFewer, 4.0f);
-
-	// A SEED THAT ROLLS A COW LEVEL, FOUND BY LOOKING. Cow Level is 7 in 100, so
-	// most seeds do not, and a test that just hoped would be a test of the seed.
-	int32 CowSeed = INDEX_NONE;
-	for (int32 Seed = 1; Seed <= 5000 && CowSeed == INDEX_NONE; ++Seed)
-	{
-		FRandomStream Trial(Seed);
-		const FCataclysmDungeon Candidate =
-			Scheduler->MakeDungeon(0, *Map->Find(Rim[0]), 1, Trial);
-
-		if (Candidate.SubType == ECataclysmDungeonSubType::CowLevel)
-		{
-			CowSeed = Seed;
-		}
-	}
-
-	if (!TestTrue(TEXT("a seed rolling a Cow Level was found"),
-				  CowSeed != INDEX_NONE))
-	{
-		return false;
-	}
-
-	FRandomStream A(CowSeed), B(CowSeed);
-
-	const FCataclysmDungeon Plain =
-		Scheduler->MakeDungeon(0, *Map->Find(Rim[0]), 1, A);
-	const FCataclysmDungeon Hurried =
-		Scheduler->MakeDungeon(1, *Map->Find(Rim[1]), 1, B);
-
-	if (!TestEqual(TEXT("both are Cow Levels"),
-				   static_cast<uint8>(Plain.SubType),
-				   static_cast<uint8>(ECataclysmDungeonSubType::CowLevel)))
-	{
-		return false;
-	}
-
-	TestEqual(TEXT("and the upgraded city rolled one too"),
-			  static_cast<uint8>(Hurried.SubType),
-			  static_cast<uint8>(ECataclysmDungeonSubType::CowLevel));
-
-	// TIME TO COMPLETE IS DOUBLED.
-	TestEqual(TEXT("a Cow Level costs two days a floor"), Plain.WalkDays,
-			  Plain.Floors * UCataclysmDayClock::DaysPerFloor * 2.0f, 0.0001f);
-
-	// AND CANNOT BE REDUCED. The upgrade is worth four days on any other dungeon
-	// this city receives, and nothing here.
-	TestEqual(TEXT("four days off a Cow Level is no days off a Cow Level"),
-			  Hurried.WalkDays, Plain.WalkDays, 0.0001f);
-
-	// WHAT THE DOUBLING DOES NOT TOUCH. Depth and time come apart, so the reward
-	// and the timer are the ones the depth earned. A Cow Level bites on exactly
-	// the day it would have bitten as a plain dungeon.
-	TestEqual(TEXT("its floor count is untouched"), Hurried.Floors,
-			  Plain.Floors);
-
-	// ITS TIMER IS THE ONE ITS DEPTH EARNED, jitter and all, and the doubling is
-	// nowhere in it. Compared against the depth's own figure rather than against
-	// the other dungeon, so a doubling that leaked into the timer would show up
-	// as a ratio of about two rather than one.
-	const float Earned = UCataclysmDayClock::ResolveDaysFor(Plain.Floors);
-
-	// WITHIN HALF A DAY MORE, for the rounding to whole days (2026-12-21).
-	TestTrue(TEXT("the timer is within the jitter of what its depth gives"),
-			 FMath::Abs(Plain.ResolveDays - Earned) <=
-				 Earned * UCataclysmSurgeScheduler::ResolveJitter + 0.5001f);
-
-	TestEqual(TEXT("and the upgraded city's Cow Level has the same timer"),
-			  Hurried.ResolveDays, Plain.ResolveDays, 0.0001f);
-
-	// THE CONTROL FOR THE WHOLE TEST. If the upgrade did nothing to any dungeon,
-	// every figure above would pass while proving nothing about Cow Level. So
-	// the same upgrade on the same city is shown to work on a dungeon that is
-	// not one.
-	int32 PlainSeed = INDEX_NONE;
-	for (int32 Seed = 1; Seed <= 5000 && PlainSeed == INDEX_NONE; ++Seed)
-	{
-		FRandomStream Trial(Seed);
-		const FCataclysmDungeon Candidate =
-			Scheduler->MakeDungeon(0, *Map->Find(Rim[0]), 1, Trial);
-
-		if (Candidate.SubType != ECataclysmDungeonSubType::CowLevel &&
-			Candidate.Floors > 6)
-		{
-			PlainSeed = Seed;
-		}
-	}
-
-	if (!TestTrue(TEXT("a seed rolling something else was found"),
-				  PlainSeed != INDEX_NONE))
-	{
-		return false;
-	}
-
-	FRandomStream C(PlainSeed), D(PlainSeed);
-
-	const FCataclysmDungeon Ordinary =
-		Scheduler->MakeDungeon(2, *Map->Find(Rim[0]), 1, C);
-	const FCataclysmDungeon Shortened =
-		Scheduler->MakeDungeon(3, *Map->Find(Rim[1]), 1, D);
-
-	TestEqual(TEXT("the same upgrade takes four days off a dungeon that is not "
-				   "a Cow Level"),
-			  Shortened.WalkDays, Ordinary.WalkDays - 4.0f, 0.0001f);
-
-	return true;
-}
-
-/**
- * A COW LEVEL'S FLOORS ARE NEVER LOWERED, and floors added still deepen it. The owner, 2026-12-27: "Cow levels aren't
- * supposed to let you reduce the number of floors". Four seeds that roll one, each made five times from the same draws: as
- * it is, with a city that takes 500 floors off, under Tactical Entry, under a tree that takes 2 off, and with a city that
- * adds 5. CONTROL: a dungeon of another sub-type loses floors to each of the first three (to half of them at most, since
- * 2026-12-30).
- */
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSurgeCowLevelFloorsTest,
-	"Cataclysm.Surge.ACowLevelsFloorsAreNeverLoweredAndAddedOnesStillDeepenIt",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmSurgeCowLevelFloorsTest::RunTest(const FString& Parameters)
-{
-	using namespace CataclysmSurgeTest;
-
 	UCataclysmSurgeScheduler* Scheduler = MakeScheduler(ECataclysmSurgeMode::Static);
 	UCataclysmEmpireMap* Map = MakeMap();
-	const TArray<int32> Rim = CitiesAtTier(*Map, ECataclysmCityTier::Outpost, 3);
-	if (!TestEqual(TEXT("set-up: three Outposts"), Rim.Num(), 3))
+	const TArray<int32> Rim = CitiesAtTier(*Map, ECataclysmCityTier::Outpost, 1);
+	if (!TestEqual(TEXT("set-up: an Outpost was found"), Rim.Num(), 1))
 	{
 		return false;
 	}
-	Give(*Map, Rim[1], ECataclysmCityUpgradeEffect::DungeonFloorsFewer, 500.0f);
-	Give(*Map, Rim[2], ECataclysmCityUpgradeEffect::DungeonFloorsMore, 5.0f);
 
-	const auto MadeWith = [&](int32 Seed, int32 CityId, int32 HalveFrom, int32 TreeAdds)
-	{
-		Scheduler->HalveFloorsFrom = HalveFrom;
-		Scheduler->FloorsTheTreeAdds = TreeAdds;
-		FRandomStream Stream(Seed);
-		const FCataclysmDungeon Made = Scheduler->MakeDungeon(0, *Map->Find(CityId), 1, Stream);
-		Scheduler->HalveFloorsFrom = 0;
-		Scheduler->FloorsTheTreeAdds = 0;
-		return Made;
-	};
-
+	// TWO DAYS A FLOOR AND NOT ONE, and nothing else of it is doubled: its floors are an Outpost's and its timer is the one
+	// those floors give. CONTROL: every other dungeon is walked at a day a floor. That nothing makes one quicker is
+	// `Cataclysm.EmpireTreeWalk.TheSharesAreAddedAndTakeHalfAtTheMost`.
 	int32 CowLevels = 0;
 	int32 Others = 0;
-	for (int32 Seed = 1; Seed <= 5000 && (CowLevels < 4 || Others < 4); ++Seed)
+	for (int32 Seed = 1; Seed <= 400; ++Seed)
 	{
-		const FCataclysmDungeon Plain = MadeWith(Seed, Rim[0], 0, 0);
-		const bool bCow = Plain.SubType == ECataclysmDungeonSubType::CowLevel;
-		if (Plain.Floors <= 6 || (bCow ? CowLevels : Others) >= 4)
-		{
-			continue;
-		}
-		const FCataclysmDungeon CityTakes = MadeWith(Seed, Rim[1], 0, 0);
-		const FCataclysmDungeon Halved = MadeWith(Seed, Rim[0], 1, 0);
-		const FCataclysmDungeon TreeTakes = MadeWith(Seed, Rim[0], 0, -2);
-		if (!bCow)
-		{
-			++Others;
-			TestEqual(TEXT("CONTROL: another dungeon in the same city has half its floors, rounded up"), CityTakes.Floors,
-					  FMath::DivideAndRoundUp(Plain.Floors, 2));
-			TestEqual(TEXT("CONTROL: and half its floors under Tactical Entry"), Halved.Floors,
-					  FMath::DivideAndRoundUp(Plain.Floors, 2));
-			TestEqual(TEXT("CONTROL: and two fewer from the tree"), TreeTakes.Floors, Plain.Floors - 2);
-			continue;
-		}
-		++CowLevels;
-		for (const FCataclysmDungeon* Lowered : { &CityTakes, &Halved, &TreeTakes })
-		{
-			TestEqual(FString::Printf(TEXT("**seed %d: the Cow Level keeps its %d floors**"), Seed, Plain.Floors),
-					  Lowered->Floors, Plain.Floors);
-			TestEqual(TEXT("none counted as added or taken"), Lowered->UpgradeFloors, 0);
-			TestEqual(TEXT("and its walk"), Lowered->WalkDays, Plain.WalkDays, 0.0001f);
-			TestEqual(TEXT("and its timer"), Lowered->ResolveDays, Plain.ResolveDays, 0.0001f);
-		}
-		const FCataclysmDungeon CityAdds = MadeWith(Seed, Rim[2], 0, 0);
-		TestEqual(TEXT("a city that adds five floors still deepens it"), CityAdds.Floors, Plain.Floors + 5);
-		TestEqual(TEXT("counted as added"), CityAdds.UpgradeFloors, 5);
-		TestEqual(TEXT("and its walk is two days for each of them"), CityAdds.WalkDays,
-				  CityAdds.Floors * UCataclysmDayClock::DaysPerFloor * 2.0f, 0.0001f);
-		const FCataclysmDungeon HalvedAndDeeper = MadeWith(Seed, Rim[2], 1, 0);
-		TestEqual(TEXT("under Tactical Entry too: its own floors and five"), HalvedAndDeeper.Floors, Plain.Floors + 5);
+		FRandomStream Stream(Seed);
+		const FCataclysmDungeon Made = Scheduler->MakeDungeon(0, *Map->Find(Rim[0]), 1, Stream);
+		const bool bCow = Made.SubType == ECataclysmDungeonSubType::CowLevel;
+		++(bCow ? CowLevels : Others);
+		TestEqual(FString::Printf(TEXT("seed %d: %d floors of a %s"), Seed, Made.Floors,
+								  bCow ? TEXT("**Cow Level at two days each**") : TEXT("dungeon at one day each")),
+				  Made.WalkDays, Made.Floors * UCataclysmDayClock::DaysPerFloor * (bCow ? 2.0f : 1.0f), 0.0001f);
+		const float Earned = UCataclysmDayClock::ResolveDaysFor(Made.Floors);
+		TestTrue(TEXT("the timer is within the jitter of what its depth gives, and half a day for the rounding"),
+				 FMath::Abs(Made.ResolveDays - Earned) <= Earned * UCataclysmSurgeScheduler::ResolveJitter + 0.5001f);
 	}
-	TestEqual(TEXT("set-up: four Cow Levels were made"), CowLevels, 4);
-	TestEqual(TEXT("set-up: and four others"), Others, 4);
+	AddInfo(FString::Printf(TEXT("400 dungeons: %d Cow Levels"), CowLevels));
+	TestTrue(TEXT("set-up: both kinds were made"), CowLevels > 0 && Others > 0);
 	return true;
 }
 
@@ -2770,79 +2345,51 @@ bool FCataclysmSurgeFallenCityTest::RunTest(const FString& Parameters)
 	City.CityId = 4;
 	City.Tier = ECataclysmCityTier::Outpost;
 
-	// A QUIET CITY GETS THE TIER'S MINIMUM. One dungeon standing is far below
-	// the twenty floors the design floors an Outpost at.
+	const auto Made = [&City](int32 Absorbed) { return UCataclysmSurgeScheduler::MakeFallenCityDungeon(9, City, 40, Absorbed); };
+
+	// A QUIET CITY GETS THE TIER'S MINIMUM.
+	const FCataclysmDungeon Quiet = Made(1);
+	TestEqual(TEXT("it is a Fallen City"), Quiet.Type, ECataclysmDungeonType::FallenCity);
+	TestEqual(TEXT("on the city that fell"), Quiet.CityId, 4);
+	TestEqual(TEXT("a quiet Outpost has eight floors"), Quiet.Floors, 8);
+	TestEqual(TEXT("and holds one boss"), Quiet.Bosses, 1);
+	TestEqual(TEXT("it takes no defence"), Quiet.DefenceDamage, 0.0f);
+	TestEqual(TEXT("and no population"), Quiet.PopulationDamage, 0.0f);
+	TestEqual(TEXT("and never resolves"), Quiet.ResolveDays, UCataclysmSurgeScheduler::FallenCityResolveDays);
+	TestEqual(TEXT("and has no sub-type"), Quiet.SubType, ECataclysmDungeonSubType::None);
+
+	// THE BOSSES FOLLOW WHAT WAS ABSORBED RATHER THAN THE FLOORS, AND THERE ARE FIVE AT THE MOST, since 2027-01-01, when
+	// three times as many dungeons stand on a city.
+	TestEqual(TEXT("three dungeons: still eight floors"), Made(3).Floors, 8);
+	TestEqual(TEXT("and three bosses"), Made(3).Bosses, 3);
+	TestEqual(TEXT("nine dungeons: nine floors"), Made(9).Floors, 9);
+	TestEqual(TEXT("**and five bosses**"), Made(9).Bosses, 5);
+	TestEqual(TEXT("**twenty-five dungeons: ten floors**"), Made(25).Floors, 10);
+	TestEqual(TEXT("and five bosses"), Made(25).Bosses, 5);
+
+	// EVERY RING'S OWN FEWEST AND MOST.
+	struct FRing
 	{
-		const FCataclysmDungeon Made =
-			UCataclysmSurgeScheduler::MakeFallenCityDungeon(9, City, 40, 1);
-
-		TestEqual(TEXT("it is a Fallen City"), Made.Type,
-				  ECataclysmDungeonType::FallenCity);
-		TestEqual(TEXT("on the city that fell"), Made.CityId, 4);
-		TestEqual(TEXT("a quiet Outpost floors at twenty"), Made.Floors, 20);
-		TestEqual(TEXT("and holds one boss"), Made.Bosses, 1);
-		TestEqual(TEXT("it takes no defence"), Made.DefenceDamage, 0.0f);
-		TestEqual(TEXT("and no population"), Made.PopulationDamage, 0.0f);
-		TestEqual(TEXT("and never resolves"), Made.ResolveDays,
-				  UCataclysmSurgeScheduler::FallenCityResolveDays);
-		TestEqual(TEXT("and has no sub-type"), Made.SubType,
-				  ECataclysmDungeonSubType::None);
-	}
-
-	// A BESIEGED ONE IS DEEPER THAN THE MINIMUM, AND THE BOSSES FOLLOW THE
-	// SIEGE RATHER THAN THE FLOORS. Twenty-five dungeons standing makes a
-	// twenty-five floor dungeon with twenty-five bosses in it; twenty-one makes
-	// a twenty-one floor one. The two numbers are the same count here and are
-	// NOT the same rule -- at three dungeons the floors are twenty and the
-	// bosses are three.
-	{
-		const FCataclysmDungeon Deep =
-			UCataclysmSurgeScheduler::MakeFallenCityDungeon(9, City, 40, 25);
-
-		TestEqual(TEXT("a besieged Outpost is as deep as its siege"),
-				  Deep.Floors, 25);
-		TestEqual(TEXT("and holds one boss each"), Deep.Bosses, 25);
-	}
-
-	{
-		const FCataclysmDungeon Few =
-			UCataclysmSurgeScheduler::MakeFallenCityDungeon(9, City, 40, 3);
-
-		TestEqual(TEXT("three dungeons still floor the depth at twenty"),
-				  Few.Floors, 20);
-		TestEqual(TEXT("but the bosses are the three, not the twenty"),
-				  Few.Bosses, 3);
-	}
-
-	// EVERY TIER FLOORS AT ITS OWN MINIMUM, which is the spec's shallow end and
-	// the design's 20/40/60.
-	for (const TPair<ECataclysmCityTier, int32>& Pair :
-			TMap<ECataclysmCityTier, int32>{
-				{ ECataclysmCityTier::Outpost, 20 },
-				{ ECataclysmCityTier::Bulwark, 40 },
-				{ ECataclysmCityTier::Sanctuary, 60 } })
+		ECataclysmCityTier Tier;
+		int32 Least;
+		int32 Most;
+	};
+	for (const FRing& Ring : { FRing{ECataclysmCityTier::Outpost, 8, 10}, FRing{ECataclysmCityTier::Bulwark, 12, 15},
+							   FRing{ECataclysmCityTier::Sanctuary, 16, 20} })
 	{
 		FCataclysmCity Host;
 		Host.CityId = 1;
-		Host.Tier = Pair.Key;
-
-		const FCataclysmDungeon Made =
-			UCataclysmSurgeScheduler::MakeFallenCityDungeon(1, Host, 0, 1);
-
-		TestEqual(TEXT("the tier's minimum is the design's"), Made.Floors,
-				  Pair.Value);
+		Host.Tier = Ring.Tier;
+		const FString Name = UCataclysmEmpireMap::TierName(Ring.Tier);
+		TestEqual(*(Name + TEXT(": the fewest floors")), UCataclysmSurgeScheduler::MakeFallenCityDungeon(1, Host, 0, 1).Floors,
+				  Ring.Least);
+		TestEqual(*(Name + TEXT(": the most")), UCataclysmSurgeScheduler::MakeFallenCityDungeon(1, Host, 0, 60).Floors,
+				  Ring.Most);
 	}
 
-	// AND A COUNT OF ZERO STILL LEAVES A DUNGEON WITH A BOSS IN IT. It should
-	// not arise -- a city falls because a dungeon standing on it resolved -- but
-	// a floorless, bossless dungeon would be worse than the floor of one.
-	{
-		const FCataclysmDungeon None =
-			UCataclysmSurgeScheduler::MakeFallenCityDungeon(9, City, 40, 0);
-
-		TestEqual(TEXT("no siege still floors at twenty"), None.Floors, 20);
-		TestEqual(TEXT("and still holds one boss"), None.Bosses, 1);
-	}
+	// AND A COUNT OF ZERO STILL LEAVES A DUNGEON WITH A BOSS IN IT: a city whose own Quest dungeon felled it absorbs none.
+	TestEqual(TEXT("nothing absorbed: eight floors"), Made(0).Floors, 8);
+	TestEqual(TEXT("and one boss"), Made(0).Bosses, 1);
 
 	return true;
 }
@@ -2962,25 +2509,11 @@ bool FCataclysmSurgeQuestDungeonTest::RunTest(const FString& Parameters)
 		const FCataclysmDungeonSpec Basic =
 			UCataclysmSurgeScheduler::SpecFor(ECataclysmDungeonType::Basic, Tier);
 
-		// A QUEST DUNGEON IS THE DEEPER OF THE TWO AT BOTH ENDS, at every tier,
-		// which is what the depth check below is really reading.
-		//
-		// **DEPTH ALONE CANNOT TELL THE KINDS APART EVERYWHERE, AND THIS TEST
-		// WAS WRITTEN AS THOUGH IT COULD.** The first version of it asserted
-		// that a Quest dungeon starts deeper than a Basic one ENDS, and that is
-		// false at a Sanctuary: Quest is 30 to 50 there and Basic is 25 to 40,
-		// so the two overlap between 30 and 40. The claim holds at an Outpost
-		// (20-30 against 5-10 since #2749) and a Bulwark (30-45 against 15-25) and nowhere
-		// else. That is why the assertions inside the loop read the KIND and the
-		// TIMER as well as the depth: at a Sanctuary the depth is not on its own
-		// evidence of anything.
-		if (!TestTrue(FString::Printf(
-				TEXT("a %s Quest dungeon is deeper at both ends than a Basic "
-					 "one (%d-%d against %d-%d)"),
-				*UCataclysmEmpireMap::TierName(Tier), Quest.LeastFloors,
-				Quest.MostFloors, Basic.LeastFloors, Basic.MostFloors),
-				Quest.LeastFloors > Basic.LeastFloors
-				&& Quest.MostFloors > Basic.MostFloors))
+		// IN FLOORS OF TWO WAVES EACH: it is Death's Horde. At a Sanctuary its 13 to 15 lie inside an ordinary dungeon's 11
+		// to 15, so the depth alone does not tell the kinds apart and the checks below read the kind as well.
+		if (!TestTrue(FString::Printf(TEXT("a %s Quest dungeon, %d to %d floors, has a row of its own"),
+									  *UCataclysmEmpireMap::TierName(Tier), Quest.LeastFloors, Quest.MostFloors),
+					  Quest.LeastFloors > Basic.LeastFloors && Quest.MostFloors >= Basic.MostFloors))
 		{
 			return false;
 		}
@@ -3366,6 +2899,14 @@ bool FCataclysmSurgeQuestCampaignTest::RunTest(const FString& Parameters)
 					{
 						TestEqual(TEXT("a landed Hollow is four floors"), Dungeon.Floors,
 								  UCataclysmSurgeScheduler::HollowFloors);
+						continue;
+					}
+
+					// AND WAR'S SIEGE IS EIGHT, since 2027-01-01.
+					if (Dungeon.IsTheSiege())
+					{
+						TestEqual(TEXT("a landed siege is eight floors"), Dungeon.Floors,
+								  UCataclysmSurgeScheduler::SiegeFloors);
 						continue;
 					}
 
@@ -4366,133 +3907,6 @@ bool FCataclysmSurgeRefugeNowhereTest::RunTest(const FString& Parameters)
 }
 
 // ---------------------------------------------------------------------------
-// Investment does not change the size of a dungeon's hit
-// ---------------------------------------------------------------------------
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSurgeFloorUpgradeHitTest,
-	"Cataclysm.Surge.AFloorUpgradeDoesNotChangeWhatADungeonTakes",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmSurgeFloorUpgradeHitTest::RunTest(const FString& Parameters)
-{
-	using namespace CataclysmSurgeTest;
-
-	// THE RULE. A dungeon's hit is sized by the floors it was rolled with. The
-	// two city upgrades that add and remove floors move the depth, the walk
-	// and the resolve timer, and neither changes what the dungeon takes.
-	// Rulings of 2026-10-13, `docs/DECISIONS.md`.
-	//
-	// HEADLESS: a scheduler and a map, no world and no actor.
-	UCataclysmSurgeScheduler* Scheduler =
-		MakeScheduler(ECataclysmSurgeMode::Static);
-	UCataclysmEmpireMap* Map = MakeMap();
-
-	const TArray<int32> Rim =
-		CitiesAtTier(*Map, ECataclysmCityTier::Outpost, 5);
-
-	if (!TestEqual(TEXT("set-up: five Outposts were found to compare"),
-				   Rim.Num(), 5))
-	{
-		return false;
-	}
-
-	// THE FOUR COMBINATIONS, AND A FIFTH THAT THE CLAMP AT HALF THE STARTING
-	// DEPTH STOPS SHORT: none, deeper by five, shallower by two, both (five more
-	// and two fewer), and five hundred fewer. Shallower by five until 2026-12-30,
-	// which that clamp would now stop on an Outpost's 7 to 10 floors.
-	Give(*Map, Rim[1], ECataclysmCityUpgradeEffect::DungeonFloorsMore, 5.0f);
-	Give(*Map, Rim[2], ECataclysmCityUpgradeEffect::DungeonFloorsFewer, 2.0f);
-	Give(*Map, Rim[3], ECataclysmCityUpgradeEffect::DungeonFloorsMore, 5.0f);
-	Give(*Map, Rim[3], ECataclysmCityUpgradeEffect::DungeonFloorsFewer, 2.0f);
-	Give(*Map, Rim[4], ECataclysmCityUpgradeEffect::DungeonFloorsFewer, 500.0f);
-
-	// FIVE STREAMS AT ONE SEED, so every dungeon is rolled from the same draws
-	// and the only difference between them is the upgrade.
-	FRandomStream A(9001), B(9001), C(9001), D(9001), E(9001);
-
-	const FCataclysmDungeon Plain =
-		Scheduler->MakeDungeon(0, *Map->Find(Rim[0]), 1, A);
-	const FCataclysmDungeon Deeper =
-		Scheduler->MakeDungeon(1, *Map->Find(Rim[1]), 1, B);
-	const FCataclysmDungeon Shallower =
-		Scheduler->MakeDungeon(2, *Map->Find(Rim[2]), 1, C);
-	const FCataclysmDungeon Both =
-		Scheduler->MakeDungeon(3, *Map->Find(Rim[3]), 1, D);
-	const FCataclysmDungeon Floored =
-		Scheduler->MakeDungeon(4, *Map->Find(Rim[4]), 1, E);
-
-	// SET-UP. Near half its depth, taking two off would be clamped and the
-	// "shallower" case would be the clamped case twice.
-	if (!TestTrue(TEXT("set-up: the plain dungeon is deep enough to shorten"),
-				  Plain.Floors > 6))
-	{
-		return false;
-	}
-
-	// SET-UP: THE PLAIN DUNGEON HAS A HIT TO COMPARE WITH. Its scale is its
-	// rolled floors over the midpoint of its own row, read from the table. A
-	// scale of nought on all five would pass every equality below.
-	const FCataclysmDungeonSpec Row =
-		UCataclysmSurgeScheduler::SpecFor(Plain.Type, Plain.CityTier);
-	const float Midpoint = (Row.LeastFloors + Row.MostFloors) / 2.0f;
-
-	if (!TestTrue(TEXT("set-up: the plain dungeon's row has a floor range and "
-					   "takes defence"),
-				  Midpoint > 0.0f && Plain.DefenceDamage > 0.0f))
-	{
-		return false;
-	}
-
-	TestEqual(TEXT("the plain dungeon's scale is its floors over its row's "
-				   "midpoint"),
-			  Plain.BiteScale(), Plain.Floors / Midpoint, 0.0001f);
-	TestEqual(TEXT("and no upgrade moved its floors"), Plain.UpgradeFloors, 0);
-
-	// THE CONTROL: THE UPGRADES DID MOVE THE DEPTH, THE WALK AND THE TIMER. An
-	// upgrade that did nothing at all would leave the hit alone too.
-	TestEqual(TEXT("CONTROL: the deeper dungeon has five more floors"),
-			  Deeper.Floors, Plain.Floors + 5);
-	TestEqual(TEXT("CONTROL: the shallower one has two fewer"),
-			  Shallower.Floors, Plain.Floors - 2);
-	TestEqual(TEXT("CONTROL: the one holding both has three more"),
-			  Both.Floors, Plain.Floors + 3);
-	TestEqual(TEXT("CONTROL: five hundred fewer leaves half the floors, rounded up"),
-			  Floored.Floors, FMath::DivideAndRoundUp(Plain.Floors, 2));
-
-	TestTrue(TEXT("CONTROL: the deeper dungeon takes longer to walk"),
-			 Deeper.WalkDays > Plain.WalkDays);
-	TestTrue(TEXT("CONTROL: the shallower one takes less"),
-			 Shallower.WalkDays < Plain.WalkDays);
-	TestTrue(TEXT("CONTROL: the deeper dungeon's timer is longer"),
-			 Deeper.ResolveDays > Plain.ResolveDays);
-	TestTrue(TEXT("CONTROL: the shallower one's is shorter"),
-			 Shallower.ResolveDays < Plain.ResolveDays);
-
-	// WHAT EACH DUNGEON STORES: the floors the upgrades moved, after the clamp.
-	TestEqual(TEXT("the deeper dungeon stores five floors added"),
-			  Deeper.UpgradeFloors, 5);
-	TestEqual(TEXT("the shallower one stores two removed"),
-			  Shallower.UpgradeFloors, -2);
-	TestEqual(TEXT("the one holding both stores three added"),
-			  Both.UpgradeFloors, 3);
-	TestEqual(TEXT("the clamped one stores what was removed and not five "
-				   "hundred"),
-			  Floored.UpgradeFloors, FMath::DivideAndRoundUp(Plain.Floors, 2) - Plain.Floors);
-
-	// AND THE HIT IS THE PLAIN DUNGEON'S, FOR EVERY ONE OF THEM.
-	TestEqual(TEXT("the deeper dungeon hits at the plain one's scale"),
-			  Deeper.BiteScale(), Plain.BiteScale(), 0.0001f);
-	TestEqual(TEXT("the shallower one hits at the plain one's scale"),
-			  Shallower.BiteScale(), Plain.BiteScale(), 0.0001f);
-	TestEqual(TEXT("the one holding both hits at the plain one's scale"),
-			  Both.BiteScale(), Plain.BiteScale(), 0.0001f);
-	TestEqual(TEXT("the dungeon cut to half hits at the plain one's scale"),
-			  Floored.BiteScale(), Plain.BiteScale(), 0.0001f);
-
-	return true;
-}
-
-// ---------------------------------------------------------------------------
 // Each Cataclysm's Quest dungeons are one sub-type -- 2026-10-21
 // ---------------------------------------------------------------------------
 
@@ -4669,10 +4083,11 @@ bool FCataclysmSurgeQuestSubTypeStreamTest::RunTest(const FString& Parameters)
 			else
 			{
 				TestEqual(TEXT("on the same city"), B.CityId, A.CityId);
-				// A HOLLOW KEEPS ITS CITY AND HAS FOUR FLOORS WITH THEIR TIMER, since 2026-12-23.
+				// A HOLLOW KEEPS ITS CITY AND HAS FOUR FLOORS WITH THEIR TIMER, since 2026-12-23, and War's siege eight.
 				TestEqual(TEXT("at the same depth"), B.Floors,
-						  B.IsHollow() ? UCataclysmSurgeScheduler::HollowFloors : A.Floors);
-				if (!B.IsHollow())
+						  B.IsHollow() ? UCataclysmSurgeScheduler::HollowFloors
+						  : B.IsTheSiege() ? UCataclysmSurgeScheduler::SiegeFloors : A.Floors);
+				if (!B.IsHollow() && !B.IsTheSiege())
 				{
 					TestEqual(TEXT("with the same timer"), B.ResolveDays, A.ResolveDays);
 				}
@@ -4957,14 +4372,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSurgeVoidStacksByThirdTest,
 
 bool FCataclysmSurgeVoidStacksByThirdTest::RunTest(const FString& Parameters)
 {
-	auto StacksAt = [](ECataclysmCityTier Tier, int32 Floors, int32 UpgradeFloors)
+	auto StacksAt = [](ECataclysmCityTier Tier, int32 Floors)
 	{
 		FCataclysmDungeon Dungeon;
 		Dungeon.Type = ECataclysmDungeonType::Basic;
 		Dungeon.Cataclysm = ECataclysmType::Void;
 		Dungeon.CityTier = Tier;
 		Dungeon.Floors = Floors;
-		Dungeon.UpgradeFloors = UpgradeFloors;
 		return Dungeon.VoidStacksItAdds();
 	};
 
@@ -4975,11 +4389,10 @@ bool FCataclysmSurgeVoidStacksByThirdTest::RunTest(const FString& Parameters)
 	const FCataclysmDungeonSpec Bulwark = UCataclysmSurgeScheduler::SpecFor(
 		ECataclysmDungeonType::Basic, ECataclysmCityTier::Bulwark);
 
-	// THE OUTPOST ROW IS 5 TO 10 SINCE ISSUE #2749 (B9); it was 8 to 15, and every Outpost line below was worked again.
-	if (!TestEqual(TEXT("set-up: an ordinary Outpost dungeon is 5 floors at least"), Outpost.LeastFloors, 5)
-		|| !TestEqual(TEXT("set-up: and 10 at most"), Outpost.MostFloors, 10)
-		|| !TestEqual(TEXT("set-up: an ordinary Bulwark dungeon is 15 at least"), Bulwark.LeastFloors, 15)
-		|| !TestEqual(TEXT("set-up: and 25 at most"), Bulwark.MostFloors, 25))
+	if (!TestEqual(TEXT("set-up: an ordinary Outpost dungeon is 3 floors at least"), Outpost.LeastFloors, 3)
+		|| !TestEqual(TEXT("set-up: and 5 at most"), Outpost.MostFloors, 5)
+		|| !TestEqual(TEXT("set-up: an ordinary Bulwark dungeon is 6 at least"), Bulwark.LeastFloors, 6)
+		|| !TestEqual(TEXT("set-up: and 10 at most"), Bulwark.MostFloors, 10))
 	{
 		return false;
 	}
@@ -4995,39 +4408,23 @@ bool FCataclysmSurgeVoidStacksByThirdTest::RunTest(const FString& Parameters)
 	// `1 + clamp(int(3 x (natural - least) / (most - least)), 0, 2)`, worked
 	// out by hand for each line.
 	const FCase Cases[] = {
-		{ ECataclysmCityTier::Outpost, 5, 1, TEXT("the shallowest Outpost dungeon, 5 floors") },
-		{ ECataclysmCityTier::Outpost, 6, 1, TEXT("6 floors, the top of the first third (3 / 5 is 0)") },
-		{ ECataclysmCityTier::Outpost, 7, 2, TEXT("7 floors, the start of the second (6 / 5 is 1)") },
-		{ ECataclysmCityTier::Outpost, 8, 2, TEXT("8 floors, the top of the second (9 / 5 is 1)") },
-		{ ECataclysmCityTier::Outpost, 9, 3, TEXT("9 floors, the start of the third (12 / 5 is 2)") },
-		{ ECataclysmCityTier::Outpost, 10, 3, TEXT("the deepest Outpost dungeon, 10 floors (15 / 5 is 3, held at 2)") },
-		{ ECataclysmCityTier::Outpost, 3, 1, TEXT("3 floors, below the row, held at the first") },
+		{ ECataclysmCityTier::Outpost, 3, 1, TEXT("the shallowest Outpost dungeon, 3 floors") },
+		{ ECataclysmCityTier::Outpost, 4, 2, TEXT("4 floors, the middle (3 / 2 is 1)") },
+		{ ECataclysmCityTier::Outpost, 5, 3, TEXT("the deepest Outpost dungeon, 5 floors (6 / 2 is 3, held at 2)") },
+		{ ECataclysmCityTier::Outpost, 2, 1, TEXT("2 floors, below the row, held at the first") },
 		{ ECataclysmCityTier::Outpost, 30, 3, TEXT("30 floors, above the row, held at the third") },
-		{ ECataclysmCityTier::Bulwark, 15, 1, TEXT("the shallowest Bulwark dungeon, 15 floors") },
-		{ ECataclysmCityTier::Bulwark, 18, 1, TEXT("18 floors, the top of the first third (9 / 10 is 0)") },
-		{ ECataclysmCityTier::Bulwark, 19, 2, TEXT("19 floors, the start of the second (12 / 10 is 1)") },
-		{ ECataclysmCityTier::Bulwark, 21, 2, TEXT("21 floors, the top of the second (18 / 10 is 1)") },
-		{ ECataclysmCityTier::Bulwark, 22, 3, TEXT("22 floors, the start of the third (21 / 10 is 2)") },
-		{ ECataclysmCityTier::Bulwark, 25, 3, TEXT("the deepest Bulwark dungeon, 25 floors") },
+		{ ECataclysmCityTier::Bulwark, 6, 1, TEXT("the shallowest Bulwark dungeon, 6 floors") },
+		{ ECataclysmCityTier::Bulwark, 7, 1, TEXT("7 floors, the top of the first third (3 / 4 is 0)") },
+		{ ECataclysmCityTier::Bulwark, 8, 2, TEXT("8 floors, the second (6 / 4 is 1)") },
+		{ ECataclysmCityTier::Bulwark, 9, 3, TEXT("9 floors, the start of the third (9 / 4 is 2)") },
+		{ ECataclysmCityTier::Bulwark, 10, 3, TEXT("the deepest Bulwark dungeon, 10 floors") },
 	};
 
 	for (const FCase& Case : Cases)
 	{
 		TestEqual(FString::Printf(TEXT("%s adds %d"), Case.What, Case.Expected),
-				  StacksAt(Case.Tier, Case.Floors, 0), Case.Expected);
+				  StacksAt(Case.Tier, Case.Floors), Case.Expected);
 	}
-
-	// A CITY'S FLOOR UPGRADES MOVE NO STACKS. Each line has a control: the same
-	// floors with no upgrade counted come out in another third, so the upgrade
-	// floors really are what is left out.
-	TestEqual(TEXT("11 floors of which an upgrade added 5 are 6 natural and add 1"),
-			  StacksAt(ECataclysmCityTier::Outpost, 11, 5), 1);
-	TestEqual(TEXT("CONTROL: 11 floors all natural add 3"),
-			  StacksAt(ECataclysmCityTier::Outpost, 11, 0), 3);
-	TestEqual(TEXT("5 floors after an upgrade took 5 are 10 natural and add 3"),
-			  StacksAt(ECataclysmCityTier::Outpost, 5, -5), 3);
-	TestEqual(TEXT("CONTROL: 5 floors all natural add 1"),
-			  StacksAt(ECataclysmCityTier::Outpost, 5, 0), 1);
 
 	return true;
 }
@@ -5115,6 +4512,13 @@ bool FCataclysmSurgeVoidWeightTest::RunTest(const FString& Parameters)
  * fill and leave the candidates part way through, which is where a total
  * worked out afresh could part from the running one.
  *
+ * ONE DIFFERENCE IS THE RULE AND NOT THE STREAM. A city holds one Siege, and a
+ * Quest dungeon nobody sends rolls its sub-type where the Void's is a Hollow. So
+ * where nobody's Quest dungeon came out a Siege, the next ordinary dungeon on
+ * that city whose draw is a Siege is one in the Void's wave, and in nobody's
+ * that same draw is read into the other sub-types. With 24 dungeons on twelve
+ * cities, since 2027-01-01, that happens in these sixty seeds.
+ *
  * WHAT WOULD BREAK IT: a Void slot summing its own total when no city carries
  * a stack, or a sender drawn from the wave's stream rather than its own.
  */
@@ -5130,6 +4534,7 @@ bool FCataclysmSurgeVoidWaveWithoutStacksTest::RunTest(const FString& Parameters
 	UCataclysmEmpireMap* Map = MakeMap();
 
 	int32 Compared = 0;
+	int32 SiegesReadAgain = 0;
 
 	for (int32 Seed = 1; Seed <= 60; ++Seed)
 	{
@@ -5160,6 +4565,9 @@ bool FCataclysmSurgeVoidWaveWithoutStacksTest::RunTest(const FString& Parameters
 		TestEqual(FString::Printf(TEXT("seed %d: the Void was asked once per dungeon"), Seed),
 				  VoidAsked, With.Num());
 
+		// THE CITIES WHOSE ONE SIEGE IS A QUEST DUNGEON NOBODY SENT, while the Void's wave has put none there.
+		TSet<int32> HeldByAQuestSiege;
+
 		for (int32 Index = 0; Index < With.Num(); ++Index)
 		{
 			const FCataclysmDungeon& A = Without[Index];
@@ -5178,13 +4586,26 @@ bool FCataclysmSurgeVoidWaveWithoutStacksTest::RunTest(const FString& Parameters
 				TestEqual(TEXT("a Quest dungeon the Void sends is a Hollow"),
 						  static_cast<int32>(B.SubType),
 						  static_cast<int32>(ECataclysmDungeonSubType::Hollow));
+				if (A.SubType == ECataclysmDungeonSubType::Siege)
+				{
+					HeldByAQuestSiege.Add(A.CityId);
+				}
 			}
 			else
 			{
 				TestEqual(TEXT("at the same depth"), B.Floors, A.Floors);
 				TestEqual(TEXT("with the same timer"), B.ResolveDays, A.ResolveDays);
-				TestEqual(TEXT("and the same sub-type"),
-						  static_cast<int32>(B.SubType), static_cast<int32>(A.SubType));
+				if (B.SubType == ECataclysmDungeonSubType::Siege && HeldByAQuestSiege.Remove(B.CityId) > 0)
+				{
+					TestNotEqual(TEXT("a city whose one Siege is a Quest dungeon gets no second"),
+								 static_cast<int32>(A.SubType), static_cast<int32>(ECataclysmDungeonSubType::Siege));
+					++SiegesReadAgain;
+				}
+				else
+				{
+					TestEqual(TEXT("and the same sub-type"),
+							  static_cast<int32>(B.SubType), static_cast<int32>(A.SubType));
+				}
 			}
 			TestEqual(TEXT("each Void dungeon carries the Void"),
 					  static_cast<int32>(B.Cataclysm), static_cast<int32>(ECataclysmType::Void));
@@ -5228,8 +4649,9 @@ bool FCataclysmSurgeVoidWaveWithoutStacksTest::RunTest(const FString& Parameters
 		Filled += With.Num() == 24 ? 1 : 0;
 	}
 
-	AddInfo(FString::Printf(TEXT("%d dungeons compared; %d of 30 capped waves filled every city"),
-							Compared, Filled));
+	AddInfo(FString::Printf(TEXT("%d dungeons compared, %d of them on a city a Quest Siege held; %d of 30 capped "
+								 "waves filled every city"),
+							Compared, SiegesReadAgain, Filled));
 
 	// THE CONTROLS. Something was compared, and the capped waves really did fill
 	// their cities, which is the case the second half is there for.
@@ -5352,7 +4774,7 @@ bool FCataclysmSurgeVoidPullTest::RunTest(const FString& Parameters)
 // answers, worked out by hand.
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSurgeVoidQuestIsHollowTest,
-	"Cataclysm.Surge.TheVoidsQuestDungeonIsAHollowOfFourFloorsWhateverTheUpgradesAdd",
+	"Cataclysm.Surge.TheVoidsQuestDungeonIsAHollowOfFourFloorsInEveryRing",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmSurgeVoidQuestIsHollowTest::RunTest(const FString& Parameters)
@@ -5363,16 +4785,13 @@ bool FCataclysmSurgeVoidQuestIsHollowTest::RunTest(const FString& Parameters)
 		MakeScheduler(ECataclysmSurgeMode::Static);
 	UCataclysmEmpireMap* Map = MakeMap();
 
-	// TWO OUTPOSTS, ONE OF WHICH MAKES ITS DUNGEONS FIVE FLOORS DEEPER, so the
-	// upgrade is seen to add none to a Hollow. A second one makes dungeons
-	// quicker to walk, which a Hollow's walk does follow.
-	const TArray<int32> Rim = CitiesAtTier(*Map, ECataclysmCityTier::Outpost, 2);
-	if (!TestEqual(TEXT("set-up: two Outposts were found"), Rim.Num(), 2))
+	// AN OUTPOST AND A SANCTUARY, whose other dungeons have depths of their own.
+	TArray<int32> Rim = CitiesAtTier(*Map, ECataclysmCityTier::Outpost, 1);
+	Rim.Append(CitiesAtTier(*Map, ECataclysmCityTier::Sanctuary, 1));
+	if (!TestEqual(TEXT("set-up: one city of each was found"), Rim.Num(), 2))
 	{
 		return false;
 	}
-
-	Give(*Map, Rim[1], ECataclysmCityUpgradeEffect::DungeonFloorsMore, 5.0f);
 
 	const float Four = UCataclysmDayClock::ResolveDaysFor(UCataclysmSurgeScheduler::HollowFloors);
 	const float Jitter = UCataclysmSurgeScheduler::ResolveJitter;
@@ -5413,9 +4832,7 @@ bool FCataclysmSurgeVoidQuestIsHollowTest::RunTest(const FString& Parameters)
 								  static_cast<int32>(ECataclysmDungeonSubType::Hollow));
 						TestTrue(TEXT("and answers that it is one"), Made.IsHollow());
 						TestEqual(TEXT("**it has four floors**"), Made.Floors, 4);
-						TestEqual(TEXT("none of them from the city's upgrade"), Made.UpgradeFloors, 0);
-						TestEqual(TEXT("CONTROL: which gives nobody's its five"),
-								  Nobody.UpgradeFloors, CityId == Rim[1] ? 5 : 0);
+						TestTrue(TEXT("CONTROL: nobody's Quest dungeon has more"), Nobody.Floors >= 10);
 						TestEqual(TEXT("a walk of four days"), Made.WalkDays, 4.0f, 0.001f);
 						TestTrue(TEXT("and the timer of four floors"),
 								 Made.ResolveDays >= UCataclysmDayClock::WholeDays(Four * (1.0f - Jitter))
@@ -5436,6 +4853,76 @@ bool FCataclysmSurgeVoidQuestIsHollowTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("forty Hollows were made"), Hollows, 40);
 	TestEqual(TEXT("CONTROL: and six hundred and eighty other dungeons"), Others, 680);
 
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSurgeWarsQuestIsTheSiegeTest,
+	"Cataclysm.Surge.WarsQuestDungeonIsASiegeOfEightFloors",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * War's Quest dungeon over twenty seeds, on two cities: a Siege on the battlefield of eight floors, a walk of eight days and the
+ * timer of eight floors, made with the draws nobody's takes. CONTROL: War's ordinary dungeons and the Quest dungeons of the others are not it. 2027-01-01.
+ */
+bool FCataclysmSurgeWarsQuestIsTheSiegeTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmSurgeTest;
+
+	UCataclysmSurgeScheduler* Scheduler = MakeScheduler(ECataclysmSurgeMode::Static);
+	UCataclysmEmpireMap* Map = MakeMap();
+	const TArray<int32> Rim = CitiesAtTier(*Map, ECataclysmCityTier::Outpost, 2);
+	if (!TestEqual(TEXT("set-up: two Outposts were found"), Rim.Num(), 2))
+	{
+		return false;
+	}
+	const float Eight = UCataclysmDayClock::ResolveDaysFor(8);
+	const float Jitter = UCataclysmSurgeScheduler::ResolveJitter;
+	int32 Sieges = 0;
+	int32 NotIt = 0;
+	for (int32 Seed = 1; Seed <= 20; ++Seed)
+	{
+		for (const int32 CityId : Rim)
+		{
+			const FCataclysmCity& City = *Map->Find(CityId);
+			FRandomStream Plain(Seed);
+			Scheduler->MakeDungeon(0, City, 1, Plain, true, ECataclysmDungeonType::Quest, ECataclysmType::None);
+			for (const ECataclysmType Sender : UCataclysmRoster::All())
+			{
+				for (const ECataclysmDungeonType Kind : {ECataclysmDungeonType::Basic, ECataclysmDungeonType::Quest})
+				{
+					FRandomStream Stream(Seed);
+					FCataclysmDungeon Made = Scheduler->MakeDungeon(0, City, 1, Stream, true, Kind, Sender);
+					// WHO SENT IT IS WRITTEN ON IT BY THE WAVE, after this function has made it (`RollWave`).
+					Made.Cataclysm = Sender;
+					if (Kind != ECataclysmDungeonType::Quest || Sender != ECataclysmType::War)
+					{
+						++NotIt;
+						TestFalse(TEXT("CONTROL: and none of these is the siege"), Made.IsTheSiege());
+						continue;
+					}
+					++Sieges;
+					TestTrue(TEXT("War's Quest dungeon is the siege"), Made.IsTheSiege());
+					TestTrue(TEXT("and a Siege by its sub-type"), Made.SubType == ECataclysmDungeonSubType::Siege);
+					TestTrue(TEXT("on the battlefield"), Made.Place == ECataclysmDungeonPlace::WarField);
+					TestEqual(TEXT("**it has eight floors**"), Made.Floors, 8);
+					TestEqual(TEXT("a walk of eight days"), Made.WalkDays, 8.0f, 0.001f);
+					TestTrue(TEXT("and the timer of eight floors"),
+							 Made.ResolveDays >= UCataclysmDayClock::WholeDays(Eight * (1.0f - Jitter))
+							 && Made.ResolveDays <= UCataclysmDayClock::WholeDays(Eight * (1.0f + Jitter)));
+					TestEqual(TEXT("and it took the draws nobody's Quest dungeon takes"), Stream.GetCurrentSeed(), Plain.GetCurrentSeed());
+				}
+			}
+		}
+	}
+	TestEqual(TEXT("forty sieges were made"), Sieges, 40);
+	TestTrue(TEXT("CONTROL: and others"), NotIt >= 600);
+
+	TArray<FString> Parts;
+	for (int32 Floor = 0; Floor <= 9; ++Floor)
+	{
+		Parts.Add(FString::FromInt(static_cast<int32>(UCataclysmSurgeScheduler::SiegePartOfFloor(Floor))));
+	}
+	TestEqual(TEXT("**three floors of the army, four of the weapons and the commander's**"), FString::Join(Parts, TEXT("")), FString(TEXT("0111222230")));
 	return true;
 }
 

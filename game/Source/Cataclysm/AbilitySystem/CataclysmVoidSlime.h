@@ -6,6 +6,7 @@
 #include "AbilitySystem/CataclysmSkillVisuals.h"
 
 class ACharacter;
+class USkeletalMeshComponent;
 
 /** Black slime over the user's own body at one moment of a skill. */
 struct FCataclysmVoidSlimeRow
@@ -33,6 +34,8 @@ struct CATACLYSM_API FCataclysmVoidSlime
 	/** What this skill shows at this moment, for its own time or until `Uncover`. `bLeft` when the left hand strikes. Answers whether anything lies on
 	 *  the body now. NOTHING FOR A TRAP, A GADGET OR A BODY WITHOUT HANDS. */
 	static bool Cover(const AActor& User, FName SkillRow, ECataclysmVisualMoment Moment, bool bLeft);
+	/** OVER THE WHOLE OF ANY BODY, hands or not, and at once, until it is taken off (`UCataclysmBodyLayers::TakeOff`) or `Uncover` lets it draw back. `Why` is its name. */
+	static bool CoverAll(USkeletalMeshComponent& Body, FName Why);
 	/** What this skill laid on draws back into the wrists. */
 	static void Uncover(const AActor& User, FName SkillRow);
 

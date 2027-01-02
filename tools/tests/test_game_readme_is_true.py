@@ -195,6 +195,8 @@ def test_the_empire_layer_claim_is_still_true() -> None:
         "CataclysmCityUpgrade.h",
         "CataclysmCityUpgrade.cpp",
         "CataclysmCityUpgradeTests.cpp",
+        # Short dungeons and larger surges, 2027-01-01: the readme's paragraph on depth, walk and timer says what they test.
+        "CataclysmShortDungeonsTests.cpp",
         # The eight Cataclysms, added 2026-09-06 for issue #1357. The readme's
         # empire bullet now has a paragraph on what the layer knows about them
         # and on the two things it still does not, which is what this test is
@@ -276,6 +278,8 @@ DAY_ADVANCERS_ALLOWED = (
     # A RESPEC OF THE CLASS PASSIVES OR OF THE ATTRIBUTE POINTS costs the lethality mode's death cost in days, taken in
     # `FCataclysmBuildRespec::Respec`. 2026-12-21.
     "game/Source/Cataclysm/Player/CataclysmBuildRespec.cpp",
+    # A CONSOLE COMMAND, as the sentence says: `Cataclysm.EmpireMapShots` takes pictures of the map on day 1 and day 92.
+    "game/Source/Cataclysm/Interface/CataclysmEmpireMapShots.cpp",
 )
 
 

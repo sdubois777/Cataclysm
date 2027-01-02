@@ -281,7 +281,7 @@ def main() -> dict:
     print("  floors | full clear, median | share | level, curve alone | level, with the opening")
     print("  " + "-" * 86)
     levels: dict = {}
-    for floors in (5, 7, 8):
+    for floors in (3, 4, 5):
         these = [d for d in dungeons if d.floors == floors]
         if not these:
             continue
@@ -479,7 +479,7 @@ def section_six() -> dict:
 
 
 def section_seven() -> dict:
-    """Skill levels over a first Outpost dungeon of 5 to 8 floors, issue #2764: the pack fight with each rotation slot
+    """Skill levels over a first Outpost dungeon of 3 to 5 floors, issue #2764: the pack fight with each rotation slot
     counted, its share of the damage paid in experience at half each floor's kills and split by the health each slot
     removed, its level from `cataclysm_sim.skill_levels`, and its blows multiplied by that level's factor on the next
     floor. The basic attack does not level. This is the measurement the plan quoted: the skill levels reached, and what
@@ -487,10 +487,10 @@ def section_seven() -> dict:
     from cataclysm_sim import enemy_stats as es
     from cataclysm_sim import skill_levels as sl
 
-    print("7. SKILL LEVELS OVER A FIRST DUNGEON OF 5 TO 8 FLOORS (issue #2764)")
+    print("7. SKILL LEVELS OVER A FIRST DUNGEON OF 3 TO 5 FLOORS (issue #2764)")
     print()
     total = MODEL["whole_total_to_reach"]
-    dungeons = [d for d in PACK.first_surge_dungeons(range(SEEDS)) if 5 <= d.floors <= 8]
+    dungeons = [d for d in PACK.first_surge_dungeons(range(SEEDS)) if 3 <= d.floors <= 5]
     ends = collections.Counter()
     shares = collections.defaultdict(list)
     by_floor = collections.defaultdict(lambda: collections.defaultdict(list))
@@ -528,7 +528,7 @@ def section_seven() -> dict:
         end_level = PACK.level_for(banked, MODEL)
         ends[(end_level, sl.level_for(earned.get("Heavy", 0.0), end_level, total))] += 1
 
-    print(f"  {len(dungeons)} first-surge Outpost dungeons of 5 to 8 floors, seeds 0 to {SEEDS - 1}.")
+    print(f"  {len(dungeons)} first-surge Outpost dungeons of 3 to 5 floors, seeds 0 to {SEEDS - 1}.")
     print("  damage share by slot, median: " + ", ".join(
         f"{slot} {statistics.median(values):.0%}" for slot, values in sorted(shares.items())))
     print("  at the end, (character level, Heavy skill level): " + ", ".join(

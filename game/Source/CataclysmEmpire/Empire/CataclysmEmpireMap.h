@@ -324,41 +324,32 @@ struct CATACLYSMEMPIRE_API FCataclysmEmpireTreeBonuses
 	// ---------------------------------------------------------------------
 	// Slice 4: a dungeon's walk and depth, and what a clear brings. Each reading is a judgement of the coordinating
 	// session's W1 to W9 of 2026-11-19, recorded in `docs/DECISIONS.md`. THE WALK IS READ WHERE IT IS CHARGED
-	// (`UCataclysmEmpireRun::EffectiveWalkDaysFor`): the stored walk days, less the flat days, times `WalkTimeFactor`,
-	// and never below half the dungeon's base depth (the owner, 2026-12-17; one day until then, W1). Tactical Entry
-	// halves the floors when a dungeon is made, not the walk. THE FLOORS ARE ADDED WHEN A DUNGEON IS MADE (W3).
+	// (`UCataclysmEmpireRun::EffectiveWalkDaysFor`). NO NODE ADDS OR TAKES A FLOOR since 2027-01-01.
 	// ---------------------------------------------------------------------
 
-	/** The share of a walk left, compounded per point: Pacing (1% since the owner's text of 2026-12-17), Rapid Descent
-	 *  (2.5%), Fleet Footed (12%). */
+	/** The share of every walk taken off, added up: Pacing 1% a point, Rapid Descent 2% a point, Fleet Footed 10% and The
+	 *  Delver 10%, which is exactly half with all four (the owner, 2027-01-01). Held at half where it is read. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
-	float WalkTimeFactor = 1.0f;
+	float RunTimeRemoved = 0.0f;
 
-	/** Tactical Entry: a dungeon rolled with this many floors or more is made with half of them, before every floor
-	 *  modifier, the Cataclysm boss dungeon excepted (the owner, 2026-12-17: "50 and above"). 0 is no node. It is read
-	 *  where a dungeon is made (`UCataclysmSurgeScheduler::HalveFloorsFrom`), not by the walk. */
+	/** And as much more on a Fallen City dungeon, inside the same half: Imperial Roads, 2% a point. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
-	int32 HalveFloorsFrom = 0;
+	float RunTimeRemovedOnFallenCities = 0.0f;
 
-	/** Days off every walk: The Delver, 5. */
+	/** Opportunist: the days every other dungeon on a city waits longer when one there is cleared, 1 a point. The owner's
+	 *  new passives, 2027-01-01; days off a walk until then. Read by `UCataclysmEmpireRun::ClearDungeon`. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
-	float WalkDaysFewer = 0.0f;
+	float DaysTheOthersWaitAtAClear = 0.0f;
 
-	/** Days off the walk of a dungeon standing alone on its city: Opportunist, 1 a point (W9). */
+	/** Architect of Greed: how much stronger every dungeon is, in shares of the width of the run's tier, 0.02 a point.
+	 *  `FCataclysmScoredFloor::StrongerByTierShare` takes it, on the map and on the floor. 2027-01-01. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
-	float WalkDaysFewerWhenAlone = 0.0f;
+	float DungeonsStrongerByTierShare = 0.0f;
 
-	/** Days off every walk for each active Cataclysm type, and the most it may take. Sovereign's Haste's, 1 a point, 30
-	 *  (W8), until the owner's text of 2026-12-17 made it an experience node; no node sets it now. */
+	/** The Collector's Decree: how many more modifiers every dungeon has, 1. `UCataclysmEmpireRun::DecreeModifiersOf`
+	 *  chooses them. 2027-01-01. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
-	float WalkDaysFewerPerActiveType = 0.0f;
-
-	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
-	float WalkDaysFewerPerActiveTypeCap = 0.0f;
-
-	/** Days off a Fallen City dungeon's walk: Imperial Roads, 1 a point. */
-	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
-	float WalkDaysFewerOnFallenCities = 0.0f;
+	int32 ModifiersMore = 0;
 
 	/**
 	 * The Last Stand option: a dungeon on a city the hits already scheduled over this many days would fell walks in one
@@ -366,19 +357,6 @@ struct CATACLYSMEMPIRE_API FCataclysmEmpireTreeBonuses
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int32 OneDayWalkWithinDaysOfFalling = 0;
-
-	/**
-	 * Floors added to every dungeon made, the boss's count too: Deep Boring, Architect of Greed, The Collector's Decree,
-	 * and Architectural Insight to its cap of +10 (W3, W4); Exclusionary Mapping took floors off until the owner's text
-	 * of 2026-12-17. A dungeon never goes below half its starting floors (`UCataclysmSurgeScheduler::FewestFloorsFor`,
-	 * the owner, 2026-12-30; one floor until then).
-	 */
-	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
-	int32 FloorsAdded = 0;
-
-	/** Floors added for each active Cataclysm type to every dungeon made but the boss: Infinite Depths, 2 a point. */
-	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
-	int32 FloorsAddedPerActiveType = 0;
 
 	/** The Warlord: the chance a clear removes another dungeon on the same city (W6). */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
@@ -469,11 +447,6 @@ struct CATACLYSMEMPIRE_API FCataclysmEmpireTreeBonuses
 	 */
 	float PopulationRestoredShare(float Share) const;
 
-	/** Whether any walk node is held, so a walk with none is charged exactly the stored figure. */
-	bool ReachesTheWalk() const;
-
-	/** The floors added to a dungeon made now: `FloorsAdded`, and Infinite Depths for the active types unless the boss. */
-	int32 FloorsAddedTo(bool bTheBoss, int32 ActiveCataclysmTypes) const;
 };
 
 /**

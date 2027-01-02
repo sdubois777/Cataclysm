@@ -980,6 +980,10 @@ namespace CataclysmSkillFilm
 		/** For a take of which only parts are filmed: from and to, in seconds. */
 		TMap<FString, TArray<FVector2f>> PartsShown;
 		FVector Middle = FVector::ZeroVector;
+		/** A floor that is not level, for a scene that asks for one. */
+		TWeakObjectPtr<AActor> Uneven;
+		float LeansDegrees = 0.0f;
+		float StepCm = 0.0f;
 		double StartedAt = 0.0;
 		bool bFilming = false;
 		/** Those whose death is in the log. */
@@ -1123,9 +1127,81 @@ namespace CataclysmSkillFilm
 		return Cast<UCataclysmAbilitySystemComponent>(UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(&Player));
 	}
 
+	/** Of a floor that is not level: how far it reaches from its middle, and where its step is. */
+	constexpr double UnevenHalfCm = 1150.0;
+	constexpr double StepAtCm = 200.0;
+
+	/** How much higher the scene's floor is there than the dungeon's. */
+	double HigherAt(const FRun& Run, const FVector2D& Where)
+	{
+		return Run.LeansDegrees > 0.0f ? (Where.X + UnevenHalfCm) * FMath::Tan(FMath::DegreesToRadians(static_cast<double>(Run.LeansDegrees)))
+			: Where.X > StepAtCm	   ? Run.StepCm
+									   : 0.0;
+	}
+
 	FVector Spot(const FRun& Run, const FVector2D& Where, float HalfHeight)
 	{
-		return Run.Middle + FVector(Where, HalfHeight);
+		return Run.Middle + FVector(Where, HalfHeight + HigherAt(Run, Where));
+	}
+
+	/** Lays the floor the scene asks for, of the dungeon's own stones, and takes that of the scene before away. False when there is nothing to lay it of. */
+	bool LayTheFloor(FRun& Run, const FTake& Take)
+	{
+		if (Run.Uneven.IsValid())
+		{
+			Run.Uneven->Destroy();
+		}
+		Run.LeansDegrees = Take.FloorLeansDegrees;
+		Run.StepCm = Take.FloorStepCm;
+		if (Run.LeansDegrees <= 0.0f && Run.StepCm <= 0.0f)
+		{
+			return true;
+		}
+		const ACataclysmDungeonGameMode* const Dungeon = Run.World->GetAuthGameMode<ACataclysmDungeonGameMode>();
+		const ACataclysmDungeonFloor* const Floor = Dungeon ? Dungeon->CurrentFloor.Get() : nullptr;
+		AActor* const Made = Floor ? Run.World->SpawnActor<AActor>() : nullptr;
+		if (!Made)
+		{
+			return false;
+		}
+		USceneComponent* const Root = NewObject<USceneComponent>(Made);
+		Made->SetRootComponent(Root);
+		Root->RegisterComponent();
+		int32 Stones = 0;
+		for (const UInstancedStaticMeshComponent* const From : {Floor->Ground.Get(), Floor->ChamberGround.Get()})
+		{
+			if (!From || !From->GetStaticMesh())
+			{
+				continue;
+			}
+			UInstancedStaticMeshComponent* const Laid = NewObject<UInstancedStaticMeshComponent>(Made);
+			Laid->SetStaticMesh(From->GetStaticMesh());
+			for (int32 Index = 0; Index < From->GetNumMaterials(); ++Index)
+			{
+				Laid->SetMaterial(Index, From->GetMaterial(Index));
+			}
+			Laid->SetCollisionProfileName(TEXT("BlockAll"));
+			Laid->SetupAttachment(Root);
+			Laid->RegisterComponent();
+			for (int32 Index = 0; Index < From->GetInstanceCount(); ++Index)
+			{
+				FTransform Stone;
+				From->GetInstanceTransform(Index, Stone, /*bWorldSpace=*/true);
+				const FVector Off = Stone.GetLocation() - Run.Middle;
+				if (FMath::Max(FMath::Abs(Off.X), FMath::Abs(Off.Y)) > UnevenHalfCm || (Run.StepCm > 0.0f && Off.X < StepAtCm))
+				{
+					continue;
+				}
+				// ROUND THE MIDDLE OF THE SCENE, all of them together, and then up.
+				const FQuat Leans = FRotator(Run.LeansDegrees, 0.0f, 0.0f).Quaternion();
+				const double Higher = Run.LeansDegrees > 0.0f ? HigherAt(Run, FVector2D::ZeroVector) : Run.StepCm;
+				Laid->AddInstance(FTransform(Leans * Stone.GetRotation(), Run.Middle + Leans.RotateVector(Off) + FVector(0.0, 0.0, Higher), Stone.GetScale3D()), /*bWorldSpace=*/true);
+				++Stones;
+			}
+		}
+		Run.Uneven = Made;
+		UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM: %s stands on %d stones that lean by %.0f degrees or lie %.0f cm higher"), Take.Name, Stones, Run.LeansDegrees, Run.StepCm);
+		return Stones > 0;
 	}
 
 	/** No skill cools down any more, and the Fervour is full: the Ultimate needs it, and without it nothing at all is drawn. */
@@ -1245,6 +1321,11 @@ namespace CataclysmSkillFilm
 				}
 			}
 		}
+		if (!LayTheFloor(Run, Take))
+		{
+			Quit(false, FString::Printf(TEXT("the floor of %s could not be laid"), Take.Name));
+			return false;
+		}
 		const FVector Was = Player.GetActorLocation();
 		Player.TeleportTo(Spot(Run, Take.PlayerAt, Player.GetCapsuleComponent()->GetScaledCapsuleHalfHeight()),
 						  FRotator(0.0f, Take.StartsYaw, 0.0f), /*bIsATest=*/false, /*bNoCheck=*/true);
@@ -1266,7 +1347,10 @@ namespace CataclysmSkillFilm
 				return false;
 			}
 			// IT STANDS STILL, DOES NOT DIE UNLESS ITS SCENE SAYS SO AND EVADES NOTHING, so both films of a skill show the same scene.
-			Enemy->DetachFromControllerPendingDestroy();
+			if (!One.bHasItsMind)
+			{
+				Enemy->DetachFromControllerPendingDestroy();
+			}
 			// AND FALLS ALL THE SAME: without a controller the engine leaves a body that was thrown up hanging in the air.
 			Enemy->GetCharacterMovement()->bRunPhysicsWithNoController = true;
 			if (Enemy->IsA<ACataclysmAbyssalWardenBossCharacter>() || One.bFloorBoss)
@@ -1310,9 +1394,9 @@ namespace CataclysmSkillFilm
 				// a set of armour showed it without its helm, and every set of 2026-12-31 under the iron one.
 				FString GearOn;
 				FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilmWears="), GearOn, /*bShouldStopOnSeparator=*/false);
-				TArray<FString> Told;
-				GearOn.ParseIntoArray(Told, TEXT(","));
-				const FString* const ItsOwnHelm = Told.FindByPredicate([](const FString& One) { return One.StartsWith(TEXT("Head_")); });
+				const TArray<CataclysmPlayerFigure::FWornBase> Told = CataclysmPlayerFigure::WornBasesFrom(GearOn, /*Otherwise=*/-1.0f);
+				const CataclysmPlayerFigure::FWornBase* const ItsOwnHelm =
+					Told.FindByPredicate([](const CataclysmPlayerFigure::FWornBase& One) { return One.Base.ToString().StartsWith(TEXT("Head_")); });
 				if (ACataclysmPlayerState* const Its = Player.GetPlayerState<ACataclysmPlayerState>())
 				{
 					FCataclysmPassiveAllocation Nodes;
@@ -1329,7 +1413,11 @@ namespace CataclysmSkillFilm
 				if (Take.Wears || Take.Suffers || Take.AreaGems > 0 || ItsOwnHelm)
 				{
 					FCataclysmItem Helm;
-					Helm.Base = ItsOwnHelm ? FName(**ItsOwnHelm) : FName(TEXT("Head_Helm"));
+					Helm.Base = ItsOwnHelm ? ItsOwnHelm->Base : FName(TEXT("Head_Helm"));
+					if (ItsOwnHelm && ItsOwnHelm->Condition >= 0.0f)
+					{
+						CataclysmPlayerFigure::MakeOfCondition(Helm, ItsOwnHelm->Condition);
+					}
 					if (Take.Wears || Take.Suffers)
 					{
 						FCataclysmRolledEnchantment Rolled;
@@ -1338,6 +1426,14 @@ namespace CataclysmSkillFilm
 						Rolled.Negative = Take.Suffers ? FName(Take.Suffers) : NAME_None;
 						Helm.Enchantments.Add(Rolled);
 						Helm.EnchantmentCount = 1;
+						if (Take.AlsoWears)
+						{
+							FCataclysmRolledEnchantment Second;
+							Second.Positive = FName(Take.AlsoWears);
+							Second.PositiveRoll = Take.WearsRolled;
+							Helm.Enchantments.Add(Second);
+							Helm.EnchantmentCount = 2;
+						}
 					}
 					for (int32 Index = 0; Index < Take.AreaGems; ++Index)
 					{
@@ -1900,10 +1996,17 @@ namespace CataclysmSkillFilm
 					FCataclysmItem Instead;
 					Instead.Base = FName(*(FString(TEXT("Weapon_")) + One.What));
 					Instead.DamageTypes = {FName(*Type)};
+					// AS WELL KEPT AS THE ONE IT BEGAN WITH: on 2027-01-02 four films of four qualities showed one and the same.
+					if (float Kept = 0.0f; FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilmKept="), Kept))
+					{
+						CataclysmPlayerFigure::MakeOfCondition(Instead, Kept);
+					}
 					Hands.EquipInto(Instead, ECataclysmGearSlot::Weapon1, Off, AlsoOff);
 				}
 				Player.RefreshWeaponMeshes();
-				UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM: %s, the player holds %s from %.2f s"), Take.Name, One.What ? One.What : TEXT("nothing"), Seconds);
+				const FCataclysmItem* const Holds = Hands.EquippedAt(ECataclysmGearSlot::Weapon1);
+				UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM: %s, the player holds %s from %.2f s, kept at %.2f"), Take.Name, One.What ? One.What : TEXT("nothing"), Seconds,
+					   Holds ? CataclysmPlayerFigure::ConditionOfItem(*Holds) : 0.0f);
 			}
 			else if (One.Kind == FHappens::EKind::TakesTheStairs)
 			{
@@ -2144,22 +2247,25 @@ namespace CataclysmSkillFilm
 				   *GetNameSafe(Player.GetMesh() ? Player.GetMesh()->GetSkeletalMeshAsset() : nullptr));
 		}
 		// WHAT THE FIGURE HAS ON (`-CataclysmSkillFilmWears=Head_Helm,Chest_Cuirass`): item bases, each put on as the bag puts it on.
+		// `Head_Helm@0.5` is a helm of the quality that is drawn that well kept (`CataclysmPlayerFigure::ConditionFor`); without an `@` as it is made.
 		FString GearOn;
 		if (FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilmWears="), GearOn, /*bShouldStopOnSeparator=*/false))
 		{
-			TArray<FString> Bases;
-			GearOn.ParseIntoArray(Bases, TEXT(","));
-			for (const FString& Base : Bases)
+			for (const CataclysmPlayerFigure::FWornBase& One : CataclysmPlayerFigure::WornBasesFrom(GearOn, /*Otherwise=*/-1.0f))
 			{
 				FCataclysmItem Piece;
-				Piece.Base = FName(*Base);
+				Piece.Base = One.Base;
+				if (One.Condition >= 0.0f)
+				{
+					CataclysmPlayerFigure::MakeOfCondition(Piece, One.Condition);
+				}
 				FCataclysmItem Off;
 				FCataclysmItem AlsoOff;
 				ECataclysmGearSlot Into;
 				const ECataclysmEquipResult Went = Player.GetEquipment()->Equip(Piece, Off, AlsoOff, Into);
 				if (Went != ECataclysmEquipResult::Equipped && Went != ECataclysmEquipResult::Swapped)
 				{
-					Quit(false, FString::Printf(TEXT("the %s could not be put on"), *Base));
+					Quit(false, FString::Printf(TEXT("the %s could not be put on"), *One.Base.ToString()));
 					return false;
 				}
 			}
@@ -2182,6 +2288,20 @@ namespace CataclysmSkillFilm
 			ECataclysmGearSlot Into;
 			Player.GetEquipment()->Equip(Second, Off, AlsoOff, Into);
 			Player.RefreshWeaponMeshes();
+		}
+		// HOW WELL KEPT THE WEAPONS IT BEGAN WITH ARE (`-CataclysmSkillFilmKept=0.5`), by making each of the quality that is drawn so.
+		if (float Kept = 0.0f; FParse::Value(FCommandLine::Get(), TEXT("-CataclysmSkillFilmKept="), Kept))
+		{
+			for (const ECataclysmGearSlot Slot : {ECataclysmGearSlot::Weapon1, ECataclysmGearSlot::Weapon2})
+			{
+				if (const FCataclysmItem* const Held = Player.GetEquipment()->EquippedAt(Slot))
+				{
+					FCataclysmItem Its = *Held;
+					CataclysmPlayerFigure::MakeOfCondition(Its, Kept);
+					const bool bMade = Player.GetEquipment()->ReplaceEquippedAt(Slot, Its);
+					UE_LOG(LogCataclysm, Display, TEXT("SKILL FILM: the %s is kept at %.2f: %s"), *Its.Base.ToString(), CataclysmPlayerFigure::ConditionOfItem(Its), bMade ? TEXT("yes") : TEXT("NO"));
+				}
+			}
 		}
 		// ANOTHER WEAPON IN THE RIGHT HAND, and the one of the scenes in the left: a shield is seldom worn alone, and one weapon alone is
 		// drawn in the right.

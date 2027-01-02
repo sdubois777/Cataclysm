@@ -23,6 +23,7 @@
 #include "Character/CataclysmCharacterBase.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyRarity.h"
+#include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -277,7 +278,10 @@ void UCataclysmRemains::HearDeath(AActor* Player, const FCataclysmDeathNotice& N
 	}
 
 	// THE REMAINS FIRST, so the Bone Colossus below can be raised on them or fed them as they land.
-	ACataclysmRemainsMarker* Left = LeaveFor(Player, Notice.Victim, Notice.Location);
+	// NONE FOR ONE THAT THE EMPIRE TREE'S ENDLESS RANKS IS ABOUT TO STAND UP WHERE IT LIES: it leaves them when it falls for
+	// good. 2027-01-01.
+	ACataclysmRemainsMarker* Left = ACataclysmDungeonGameMode::RisesAgainIn(Player->GetWorld(), Notice)
+		? nullptr : LeaveFor(Player, Notice.Victim, Notice.Location);
 	if (Left)
 	{
 		UCataclysmBoneGiants::RemainsLanded(Player, Left);

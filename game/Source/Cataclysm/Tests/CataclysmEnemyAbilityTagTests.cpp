@@ -23,6 +23,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmGraveGatekeeperCharacter.h"
+#include "Character/CataclysmAbominationCharacter.h"
 #include "Character/CataclysmGunnerCharacter.h"
 #include "Character/CataclysmLichCharacter.h"
 #include "Character/CataclysmPsykerCharacter.h"
@@ -134,10 +135,13 @@ namespace CataclysmEnemyTagTest
 		  ACataclysmGraveGatekeeperCharacter::GraveGraspTags },
 		{ TEXT("the Death boss's Soul Siphon"),
 		  ACataclysmGraveGatekeeperCharacter::SoulSiphonTags },
-		{ TEXT("the Death boss's Soulfall"),
+		{ TEXT("the Death boss's Throw"),
 		  ACataclysmGraveGatekeeperCharacter::DeathSoulfallTags },
 		{ TEXT("the Death boss's Reaping"),
 		  ACataclysmGraveGatekeeperCharacter::ReapingTags },
+		// THE CURSED ABOMINATION'S IN ITS LAIR, 2027-01-01. Its Sweep and its Fall carry the Gatekeeper's two lists.
+		{ TEXT("the Cursed Abomination's Throw"),
+		  ACataclysmAbominationCharacter::ThrowTags },
 		// WAR'S SLICE 1b, 2026-12-11: the Gunner's, the Diver's and the Centurion's six.
 		{ TEXT("the Gunner's Spread Shot"),
 		  ACataclysmGunnerCharacter::SpreadShotTags },
@@ -693,10 +697,12 @@ CATACLYSM_TEST(FCataclysmEnemyShotsAreRangedTest,
 		  ACataclysmGraveGatekeeperCharacter::GraveGraspTags, true, false },
 		{ TEXT("the Death boss's Soul Siphon"),
 		  ACataclysmGraveGatekeeperCharacter::SoulSiphonTags, true, false },
-		{ TEXT("the Death boss's Soulfall"),
+		{ TEXT("the Death boss's Throw"),
 		  ACataclysmGraveGatekeeperCharacter::DeathSoulfallTags, true, false },
 		{ TEXT("the Death boss's Reaping"),
 		  ACataclysmGraveGatekeeperCharacter::ReapingTags, true, false },
+		{ TEXT("the Cursed Abomination's Throw"),
+		  ACataclysmAbominationCharacter::ThrowTags, true, false },
 		// WAR'S SLICE 1b, read from each list as it was built: a projectile or Type.Ranged is ranged; none is a spell.
 		{ TEXT("the Gunner's Spread Shot"),
 		  ACataclysmGunnerCharacter::SpreadShotTags, true, false },
@@ -719,7 +725,7 @@ CATACLYSM_TEST(FCataclysmEnemyShotsAreRangedTest,
 		// THE RIFT DUELIST'S TWIN CUT, 2026-12-21: two swords, neither ranged nor a spell.
 		{ TEXT("the Rift Duelist's Twin Cut"),
 		  ACataclysmRiftDuelistCharacter::TwinCutTags, false, false },
-		// THE VOID NEXUS'S DEVOUR: Type.Ranged makes it ranged, as the Death boss's Soulfall, and it is no spell.
+		// THE VOID NEXUS'S DEVOUR: Type.Ranged makes it ranged, as the Death boss's Throw, and it is no spell.
 		{ TEXT("the Void Nexus's Devour"),
 		  ACataclysmVoidNexusCharacter::DevourTags, true, false },
 		{ TEXT("the Watcher's Stare"),

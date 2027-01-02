@@ -55,13 +55,14 @@ def test_tier_eight_drops_the_gear_column_times_the_rate_and_a_little_more_than_
     """The owner's ruling of 2026-11-24 kept tier 8's gems a kill when the gear column halved (0.0136 of a gear drop).
     Issue #3047 then took the rolled Bosses out of a full clear, and the coordinating session ruled on 2026-12-02 to
     apply the rule again: the tier 8 need rounded up, 0.0140. So gems a kill at tier 8 are the gear column times it,
-    a little above what they were."""
+    a little above what they were. A THIRD MORE since 2027-01-01, with the gear column, for every kill but the last
+    boss's (short dungeons)."""
     assert loot.GEM_DROPS_PER_GEAR_DROP == 0.0140
     assert loot.gem_drop_share(8) == 1.0
     for rarity, before in GEMS_A_KILL_BEFORE_2853.items():
         gems = loot.ENEMY_GEAR_DROPS[rarity] * loot.GEM_DROPS_PER_GEAR_DROP
-        assert loot.ENEMY_GEM_DROPS[rarity] == pytest.approx(gems, abs=1e-12)
-        assert loot.expected_gem_drops(rarity, 8) == pytest.approx(gems, abs=1e-12)
+        assert loot.ENEMY_GEM_DROPS[rarity] == pytest.approx(gems, abs=1e-6)
+        assert loot.expected_gem_drops(rarity, 8) == pytest.approx(gems, abs=1e-6)
         assert gems > before, rarity
 
 

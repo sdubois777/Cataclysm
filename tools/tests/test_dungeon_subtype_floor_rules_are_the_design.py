@@ -53,7 +53,7 @@ MODIFIERS_CSV = REPO_ROOT / "game" / "Data" / "DungeonModifiers.csv"
 #: changes what a floor contains, so none of them belongs in this seam. Adding
 #: one here without building it would make this test lie.
 SUBTYPE_RULES = {
-    "Horde": "Number of floors equals number of enemy waves.",
+    "Horde": "Two enemy waves for each floor.",
     "Elite": "Every floor ends with a boss fight.",
     "Volatile": "Dungeon modifiers change every floor.",
 }
@@ -63,8 +63,8 @@ SUBTYPE_RULES = {
 #: carries each one.
 #:
 #: WHY THEY ARE GUARDED SEPARATELY FROM THE TABLE ROW ABOVE. The Dungeon
-#: Sub-Types table still says only "Number of floors equals number of enemy
-#: waves", which is true and which the chosen reading keeps exactly as written.
+#: Sub-Types table says only how many waves a floor has: "Two enemy waves for
+#: each floor." since 2027-01-01, one a floor until then.
 #: Everything about HOW a Horde dungeon plays is in the **Horde Dungeons**
 #: section instead, and a rule with no sentence behind it is a rule somebody
 #: invented.
@@ -81,7 +81,7 @@ HORDE_RULES = {
     "one open space": "one big open space",
     "spawning around the outside": "spawn around its outside",
     "one arena for the whole dungeon":
-        "A Horde dungeon is one arena, and its floor count is its wave count.",
+        "A Horde dungeon is one arena, and it has two waves for each of its floors.",
 }
 
 #: The owner's answer, verbatim, as it must appear in the code that implements
@@ -279,16 +279,15 @@ class TestTheOwnersFourHordeRulesAreInTheDesign:
             )
 
     def test_the_sub_type_table_row_is_untouched_by_it(self):
-        # **THE READING THAT WAS CHOSEN KEEPS THIS SENTENCE EXACTLY.** A Horde
-        # dungeon is one arena and its floor count is its wave count, so the
-        # equation still holds. If this row ever has to change, the choice
-        # recorded in docs/DECISIONS.md on 2026-09-08 has been abandoned and
-        # `FCataclysmDungeonFloorRules::SameArenaAsLastFloor` needs rethinking.
+        # A Horde dungeon is one arena, and `FCataclysmDungeonFloorRules::
+        # SameArenaAsLastFloor` keeps the space from one wave to the next. Two
+        # waves count as one floor since 2027-01-01 (docs/DECISIONS.md); until
+        # then the row said "Number of floors equals number of enemy waves."
         rows = design_subtype_rows()
         assert rows.get("Horde") == SUBTYPE_RULES["Horde"], (
-            f"the design's Horde row now reads {rows.get('Horde')!r}. The one "
-            f"arena reading was chosen precisely because it keeps that row as "
-            f"written; see docs/DECISIONS.md, 2026-09-08."
+            f"the design's Horde row now reads {rows.get('Horde')!r}. The code "
+            f"gives a Horde two waves for each floor "
+            f"(`FCataclysmDungeon::HordeWaves`); see docs/DECISIONS.md, 2027-01-01."
         )
 
     def test_the_code_quotes_the_answer_it_was_built_from(self):

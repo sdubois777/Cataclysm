@@ -13,7 +13,6 @@
 #include "Character/CataclysmCreatureAnimInstance.h"
 #include "Character/CataclysmDroppedEyeCharacter.h"
 #include "Character/CataclysmEnemyController.h"
-#include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmVoidBodies.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -21,7 +20,6 @@
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
-#include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "UObject/SoftObjectPath.h"
 
@@ -40,9 +38,6 @@ namespace
 
 	/** A circle strikes at the height of a body's middle: along the floor itself it would fall short of what is marked. */
 	const FVector WatcherStruckFrom(0.0, 0.0, 90.0);
-
-	/** Beyond this the fight has left it, and the camera comes back. */
-	constexpr double WatcherFightReachesCm = 2500.0;
 }
 
 ACataclysmWatcherCharacter::ACataclysmWatcherCharacter()
@@ -305,13 +300,7 @@ void ACataclysmWatcherCharacter::Tick(float DeltaSeconds)
 	Light.Step(GetMesh(), DeltaSeconds);
 	StepTheEyes(DeltaSeconds);
 	ShowItsMouth();
-	StepTheCamera();
-}
-
-bool ACataclysmWatcherCharacter::FightsSomebody() const
-{
-	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
-	return Brain && IsValid(Brain->CurrentTarget) && !TakesNoHostileAction();
+	StepTheFightsCamera();
 }
 
 // ----------------------------------------------------------------------
@@ -509,19 +498,8 @@ void ACataclysmWatcherCharacter::EndItsEyes()
 }
 
 // ----------------------------------------------------------------------
-// The camera, its end, and its clips
+// Its end and its clips
 // ----------------------------------------------------------------------
-
-void ACataclysmWatcherCharacter::StepTheCamera()
-{
-	bool bIsHere = false;
-	for (TActorIterator<ACataclysmPlayerCharacter> It(GetWorld()); It; ++It)
-	{
-		bIsHere |= !UCataclysmSkillEffects::IsDead(*It)
-			&& FVector::Dist2D(It->GetActorLocation(), GetActorLocation()) < WatcherFightReachesCm;
-	}
-	KeepTheFightsCamera(bIsHere && FightsSomebody());
-}
 
 void ACataclysmWatcherCharacter::DismissItsMarkers()
 {

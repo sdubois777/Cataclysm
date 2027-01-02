@@ -91,5 +91,7 @@ The limits: among twelve creatures 7.6 ms on the graphics card and 5.7 on the ga
 ## What is not done
 
 - **The finished floor has not been measured in the engine**: the counts above are from the same code built outside it, on 2027-01-01. What the engine measures is recorded with its run.
-- The siege of War's Quest dungeon.
+- The looks of the last floor of War's siege, its commander's, in the engine. The floor itself is a plan of its own, `FCataclysmCommandersField`: 13 by 9 cells of open mud with no trench, two rows of nine flags 6 m apart
+  that stop nobody, two of War's standards where he commands from, a hill with a third and one weapon at three times its size behind the far edge, outside the walked ground. `Cataclysm.SiegeCommander [tier] yes` opens the siege on it.
+- What floors 1 to 7 of the siege change of the field: `FCataclysmFieldPlan::Siege`. The army's squads keep their ground; the weapons' pits are ground, each bank with a gap of 3 m on the side the player comes from, and no rule puts anything before a gap. Each weapon stands in the middle of its pit, the trebuchet at 0.85 of its size, so that one walks round it on all four sides.
 - The files are read ahead in the capital and when a walk begins (`ACataclysmOpenGround::ReadAheadFor`), and not for a walk continued on a field.

@@ -37,6 +37,8 @@ namespace CataclysmVoidSlimeFile
 		{TEXT("Void_Fist_Special"), EMoment::Hit, ForearmCm, 0.0f, 0.9f},
 		// POUNCE: over the whole body as it leaps, and gone as it lands.
 		{TEXT("Void_Fist_Movement"), EMoment::Leave, WholeBodyCm, WholeBodyCm, 0.4f},
+		// FALL INWARD: the same, for the whole of a longer way, and a little of it as the drop opens on the floor.
+		{TEXT("Void_Greatsword_Movement"), EMoment::Leave, WholeBodyCm, WholeBodyCm, 0.65f},
 	};
 
 	USkeletalMeshComponent* BodyOf(const AActor& User)
@@ -126,6 +128,32 @@ bool FCataclysmVoidSlime::Cover(const AActor& User, FName SkillRow, ECataclysmVi
 	else
 	{
 		Paint.SetScalarParameterValue(ACataclysmModelLook::ClosesAt, Never);
+	}
+	return true;
+}
+
+bool FCataclysmVoidSlime::CoverAll(USkeletalMeshComponent& Body, FName Why)
+{
+	using namespace CataclysmVoidSlimeFile;
+	UMaterialInterface* const Slime = Body.GetWorld() && Body.GetSkeletalMeshAsset() ? FCataclysmReadyAssets::Get<UMaterialInterface>(Material) : nullptr;
+	const FCataclysmLayerPaint Paint = Slime ? UCataclysmBodyLayers::PutOn(Body, *Slime, Why) : FCataclysmLayerPaint();
+	if (!Paint)
+	{
+		return false;
+	}
+	// IT HAS COME OUT LONG AGO, and every place of the body is within its reach: also of one without hands, or of a giant.
+	const float WholeOfItCm = FMath::Max(WholeBodyCm, 2.0f * static_cast<float>(Body.GetSkeletalMeshAsset()->GetBounds().SphereRadius));
+	Paint.SetScalarParameterValue(ACataclysmModelLook::BornAt, static_cast<float>(Body.GetWorld()->GetTimeSeconds()) - 10.0f);
+	Paint.SetScalarParameterValue(ACataclysmModelLook::ClosesAt, Never);
+	Paint.SetVectorParameterValue(TEXT("HandR"), FLinearColor(MadeAt(Body, TEXT("hand_r")).Get(FVector::ZeroVector)));
+	Paint.SetVectorParameterValue(TEXT("HandL"), FLinearColor(MadeAt(Body, TEXT("hand_l")).Get(FVector::ZeroVector)));
+	Paint.SetScalarParameterValue(TEXT("ReachR"), WholeOfItCm);
+	Paint.SetScalarParameterValue(TEXT("ReachL"), WholeOfItCm);
+	FLinearColor Primary;
+	FLinearColor Secondary;
+	if (UCataclysmElementVisuals::ColoursFor(FName(TEXT("Void")), Primary, Secondary))
+	{
+		Paint.SetVectorParameterValue(TEXT("Violet"), Primary);
 	}
 	return true;
 }

@@ -2,9 +2,11 @@
 
 #include "Character/CataclysmVoidNexusCharacter.h"
 
+#include "AbilitySystem/CataclysmBodyLayers.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmHurtingFloor.h"
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmReadyAssets.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -20,11 +22,13 @@
 #include "Components/StaticMeshComponent.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmGraveyardHeadstones.h"
 #include "Dungeon/CataclysmNexusSeal.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/SoftObjectPath.h"
 
@@ -36,6 +40,7 @@ const TCHAR* ACataclysmVoidNexusCharacter::NexusAnimationFolder =
 const TCHAR* ACataclysmVoidNexusCharacter::TorsoLinesParameter = TEXT("HeatUpColor");
 const TCHAR* ACataclysmVoidNexusCharacter::VisorBrightnessParameter = TEXT("VisorIntensity");
 const TCHAR* ACataclysmVoidNexusCharacter::LayerColourHex = TEXT("1E1030");
+const FName ACataclysmVoidNexusCharacter::RoarsSkin(TEXT("VoidNexusRoars"));
 
 // ERASE: both hands are raised together before its head, then thrown apart and down. SMASH: both fists go up and come down
 // on the ground. BLACK SHOT: its right arm kicks back as the clip begins, as from a shot that has just left it.
@@ -129,6 +134,12 @@ bool ACataclysmVoidNexusCharacter::ResolveBody(bool bIncludeAnimation)
 	{
 		return false;
 	}
+	// EVERYTHING ITS FIGHT FETCHES, BEFORE THE FIGHT: an attack never waits for its picture.
+	FCataclysmReadyAssets::LoadAhead(FCataclysmVoidNexusLooks::Files(), /*bWait=*/false);
+	if (WearItsOwnBody(bIncludeAnimation))
+	{
+		return true;
+	}
 	USkeletalMesh* Body = Cast<USkeletalMesh>(CataclysmArtLookup::TryLoad(NexusMeshPath));
 	if (!Body)
 	{
@@ -185,6 +196,166 @@ bool ACataclysmVoidNexusCharacter::ResolveBody(bool bIncludeAnimation)
 	}
 	UE_LOG(LogCataclysm, Verbose, TEXT("The Void Nexus is wearing %s."), NexusMeshPath);
 	return true;
+}
+
+bool ACataclysmVoidNexusCharacter::WearItsOwnBody(bool bIncludeAnimation)
+{
+	using Moves = FCataclysmVoidNexusMoves;
+	USkeletalMeshComponent* MeshComponent = GetMesh();
+	USkeletalMesh* Body = Cast<USkeletalMesh>(CataclysmArtLookup::TryLoad(Moves::BodyPath));
+	if (!Body)
+	{
+		return false;
+	}
+	bWearsItsOwnBody = true;
+	MeshComponent->SetSkeletalMesh(Body);
+	// ITS LOWEST POINT AT THE CAPSULE'S FOOT, its mouth along the capsule's forward. Its materials are its own: no tint and no layer.
+	MeshComponent->SetRelativeLocationAndRotation(FVector(0.0f, 0.0f, -NexusCapsuleHalfHeight), FRotator(0.0f, -90.0f, 0.0f));
+	MeshComponent->SetRelativeScale3D(FVector(Moves::MeshScale));
+	// ITS ARMS AND TENTACLES REACH FAR OUTSIDE ITS CAPSULE, so it is drawn while any of its box is on the screen.
+	MeshComponent->SetBoundsScale(1.5f);
+
+	HitReactionClipPaths.Reset();
+	SetHitReactionClipsIn(Moves::ClipFolder, Moves::StruckFront.Name, Moves::StruckBack.Name, Moves::StruckLeft.Name, Moves::StruckRight.Name);
+	if (bIncludeAnimation)
+	{
+		OwnClips.Reset();
+		int32 Missing = 0;
+		for (const Moves::FMove* Move : Moves::All())
+		{
+			UAnimSequence* const Clip = Cast<UAnimSequence>(FSoftObjectPath(Moves::ClipPath(*Move)).TryLoad());
+			OwnClips.Add(Move->Name, Clip);
+			Missing += Clip ? 0 : 1;
+		}
+		IdleAnimation = OwnClip(Moves::Idle);
+		DeathAnimations = {OwnClip(Moves::Death)};
+		// ITS ROAR IS IN SOULFALL'S PLACE, as the golem's is: that is the clip a phase change plays.
+		SoulfallAnimation = OwnClip(Moves::Roar);
+		JogAnimation = nullptr;
+		CleaveAnimation = nullptr;
+		CallAnimation = nullptr;
+		UltimateAnimation = nullptr;
+		AttackClips.Reset();
+		DevourClip = OwnClip(Moves::DevourPull);
+		LoadHitReactionClips();
+		if (UCataclysmCreatureAnimInstance* const Plays = UCataclysmCreatureAnimInstance::UseOn(MeshComponent))
+		{
+			// FROM A TURN BACK TO ITS BREATHING, and into one, without a jump.
+			Plays->LoopBlendSeconds = 0.3f;
+		}
+		UE_CLOG(Missing > 0, LogCataclysm, Warning, TEXT("The Void Nexus: %d of its own movements did not load from %s."), Missing,
+				Moves::ClipFolder);
+	}
+	if (PlaceholderBody)
+	{
+		PlaceholderBody->SetVisibility(false);
+	}
+	UE_LOG(LogCataclysm, Verbose, TEXT("The Void Nexus is wearing its own body, %s."), Moves::BodyPath);
+	return true;
+}
+
+UAnimSequence* ACataclysmVoidNexusCharacter::OwnClip(const FCataclysmVoidNexusMoves::FMove& Move) const
+{
+	const TObjectPtr<UAnimSequence>* const Found = OwnClips.Find(Move.Name);
+	return Found ? Found->Get() : nullptr;
+}
+
+void ACataclysmVoidNexusCharacter::PlayItsOwn(const FCataclysmVoidNexusMoves::FMove& Move)
+{
+	// NOTHING WHERE IT WEARS THE GOLEM, which has no such movement: the clip it plays then stays the last one played.
+	if (UAnimSequence* const Clip = OwnClip(Move))
+	{
+		PlayOneShotAtRate(Clip, 1.0f);
+	}
+}
+
+const FCataclysmVoidNexusMoves::FMove& ACataclysmVoidNexusCharacter::OwnMoveOf(int32 Ability) const
+{
+	using Moves = FCataclysmVoidNexusMoves;
+	switch (Ability)
+	{
+	case EraseAbility:
+		return Moves::Erase;
+	case BlackShotAbility:
+		return Moves::Shot;
+	default:
+		return FCataclysmVoidNexusFight::IsRoundSmash(SmashesLanded) ? Moves::SmashRound : Moves::Smash;
+	}
+}
+
+bool ACataclysmVoidNexusCharacter::ChooseItsLoop(bool /*bWalking*/, UAnimSequence*& Loop, float& Rate) const
+{
+	using Moves = FCataclysmVoidNexusMoves;
+	if (!bWearsItsOwnBody)
+	{
+		return false;
+	}
+	const bool bPlayedATurn = bPlaysATurn;
+	bPlaysATurn = false;
+	Rate = 1.0f;
+	// ON THE SPOT IT STEPS ROUND. A turn once begun goes on until it nearly stands, or it would change its clip at every step.
+	if (FMath::Abs(TurnsNow) > (bPlayedATurn ? 4.0f : 12.0f))
+	{
+		if (UAnimSequence* const Turn = OwnClip(TurnsNow > 0.0f ? Moves::TurnRight : Moves::TurnLeft))
+		{
+			bPlaysATurn = true;
+			Loop = Turn;
+			// AS FAST AS IT TURNS: one round of the clip is `TurnRoundDegrees` of turning, so what holds the floor stays where it is.
+			Rate = FMath::Clamp(FMath::Abs(TurnsNow) * Turn->GetPlayLength() / Moves::TurnRoundDegrees, 0.1f, 6.0f);
+			return true;
+		}
+	}
+	Loop = OwnClip(Moves::Idle);
+	return false;
+}
+
+void ACataclysmVoidNexusCharacter::StepItsLooks(float DeltaSeconds)
+{
+	using Fight = FCataclysmVoidNexusFight;
+	using FLooks = FCataclysmVoidNexusLooks;
+
+	// HOW FAST IT TURNS, evened out over a tenth of a second. One set down another way round has not turned there.
+	const float Yaw = static_cast<float>(GetActorRotation().Yaw);
+	if (DeltaSeconds > UE_SMALL_NUMBER)
+	{
+		const float Turned = FMath::FindDeltaAngleDegrees(FacedYaw, Yaw) / DeltaSeconds;
+		TurnsNow = FMath::Lerp(TurnsNow, FMath::Abs(Turned) > Fight::TurnDegreesPerSecond * 4.0f ? 0.0f : Turned,
+							   FMath::Min(1.0f, DeltaSeconds * 10.0f));
+	}
+	FacedYaw = Yaw;
+
+	// THE THREADS OF ITS STEADY PULL hold the player it pulls. While a Devour drags, that one's own threads do.
+	const TActorIterator<ACataclysmPlayerCharacter> Player(GetWorld());
+	const ACataclysmPlayerCharacter* const Pulled =
+		Player && !UCataclysmSkillEffects::IsDead(*Player) && DevourNow() != Fight::EDevour::Drag ? *Player : nullptr;
+	FLooks::StepThePull(*this, Looks, Pulled, Pulled && ACataclysmNexusSeal::IsSafe(GetWorld(), Pulled->GetActorLocation()));
+	FLooks::StepTheChewing(Looks);
+
+	// WHAT A PHASE GROWS ON IT, also after a load, which puts its phase back without a roar.
+	if (CurrentPhase() > Looks.PhaseShown)
+	{
+		FLooks::Roar(*this, Looks, CurrentPhase());
+	}
+
+	// A LAYER OF BLACK SKIN COVERS ITS OWN BODY WHILE IT ROARS AND TAKES LITTLE DAMAGE. The golem wears its layer all the time.
+	// AS ONE LAYER AMONG THE BODY'S (`UCataclysmBodyLayers`), under its own name: laid on the mesh directly, a rime or an ash that a skill put
+	// on during the roar took it for what the body wears itself and put it back when it ended, and the Nexus stayed black, its eyes too.
+	const bool bCovered = bWearsItsOwnBody && IsChangingPhase();
+	if (bCovered != bRoarSkinOn)
+	{
+		bRoarSkinOn = bCovered;
+		UMaterialInterface* const Ghost = bCovered ? LoadObject<UMaterialInterface>(nullptr, GhostMaterialPath) : nullptr;
+		if (Ghost)
+		{
+			const FCataclysmLayerPaint Skin = UCataclysmBodyLayers::PutOn(*GetMesh(), *Ghost, RoarsSkin);
+			Skin.SetVectorParameterValue(GhostTintParameter, FLinearColor(0.004f, 0.003f, 0.008f));
+			Skin.SetScalarParameterValue(GhostOpacityParameter, LayerOpacity);
+		}
+		else
+		{
+			UCataclysmBodyLayers::TakeOff(*GetMesh(), RoarsSkin);
+		}
+	}
 }
 
 // ----------------------------------------------------------------------
@@ -303,9 +474,17 @@ void ACataclysmVoidNexusCharacter::Tick(float DeltaSeconds)
 	{
 		return;
 	}
+	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	const bool bWindsNothingUp = !Brain || Brain->WindingUpAbility == INDEX_NONE;
 	if (FightBeganAt < 0.0f)
 	{
 		FightBeganAt = static_cast<float>(World->GetTimeSeconds());
+		// IT WAKES as its fight begins: the eyes open and it rises out of its rest. NOT OVER AN ATTACK IT WINDS UP ALREADY: its brain has
+		// stepped before this (`Super::Tick`), and waking over that attack's movement let its first blow land out of a body that only rose.
+		if (bWindsNothingUp)
+		{
+			PlayItsOwn(FCataclysmVoidNexusMoves::Wake);
+		}
 		for (ACataclysmNexusSeal* Seal : ACataclysmNexusSeal::AllIn(World))
 		{
 			Seals.Add(Seal);
@@ -313,15 +492,21 @@ void ACataclysmVoidNexusCharacter::Tick(float DeltaSeconds)
 	}
 
 	// AN ATTACK THAT WILL NOT LAND MARKS NOTHING: its brain has given up the wind-up its markers were drawn for.
-	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
-	if (!Brain || Brain->WindingUpAbility == INDEX_NONE)
+	if (bWindsNothingUp)
 	{
 		DismissItsMarkers();
 		GetCharacterMovement()->RotationRate.Yaw = FCataclysmVoidNexusFight::TurnDegreesPerSecond;
 	}
 	StepDevour();
+	// DAMAGE GIVEN BACK FOR ITS DEVOUR CAN KILL IT. Then it has died in the line above, and nothing of a living Nexus follows: its looks
+	// would make the threads of its pull anew, which its death has just ended.
+	if (UCataclysmSkillEffects::IsDead(this))
+	{
+		return;
+	}
 	LetALitSealTakeThemOff();
 	DrawThemIn(DeltaSeconds);
+	StepItsLooks(DeltaSeconds);
 }
 
 void ACataclysmVoidNexusCharacter::StepTheCamera()
@@ -337,9 +522,38 @@ void ACataclysmVoidNexusCharacter::StepTheCamera()
 		}
 	}
 	bGoesOnFromASave &= bLives;
-	KeepTheFightsCamera(bIsHere && !UCataclysmSkillEffects::IsDead(this)
-							&& (!bWaitsForThePlayersFirstAction || bGoesOnFromASave),
-						/*bAtOnce=*/bWaitsForThePlayersFirstAction);
+	const bool bFightIsOn = bIsHere && !UCataclysmSkillEffects::IsDead(this)
+		&& (!bWaitsForThePlayersFirstAction || bGoesOnFromASave);
+	KeepTheFightsCamera(bFightIsOn, /*bAtOnce=*/bWaitsForThePlayersFirstAction);
+	DrawTheCameraToIt(bFightIsOn);
+}
+
+/** 0 leaves the camera on the player for the whole of the Void Nexus's fight; the distance of 12 m stays. */
+static TAutoConsoleVariable<int32> CVarNexusCameraLooksTowardIt(
+	TEXT("Cataclysm.VoidNexus.CameraLooksTowardIt"), 1,
+	TEXT("1: while the Void Nexus lives the camera looks at a point between the player and it. 0: at the player."),
+	ECVF_Default);
+
+void ACataclysmVoidNexusCharacter::DrawTheCameraToIt(bool bFightIsOn)
+{
+	if (!GetWorld())
+	{
+		return;
+	}
+	const bool bDraws = bFightIsOn && CVarNexusCameraLooksTowardIt.GetValueOnGameThread() > 0;
+	for (TActorIterator<ACataclysmPlayerCharacter> It(GetWorld()); It; ++It)
+	{
+		// A PLAYER WHO DIED OR LEFT THE ROOM looks at themselves again, whatever the others do.
+		if (bDraws && !UCataclysmSkillEffects::IsDead(*It)
+			&& FVector::Dist2D(It->GetActorLocation(), GetActorLocation()) < ACataclysmDungeonFloor::NexusRoomWallRadiusCm)
+		{
+			It->BeginLookingToward(this, CameraLooksTowardItCm, CameraLooksTowardItShare);
+		}
+		else
+		{
+			It->EndLookingToward(this);
+		}
+	}
 }
 
 ACataclysmDungeonGameMode* ACataclysmVoidNexusCharacter::Dungeon() const
@@ -411,8 +625,16 @@ void ACataclysmVoidNexusCharacter::StepDevour()
 														 : EWarning::None);
 		}
 		bDevourClipWaits = Now == Fight::EDevour::Drag;
+		if (Now == Fight::EDevour::Flash)
+		{
+			// THE FIVE SECONDS BEFORE: it leans back, all its eyes open and the mouth opens as wide as it can.
+			PlayItsOwn(FCataclysmVoidNexusMoves::DevourIn);
+		}
 		if (Now == Fight::EDevour::Drag)
 		{
+			TArray<AActor*> Taken = UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), this, FloorBelowIt(), Fight::RoomReachCm);
+			Taken.RemoveAll([this](const AActor* One) { return ACataclysmNexusSeal::IsSafe(GetWorld(), One->GetActorLocation()); });
+			FCataclysmVoidNexusLooks::Drag(*this, Taken, SecondsToDevour());
 			// THE WHOLE FLOOR, FOR AS LONG AS IT DRAGS, and under the seals, so a lit one shows on it as the place left.
 			DevourMarker =
 				ACataclysmTelegraphMarker::ShowCircle(this, FloorBelowIt(), Fight::RoomReachCm, SecondsToDevour());
@@ -424,9 +646,9 @@ void ACataclysmVoidNexusCharacter::StepDevour()
 	}
 
 	// ITS CLIP ONCE WHAT IS LEFT OF THE DRAG IS THE CLIP'S WAY TO ITS BLOW, as each attack's is (`StartPendingWindUpClip`).
-	const float Rate =
-		StrikeAlignedPlayRate(DevourClipStrikeSeconds, Fight::DevourDragSeconds, MinimumPlayRate, MaximumPlayRate);
-	if (bDevourClipWaits && SecondsToDevour() <= DevourClipStrikeSeconds / Rate)
+	const float ClipStrikeSeconds = bWearsItsOwnBody ? FCataclysmVoidNexusMoves::DevourPull.BlowSeconds : DevourClipStrikeSeconds;
+	const float Rate = StrikeAlignedPlayRate(ClipStrikeSeconds, Fight::DevourDragSeconds, MinimumPlayRate, MaximumPlayRate);
+	if (bDevourClipWaits && SecondsToDevour() <= ClipStrikeSeconds / Rate)
 	{
 		bDevourClipWaits = false;
 		PlayOneShotAtRate(DevourClip, Rate);
@@ -475,7 +697,15 @@ void ACataclysmVoidNexusCharacter::LandTheDevour()
 	// AND ITS VOIDLINGS BEFORE THE HIT, for the same reason: its death ends those that stand.
 	RaiseTheVoidlings();
 
+	FCataclysmVoidNexusLooks::CloseTheTeeth(*this, FloorBelowIt(), Fight::RoomReachCm, LitSeals());
 	StrikeThese(Caught, Fight::DevourDamagePercent, DevourTags, TEXT("Devour"));
+	// DEAD OF WHAT THE HIT GAVE BACK, it plays its death, which began in that line: hanging tired would be played over it.
+	if (UCataclysmSkillEffects::IsDead(this))
+	{
+		return;
+	}
+	// IT HANGS DOWN, TIRED, for the three seconds of its rest. A roar it held back is played over that.
+	PlayItsOwn(FCataclysmVoidNexusMoves::Spent);
 	PlayTheRoarItHeldBack();
 }
 
@@ -500,6 +730,7 @@ void ACataclysmVoidNexusCharacter::RaiseTheVoidlings()
 		One->SetActorLocation(FVector(Middle.X, Middle.Y, Stands), /*bSweep=*/false, nullptr,
 							  ETeleportType::TeleportPhysics);
 		One->BeginTheClimb(Stands);
+		FCataclysmVoidNexusLooks::LiftAVoidling(*this, Middle, *One, FCataclysmOpenGrave::ClimbSeconds + 0.4f);
 		++Raised;
 	}
 	UE_LOG(LogCataclysm, Log, TEXT("Void Nexus: %d voidling(s) climb out of %d dark seal(s)"), Raised, DarkSeals.Num());
@@ -572,6 +803,7 @@ void ACataclysmVoidNexusCharacter::BeginEnemyAbilityWindUp(int32 Index, AActor* 
 		// ONE LET GO BY IS NOT MADE UP FOR, so a roar never leaves it with two to do in a row.
 		ErasesBegun = Fight::ErasesDueBy(FightSeconds());
 		MarkedFacings = FacingsOfAnErase(AimedAt);
+		FCataclysmVoidNexusLooks::TurnAnEye(*this, AimedAt, Fight::EraseWarningSeconds + 0.3f);
 		for (const FVector& Facing : MarkedFacings)
 		{
 			AttackMarkers.Add(ACataclysmTelegraphMarker::ShowCone(
@@ -600,14 +832,17 @@ void ACataclysmVoidNexusCharacter::StartPendingWindUpClip()
 		PendingWindUpAbility = INDEX_NONE;
 		return;
 	}
-	const float Strike = AttackClipStrikeSeconds[PendingWindUpAbility];
+	const float Strike =
+		bWearsItsOwnBody ? OwnMoveOf(PendingWindUpAbility).BlowSeconds : AttackClipStrikeSeconds[PendingWindUpAbility];
 	const float LandsAfter = Brain->WindUpLandsAt - WindUpBeganAtSeconds;
 	if (World->GetTimeSeconds() - WindUpBeganAtSeconds + UE_KINDA_SMALL_NUMBER
 		< StrikeAlignedDelaySeconds(Strike, LandsAfter, MinimumPlayRate, MaximumPlayRate))
 	{
 		return;
 	}
-	UAnimSequence* Clip = AttackClips.IsValidIndex(PendingWindUpAbility) ? AttackClips[PendingWindUpAbility].Get() : nullptr;
+	UAnimSequence* Clip = bWearsItsOwnBody ? OwnClip(OwnMoveOf(PendingWindUpAbility))
+		: AttackClips.IsValidIndex(PendingWindUpAbility) ? AttackClips[PendingWindUpAbility].Get()
+		: nullptr;
 	PendingWindUpAbility = INDEX_NONE;
 	PlayOneShotAtRate(Clip, StrikeAlignedPlayRate(Strike, LandsAfter, MinimumPlayRate, MaximumPlayRate));
 }
@@ -642,6 +877,7 @@ void ACataclysmVoidNexusCharacter::LandTheSmash(const FVector& AimedAt)
 
 	// THE GROUND ITS BRAIN MARKED: from the floor below it, towards where the wind-up was aimed.
 	const FVector Middle = FloorBelowIt();
+	FCataclysmVoidNexusLooks::Smash(*this, Middle, Fight::WayTo(Middle, AimedAt, GetActorForwardVector()), bRound);
 	StrikeThese(UCataclysmTargeting::FindEnemiesInCone(
 					GetWorld(), this, Middle, Fight::WayTo(Middle, AimedAt, GetActorForwardVector()), Fight::SmashReachCm,
 					bRound ? 360.0f : Fight::SmashAngleDegrees),
@@ -662,6 +898,10 @@ void ACataclysmVoidNexusCharacter::FireTheBlackShot(const FVector& AimedAt)
 		this, From, From + Fight::WayTo(Middle, AimedAt, GetActorForwardVector()) * Fight::RoomReachCm, Fight::ShotRadiusCm,
 		Fight::ShotSpeedCmPerSecond, Fight::ShotPierce, /*bInReturns=*/false, Fight::ShotDamagePercent,
 		UCataclysmSkillShapes::TagsFromCell(SoulfallTags), /*bInBurns=*/false);
+	if (LastBlackShot)
+	{
+		FCataclysmVoidNexusLooks::HangOnTheShot(*this, *LastBlackShot, Fight::WayTo(Middle, AimedAt, GetActorForwardVector()));
+	}
 }
 
 TArray<FVector> ACataclysmVoidNexusCharacter::FacingsOfAnErase(const FVector& AimedAt) const
@@ -710,6 +950,8 @@ void ACataclysmVoidNexusCharacter::LayTheWedges(const FVector& AimedAt)
 		{
 			Wedge->OneCastsSweeps = WedgesBurn;
 			Wedge->LieAs(ECataclysmFloorKind::Flesh);
+			FCataclysmVoidNexusLooks::Peel(*this, Looks, *Wedge, Middle, Facing, Fight::RoomReachCm, Fight::EraseAngleDegrees,
+										   Fight::EraseBurnSeconds);
 			Wedges.Add(Wedge);
 		}
 	}
@@ -781,12 +1023,22 @@ void ACataclysmVoidNexusCharacter::HandleDeath()
 		Brain->CancelWindUp();
 	}
 	Super::HandleDeath();
+	// ITS OWN BODY IS PULLED INTO ITS MOUTH as its death movement ends; the golem lies where it fell.
+	FCataclysmVoidNexusLooks::Die(*this, Looks, bWearsItsOwnBody ? FCataclysmVoidNexusMoves::Death.Seconds - 0.5f : 1.0f);
+	if (bRoarSkinOn)
+	{
+		bRoarSkinOn = false;
+		UCataclysmBodyLayers::TakeOff(*GetMesh(), RoarsSkin);
+	}
 	KeepTheFightsCamera(false);
+	DrawTheCameraToIt(false);
 }
 
 void ACataclysmVoidNexusCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	ClearTheFloorOfItsAttacks();
+	FCataclysmVoidNexusLooks::EndAll(Looks);
 	KeepTheFightsCamera(false);
+	DrawTheCameraToIt(false);
 	Super::EndPlay(EndPlayReason);
 }

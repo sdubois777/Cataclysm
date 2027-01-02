@@ -6,6 +6,7 @@
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameplayTagContainer.h"
 
@@ -115,4 +116,63 @@ void ACataclysmShieldbearerCharacter::UseEnemyAbility(int32 Index, AActor* /*Tar
 		UCataclysmSkillEffects::ApplyHit(this, Caught, WideSwingDamagePercent, SwingTags);
 		++LastWideSwingCaught;
 	}
+}
+
+void ACataclysmShieldbearerCharacter::StandAsideForIt(bool bStandAside)
+{
+	if (bStandAside)
+	{
+		for (TActorIterator<ACataclysmEnemyCharacter> It(GetWorld()); It; ++It)
+		{
+			if (*It != this && !UCataclysmTargeting::IsHostileTo(*It, this))
+			{
+				StoodAside.Add(*It);
+			}
+		}
+	}
+	for (const TWeakObjectPtr<ACataclysmEnemyCharacter>& Each : StoodAside)
+	{
+		if (ACataclysmEnemyCharacter* const Other = Each.Get())
+		{
+			Other->GetCapsuleComponent()->IgnoreActorWhenMoving(this, bStandAside);
+			GetCapsuleComponent()->IgnoreActorWhenMoving(Other, bStandAside);
+		}
+	}
+	if (!bStandAside)
+	{
+		StoodAside.Reset();
+	}
+}
+
+void ACataclysmShieldbearerCharacter::JoinALine()
+{
+	if (!bInALine)
+	{
+		bInALine = true;
+		LineVelocity = FVector::ZeroVector;
+		StandAsideForIt(true);
+	}
+}
+
+void ACataclysmShieldbearerCharacter::WalkInTheLine(const FVector& OnTheFloor, float SpeedCmPerSecond)
+{
+	GetCharacterMovement()->StopMovementImmediately();
+	LineVelocity = FVector(-SpeedCmPerSecond, 0.0, 0.0);
+	SetActorLocationAndRotation(OnTheFloor + FVector(0.0, 0.0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight()), FRotator(0.0, 180.0, 0.0));
+}
+
+void ACataclysmShieldbearerCharacter::LeaveTheLine()
+{
+	if (bInALine)
+	{
+		bInALine = false;
+		LineVelocity = FVector::ZeroVector;
+		StandAsideForIt(false);
+	}
+}
+
+FVector ACataclysmShieldbearerCharacter::GetVelocity() const
+{
+	// AS A CHARGE SAYS ITS OWN: the line moves it with `SetActorLocation`, and its walk is chosen from this.
+	return bInALine ? LineVelocity : Super::GetVelocity();
 }

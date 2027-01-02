@@ -163,9 +163,9 @@ struct CATACLYSM_API FCataclysmEnemyVisuals
 	/** Gives a shot its attack's flight. False when it has none, or none may begin: it then needs the glow every shot has. */
 	static bool BeginShot(ACataclysmProjectile& Shot);
 
-	/** Draws what an attack shows where it strikes, and what stays there. It is turned as its creature is where it strikes round itself. */
+	/** Draws what an attack shows where it strikes, and what stays there. It is turned as its creature is where it strikes round itself, or by `Yaw`. */
 	static void PlayStrike(const ACataclysmCharacterBase& Attacker, FName Attack, const FVector& At, float RadiusCm, const AActor* Struck,
-						   FName Owner = NAME_None);
+						   FName Owner = NAME_None, TOptional<float> Yaw = {});
 
 	/** Draws a charge's strike on one it runs through, before that blow. */
 	static void PlayOnTheOneRunThrough(const ACataclysmCharacterBase& Attacker, FName Attack, const AActor& Struck, FName Owner = NAME_None);
@@ -176,6 +176,16 @@ struct CATACLYSM_API FCataclysmEnemyVisuals
 
 	/** Draws an effect once at a place of its body. */
 	static void PlayOnTheBody(const ACataclysmCharacterBase& Attacker, FName Attack, ECataclysmEnemyMoment Moment, FName Owner = NAME_None);
+
+	/**
+	 * Draws one effect of a creature at a place in the world, for what an order of its does far from its body. `bEnded`: the caller moves it
+	 * and ends it with `EndOne`; otherwise it ends by itself. Null when nothing is drawn.
+	 */
+	static UNiagaraComponent* PlayAt(const ACataclysmCharacterBase& Creature, FName Attack, ECataclysmEnemyMoment Moment, const FVector& At, float YawDegrees,
+									 bool bEnded);
+
+	/** Lets one fade that `PlayAt` gave, and forgets it. */
+	static void EndOne(TWeakObjectPtr<UNiagaraComponent>& Effect);
 
 	/** Keeps what hangs on a body in this size, however large that body is. Where it hangs moves out with the body. */
 	static void KeepItsSize(USceneComponent& Effect, const FVector& Size);

@@ -325,12 +325,6 @@ void UCataclysmEmpireRun::BeginForCharacterFacing(int32 InSeed, int32 InCataclys
 	ActiveCataclysms = InFacing.IsEmpty() ? UCataclysmRoster::ActiveFor(InCataclysmOrderSeed, InDifficultyTier)
 										  : InFacing;
 
-	// AND THE FLOORS THE EMPIRE UPGRADE TREE ADDS TO EVERY DUNGEON MADE, which need the active types for Infinite
-	// Depths, so they are set here once those are known and before the opening surge makes a dungeon. Issue #2741 slice
-	// 4, W3.
-	Surges->FloorsTheTreeAdds = TreeBonuses.FloorsAddedTo(/*bTheBoss*/ false, ActiveCataclysms.Num());
-	Surges->HalveFloorsFrom = TreeBonuses.HalveFloorsFrom;
-
 	// EVERY ACTIVE CATACLYSM IS A KEY BEFORE ANYTHING HAS HAPPENED, so one that
 	// has never sent a quest dungeon reads as 0 rather than as absent. A caller
 	// showing the player their progress towards each Cataclysm gets the whole
@@ -1360,9 +1354,7 @@ void UCataclysmEmpireRun::ResolveDungeon(int32 DungeonId,
 	}
 
 	// A DUNGEON ROLLED DEEPER HITS HARDER, in proportion to how deep it was
-	// rolled against a typical one of its kind on that tier of city. Floors a
-	// city upgrade added or removed are not counted: `BiteScale` reads `Floors`
-	// less `UpgradeFloors`.
+	// rolled against a typical one of its kind on that tier of city.
 	//
 	// POINTS AND NOT A SHARE OF THE CITY, WHICH IS ISSUE #1331. `Map->Damage`
 	// and not `Map->Bite`: the city's own maximum is deliberately not a factor
@@ -1464,12 +1456,46 @@ void UCataclysmEmpireRun::ResolveDungeon(int32 DungeonId,
 	}
 }
 
+namespace CataclysmEmpireRunShorter
+{
+	/** The floor of `NewFloors` that matches floor `FloorWalked` of `FloorsItHad`, `Last` at the most. */
+	int32 MatchingFloor(int32 FloorWalked, int32 FloorsItHad, int32 NewFloors, int32 Last)
+	{
+		const int32 Had = FMath::Max(1, FloorsItHad);
+		return FMath::Min(Last - 1, NewFloors * FMath::Clamp(FloorWalked - 1, 0, Had) / Had) + 1;
+	}
+}
+
 int32 UCataclysmEmpireRun::FloorOfAnOldHollow(int32 FloorWalked, int32 FloorsItHad)
 {
 	// NEVER PAST THE FOURTH: the last floor holds the boss, and the player has not beaten it.
 	constexpr int32 NewFloors = UCataclysmSurgeScheduler::HollowFloors;
-	const int32 Had = FMath::Max(1, FloorsItHad);
-	return FMath::Min(NewFloors - 1, NewFloors * FMath::Clamp(FloorWalked - 1, 0, Had) / Had) + 1;
+	return CataclysmEmpireRunShorter::MatchingFloor(FloorWalked, FloorsItHad, NewFloors, NewFloors);
+}
+
+int32 UCataclysmEmpireRun::FloorOfAnOldSiege(int32 FloorWalked, int32 FloorsItHad)
+{
+	constexpr int32 NewFloors = UCataclysmSurgeScheduler::SiegeFloors;
+	return CataclysmEmpireRunShorter::MatchingFloor(FloorWalked, FloorsItHad, NewFloors, NewFloors - 1);
+}
+
+void UCataclysmEmpireRun::GiveFixedFloors(FCataclysmDungeon& Dungeon, int32 NewFloors)
+{
+	const float Longest = UCataclysmDayClock::WholeDays(UCataclysmDayClock::ResolveDaysFor(NewFloors));
+	Dungeon.Floors = NewFloors;
+	Dungeon.UpgradeFloors = 0;
+
+	// THE WALK AS `MakeDungeon` GIVES IT.
+	Dungeon.WalkDays = UCataclysmSurgeScheduler::WalkDaysAsMade(NewFloors, Dungeon.SubType);
+
+	Dungeon.ResolveDays = FMath::Min(Dungeon.ResolveDays, Longest);
+	Clock->SetFloors(Dungeon.DungeonId, NewFloors);
+	if (FCataclysmDungeonTimer* Timer = Clock->Timers.FindByPredicate(
+			[Id = Dungeon.DungeonId](const FCataclysmDungeonTimer& One) { return One.DungeonId == Id; }))
+	{
+		Timer->ResolveDays = FMath::Min(Timer->ResolveDays, Longest);
+		Timer->DaysUntilResolve = FMath::Min(Timer->DaysUntilResolve, Longest);
+	}
 }
 
 TArray<int32> UCataclysmEmpireRun::GiveOldHollowsFourFloors()
@@ -1479,8 +1505,6 @@ TArray<int32> UCataclysmEmpireRun::GiveOldHollowsFourFloors()
 	{
 		return Changed;
 	}
-	constexpr int32 NewFloors = UCataclysmSurgeScheduler::HollowFloors;
-	const float Longest = UCataclysmDayClock::WholeDays(UCataclysmDayClock::ResolveDaysFor(NewFloors));
 	for (FCataclysmDungeon& Dungeon : Dungeons)
 	{
 		if (!Dungeon.IsHollow() || Dungeon.HollowFrom <= 0)
@@ -1488,23 +1512,33 @@ TArray<int32> UCataclysmEmpireRun::GiveOldHollowsFourFloors()
 			continue;
 		}
 		Dungeon.HollowFrom = 0;
-		Dungeon.Floors = NewFloors;
-		Dungeon.UpgradeFloors = 0;
+		GiveFixedFloors(Dungeon, UCataclysmSurgeScheduler::HollowFloors);
+		Changed.Add(Dungeon.DungeonId);
+	}
+	return Changed;
+}
 
-		// THE WALK AS `MakeDungeon` GIVES IT: a day a floor, less what the city's upgrade takes off, never below one.
-		const FCataclysmCity* City = Map != nullptr ? Map->Find(Dungeon.CityId) : nullptr;
-		const float Quicker =
-			City != nullptr ? City->UpgradeValueFor(ECataclysmCityUpgradeEffect::DungeonWalkDaysFewer) : 0.0f;
-		Dungeon.WalkDays = FMath::Max(1.0f, NewFloors * UCataclysmDayClock::DaysPerFloor - Quicker);
+bool UCataclysmEmpireRun::IsAnOldSiege(const FCataclysmDungeon& Dungeon)
+{
+	return Dungeon.IsTheSiege() && Dungeon.Place != ECataclysmDungeonPlace::WarField;
+}
 
-		Dungeon.ResolveDays = FMath::Min(Dungeon.ResolveDays, Longest);
-		Clock->SetFloors(Dungeon.DungeonId, NewFloors);
-		if (FCataclysmDungeonTimer* Timer = Clock->Timers.FindByPredicate(
-				[Id = Dungeon.DungeonId](const FCataclysmDungeonTimer& One) { return One.DungeonId == Id; }))
+TArray<int32> UCataclysmEmpireRun::GiveOldSiegesEightFloors()
+{
+	TArray<int32> Changed;
+	if (Clock == nullptr)
+	{
+		return Changed;
+	}
+	for (FCataclysmDungeon& Dungeon : Dungeons)
+	{
+		if (!IsAnOldSiege(Dungeon))
 		{
-			Timer->ResolveDays = FMath::Min(Timer->ResolveDays, Longest);
-			Timer->DaysUntilResolve = FMath::Min(Timer->DaysUntilResolve, Longest);
+			continue;
 		}
+		Dungeon.Place = ECataclysmDungeonPlace::WarField;
+		Dungeon.FloorsRolled = UCataclysmSurgeScheduler::SiegeFloors;
+		GiveFixedFloors(Dungeon, UCataclysmSurgeScheduler::SiegeFloors);
 		Changed.Add(Dungeon.DungeonId);
 	}
 	return Changed;
@@ -1647,18 +1681,13 @@ void UCataclysmEmpireRun::RelocateQuestDungeon(int32 DungeonId,
 	Dungeon->CityId = MovingTo;
 	Dungeon->ArrivedDay = OutReport.Day; // A Siege's growth counts from here. Issue #51 slice B4.
 
-	// WHAT IT KEEPS IS WHAT IT ROLLED. The floors and the walk a city's upgrades move are those of the city it stands on,
-	// "Dungeons here have 5 more floors", so the new city's count now and the old one's no longer. Since 2026-12-31.
-	FollowTheUpgrades(*Dungeon);
-
 	// AND `CityTier` DOES NOT MOVE WITH IT, WHICH IS THE OTHER HALF OF THAT
 	// RULING. This line used to read `Dungeon->CityTier = To->Tier;`.
 	//
 	// `CityTier` IS NOT "THE HOST'S TIER". Its own comment says what it is --
 	// "that city's tier when the dungeon spawned, which set its depth" -- and
 	// `BiteScale` is the only thing in the game that reads it: it divides
-	// the floors the dungeon was rolled with (`Floors` less `UpgradeFloors`)
-	// by the midpoint of `SpecFor(Type, CityTier)`. Both halves of
+	// `Floors` by the midpoint of `SpecFor(Type, CityTier)`. Both halves of
 	// that division have to come from the SAME specification row. Moving the
 	// tier while leaving `Floors` alone made them come from different rows, so
 	// a Quest dungeon that drifted inward onto a bigger city read as shallower
@@ -1963,7 +1992,6 @@ void UCataclysmEmpireRun::CityFell(int32 CityId, FCataclysmDayReport& OutReport)
 
 			Dungeon->CityId = Refuge;
 			Dungeon->ArrivedDay = OutReport.Day; // A Siege's growth counts from here. Issue #51 slice B4.
-			FollowTheUpgrades(*Dungeon); // Its new city's, as on the timer's move.
 
 			OutReport.Relocated.Add(DungeonId);
 			OutReport.MovedByAFall.Add(DungeonId);
@@ -2064,7 +2092,7 @@ void UCataclysmEmpireRun::AddFallenCityDungeon(
 
 	FCataclysmDungeon Dungeon =
 		UCataclysmSurgeScheduler::MakeFallenCityDungeon(
-			NextDungeonId, *City, OutReport.Day, DungeonsAbsorbed, Surges->FloorsTheTreeAdds, Surges->HalveFloorsFrom);
+			NextDungeonId, *City, OutReport.Day, DungeonsAbsorbed);
 
 	// A FALLEN CITY CARRIES MODIFIERS TOO. The design's rule is about dungeons
 	// and names no exception -- "a dungeon carries one modifier per difficulty
@@ -2127,6 +2155,34 @@ FName UCataclysmEmpireRun::LeftEdictCarriedBy(int32 DungeonId) const
 	return City != nullptr ? City->EdictCarriedOn(Day()) : FName(NAME_None);
 }
 
+TArray<FCataclysmDungeonModifier> UCataclysmEmpireRun::DecreeModifiersOf(const FCataclysmDungeon& Dungeon) const
+{
+	if (TreeBonuses.ModifiersMore <= 0)
+	{
+		return {};
+	}
+	// WHAT A DUNGEON MADE HERE COULD HAVE DRAWN, as `GiveModifiersFrom` narrows it, less what it carries.
+	TArray<FCataclysmDungeonModifier> Pool = UCataclysmDungeonModifierRules::PoolThatWorksIn(
+		Dungeon, UCataclysmDungeonModifierRules::PoolFor(ModifierPool, LivingCataclysms()), DifficultyTier);
+	if (Dungeon.IsARift())
+	{
+		Pool = UCataclysmDungeonModifierRules::RiftPoolFor(Pool, DifficultyTier);
+	}
+	const FName Left = LeftEdictCarriedBy(Dungeon.DungeonId);
+	Pool.RemoveAll([&Dungeon, &Left](const FCataclysmDungeonModifier& Row)
+				   { return Dungeon.Modifiers.Contains(Row.RowKey) || Row.RowKey == Left; });
+
+	// THE SAME ONES EVERY TIME IT IS ASKED: each row has a number of its own from the dungeon's seed and its name, and
+	// the lowest are taken. So nothing is saved, and a row that leaves the pool changes the answer only when it was one.
+	const uint32 Seed = static_cast<uint32>(Dungeon.WalkSeed(WalkSeedMask));
+	const auto NumberOf = [Seed](const FCataclysmDungeonModifier& Row)
+	{ return FCrc::StrCrc32(*Row.RowKey.ToString(), Seed); };
+	Pool.Sort([&NumberOf](const FCataclysmDungeonModifier& One, const FCataclysmDungeonModifier& Other)
+			  { return NumberOf(One) < NumberOf(Other); });
+	Pool.SetNum(FMath::Min(Pool.Num(), TreeBonuses.ModifiersMore));
+	return Pool;
+}
+
 TArray<FName> UCataclysmEmpireRun::ModifiersCarriedBy(int32 DungeonId) const
 {
 	const FCataclysmDungeon* Dungeon = FindDungeon(DungeonId);
@@ -2137,6 +2193,10 @@ TArray<FName> UCataclysmEmpireRun::ModifiersCarriedBy(int32 DungeonId) const
 
 	// BEYOND ITS COUNT: after its own, and not in place of one of them.
 	TArray<FName> Carried = Dungeon->Modifiers;
+	for (const FCataclysmDungeonModifier& Row : DecreeModifiersOf(*Dungeon))
+	{
+		Carried.Add(Row.RowKey);
+	}
 	const FName Left = LeftEdictCarriedBy(DungeonId);
 	if (!Left.IsNone())
 	{
@@ -2153,7 +2213,7 @@ float UCataclysmEmpireRun::ModifierScoreCarriedBy(int32 DungeonId) const
 		return 0.0f;
 	}
 
-	float Score = Dungeon->ModifierScore;
+	float Score = Dungeon->ModifierScore + UCataclysmDungeonModifierRules::DangerOf(DecreeModifiersOf(*Dungeon));
 	const FName Left = LeftEdictCarriedBy(DungeonId);
 
 	// ONLY WHEN IT WAS ADDED: one already among its own is already in its score.
@@ -2211,6 +2271,21 @@ bool UCataclysmEmpireRun::ClearDungeon(int32 DungeonId)
 		// that discards it: everything below runs only for a dungeon that
 		// really did come off the map.
 		return false;
+	}
+
+	// OPPORTUNIST: every other dungeon on that city whose timer runs out waits longer, 1 day a point. 2027-01-01.
+	LastClearMadeWait = 0;
+	if (TreeBonuses.DaysTheOthersWaitAtAClear > 0.0f && CityId != INDEX_NONE && Clock != nullptr)
+	{
+		for (FCataclysmDungeonTimer& Timer : Clock->Timers)
+		{
+			const FCataclysmDungeon* Other = FindDungeon(Timer.DungeonId);
+			if (Other != nullptr && Other->CityId == CityId && Other->Resolves())
+			{
+				Timer.DaysUntilResolve += TreeBonuses.DaysTheOthersWaitAtAClear;
+				++LastClearMadeWait;
+			}
+		}
 	}
 
 	// THE EMPIRE UPGRADE POINTS THE DEFEAT EARNS, MEASURED NOW: the base for its kind times the share of the empire's
@@ -2538,6 +2613,65 @@ void UCataclysmEmpireRun::NoteLastRunLost(int32 InDay, int32 InTier, int32 InAre
 	LastRunLostArenas = InArenas;
 }
 
+TArray<int32> UCataclysmEmpireRun::GiveOldDungeonsTodaysDepth()
+{
+	TArray<int32> Changed;
+	if (Clock == nullptr)
+	{
+		return Changed;
+	}
+	for (FCataclysmDungeon& Dungeon : Dungeons)
+	{
+		// THE ONE BEING WALKED KEEPS WHAT IT IS UNTIL THE WALK ENDS.
+		if (Dungeon.DungeonId != Clock->CurrentDungeonId && GiveTodaysDepth(Dungeon))
+		{
+			Changed.Add(Dungeon.DungeonId);
+		}
+	}
+	return Changed;
+}
+
+bool UCataclysmEmpireRun::GiveTodaysDepth(FCataclysmDungeon& Dungeon)
+{
+	if (Dungeon.bShortDepth)
+	{
+		return false;
+	}
+	Dungeon.bShortDepth = true;
+
+	// A RIFT AND A HOLLOW HAVE THEIR FOUR FLOORS ALREADY, and the Cataclysm boss dungeon is its arena.
+	if (Dungeon.Type == ECataclysmDungeonType::Cataclysm || Dungeon.IsARift() || Dungeon.IsHollow())
+	{
+		return false;
+	}
+	const FCataclysmDungeonSpec Spec = UCataclysmSurgeScheduler::SpecFor(Dungeon.Type, Dungeon.CityTier);
+	const int32 Rolled = Dungeon.FloorsRolled > 0 ? Dungeon.FloorsRolled : Dungeon.Floors - Dungeon.UpgradeFloors;
+	int32 Floors = UCataclysmSurgeScheduler::TodaysFloorsFor(Dungeon.Type, Dungeon.CityTier, Rolled);
+	if (Dungeon.Type == ECataclysmDungeonType::FallenCity)
+	{
+		// AS `MakeFallenCityDungeon` MAKES ONE: its bosses were one for each dungeon it absorbed.
+		Floors = FMath::Clamp(Dungeon.Bosses, Spec.LeastFloors, Spec.MostFloors);
+		Dungeon.Bosses = FMath::Min(Dungeon.Bosses, UCataclysmSurgeScheduler::MostFallenCityBosses);
+		Clock->SetFloors(Dungeon.DungeonId, Floors);
+	}
+	else
+	{
+		if (Dungeon.Type == ECataclysmDungeonType::Quest && Dungeon.Cataclysm == ECataclysmType::War)
+		{
+			Floors = UCataclysmSurgeScheduler::SiegeFloors;
+		}
+		if (Clock->ChangeDepth(Dungeon.DungeonId, Floors))
+		{
+			Dungeon.ResolveDays = Clock->FindTimer(Dungeon.DungeonId)->ResolveDays;
+		}
+	}
+	Dungeon.Floors = Floors;
+	Dungeon.WalkDays = UCataclysmSurgeScheduler::WalkDaysAsMade(Floors, Dungeon.SubType);
+	Dungeon.DefenceDamage = Spec.DefenceDamage;
+	Dungeon.PopulationDamage = Spec.PopulationDamage;
+	return true;
+}
+
 double UCataclysmEmpireRun::EmpirePointsBaseFor(ECataclysmDungeonType Type)
 {
 	switch (Type)
@@ -2575,19 +2709,15 @@ void UCataclysmEmpireRun::SetTreeBonuses(const FCataclysmEmpireTreeBonuses& Bonu
 	if (Surges != nullptr)
 	{
 		Surges->GapBonusDays = Bonuses.SurgeGapDays;
-		// AND THE FLOORS IT ADDS TO DUNGEONS MADE FROM NOW ON. Issue #2741 slice 4, W3.
-		Surges->FloorsTheTreeAdds = Bonuses.FloorsAddedTo(/*bTheBoss*/ false, ActiveCataclysms.Num());
-		// AND TACTICAL ENTRY'S HALVING OF THEM, the owner's text of 2026-12-17.
-		Surges->HalveFloorsFrom = Bonuses.HalveFloorsFrom;
 	}
 }
 
-TArray<int32> UCataclysmEmpireRun::ChangeTreeBonuses(const FCataclysmEmpireTreeBonuses& Bonuses)
+void UCataclysmEmpireRun::ChangeTreeBonuses(const FCataclysmEmpireTreeBonuses& Bonuses)
 {
 	if (Map == nullptr)
 	{
 		SetTreeBonuses(Bonuses);
-		return {};
+		return;
 	}
 
 	// EVERY CITY'S SHARE UNDER THE TREE AS IT WAS, THEN THE TREE AS IT IS, THEN EVERY STANDING CITY PUT BACK AT ITS SHARE
@@ -2595,70 +2725,6 @@ TArray<int32> UCataclysmEmpireRun::ChangeTreeBonuses(const FCataclysmEmpireTreeB
 	const FCataclysmCityShares Before = Map->SharesNow();
 	SetTreeBonuses(Bonuses);
 	Map->KeepShares(Before);
-	return StandingDungeonsFollowTheUpgrades();
-}
-
-TArray<int32> UCataclysmEmpireRun::StandingDungeonsFollowTheUpgrades()
-{
-	TArray<int32> Changed;
-	for (FCataclysmDungeon& Dungeon : Dungeons)
-	{
-		if ((Clock == nullptr || Dungeon.DungeonId != Clock->CurrentDungeonId) && FollowTheUpgrades(Dungeon))
-		{
-			Changed.Add(Dungeon.DungeonId);
-		}
-	}
-	return Changed;
-}
-
-bool UCataclysmEmpireRun::FollowTheUpgrades(FCataclysmDungeon& Dungeon)
-{
-	if (Clock == nullptr || Map == nullptr || Surges == nullptr || Dungeon.IsARift() || Dungeon.IsHollow()
-		|| Dungeon.Type == ECataclysmDungeonType::Cataclysm)
-	{
-		return false;
-	}
-
-	// ONE THAT HAS FEWER FLOORS THAN TODAY'S LIMITS ALLOW WAS MADE BEFORE THEM, and keeps its floors.
-	const bool bCowLevel = Dungeon.SubType == ECataclysmDungeonSubType::CowLevel;
-	const int32 Had = Dungeon.BaseFloors();
-	if (Dungeon.Floors < (bCowLevel ? Had : UCataclysmSurgeScheduler::FewestFloorsFor(Had)))
-	{
-		return false;
-	}
-
-	// AS `MakeDungeon` AND `MakeFallenCityDungeon` MAKE THEM: the roll, halved by Tactical Entry (a Cow Level's is not),
-	// then what the tree and the city move.
-	const int32 Rolled = Dungeon.FloorsRolled > 0 ? Dungeon.FloorsRolled : Had;
-	const int32 Starting =
-		bCowLevel ? Rolled : UCataclysmSurgeScheduler::HalvedByTacticalEntry(Rolled, Surges->HalveFloorsFrom);
-	const bool bFallenCity = Dungeon.Type == ECataclysmDungeonType::FallenCity;
-	const FCataclysmCity* City = bFallenCity ? nullptr : Map->Find(Dungeon.CityId);
-	const int32 Floors = Surges->UpgradedFloors(Starting, Dungeon.SubType, City);
-
-	// A WALK OF NOUGHT IS ONE READ FROM THE FLOORS (`EffectiveWalkDaysFor`), a Fallen City's among them.
-	const float Walk = City != nullptr && Dungeon.WalkDays > 0.0f
-		? UCataclysmSurgeScheduler::WalkDaysAsMade(Floors, Dungeon.SubType, *City)
-		: Dungeon.WalkDays;
-	if (Floors == Dungeon.Floors && Starting == Had && Walk == Dungeon.WalkDays)
-	{
-		return false;
-	}
-
-	// THE TIMER FOLLOWS THE DEPTH, as when a dungeon is made. A Fallen City's never runs out, so it is left alone.
-	if (bFallenCity)
-	{
-		Clock->SetFloors(Dungeon.DungeonId, Floors);
-	}
-	else if (Floors != Dungeon.Floors && Clock->ChangeDepth(Dungeon.DungeonId, Floors))
-	{
-		Dungeon.ResolveDays = Clock->FindTimer(Dungeon.DungeonId)->ResolveDays;
-	}
-	Dungeon.FloorsRolled = Rolled;
-	Dungeon.Floors = Floors;
-	Dungeon.UpgradeFloors = Floors - Starting;
-	Dungeon.WalkDays = Walk;
-	return true;
 }
 
 TArray<FCataclysmTimerForecast> UCataclysmEmpireRun::TimersRunningOutUnder(const FCataclysmEmpireTreeBonuses& Bonuses, int32 Days)
@@ -3233,88 +3299,80 @@ void UCataclysmEmpireRun::RunTreasuryGuard(int32 Today)
 // The empire upgrade tree's walk -- issue #2741 slice 4
 // ---------------------------------------------------------------------------
 
-float UCataclysmEmpireRun::EffectiveWalkDaysFor(const FCataclysmDungeon& Dungeon) const
+bool UCataclysmEmpireRun::IsWalkedInOneDay(const FCataclysmDungeon& Dungeon) const
 {
-	// THE STORED FIGURE: the depth less any city upgrade, never below one day; or, where nothing stored one -- a Fallen
-	// City, a dungeon built by hand -- one day a floor.
-	// WHOLE DAYS, the owner's rule of 2026-12-21 (`UCataclysmDayClock::WholeDays`): the stored figure is whole when the
-	// run makes it, and this holds a hand-built or restored one to the same rule.
-	const float Stored = UCataclysmDayClock::WholeDays(Dungeon.WalkDays > 0.0f
-		? Dungeon.WalkDays
-		: static_cast<float>(FMath::Max(1, Dungeon.Floors)) * UCataclysmDayClock::DaysPerFloor);
+	// THE LAST STAND OPTION, which replaces every other reduction (W5). Never a Cow Level, whose time "cannot be reduced".
+	return TreeBonuses.OneDayWalkWithinDaysOfFalling > 0 && Dungeon.SubType != ECataclysmDungeonSubType::CowLevel
+		&& Dungeon.CityId != INDEX_NONE
+		&& IsWithinDaysOfFalling(Dungeon.CityId, TreeBonuses.OneDayWalkWithinDaysOfFalling);
+}
 
-	// A COW LEVEL, WHOSE "Time to complete is doubled and cannot be reduced": the stored figure, exactly.
+float UCataclysmEmpireRun::RunTimeRemovedFrom(const FCataclysmDungeon& Dungeon) const
+{
+	// A COW LEVEL, WHOSE "Time to complete is doubled and cannot be reduced".
 	if (Dungeon.SubType == ECataclysmDungeonSubType::CowLevel)
 	{
-		return Stored;
+		return 0.0f;
 	}
-
-	// THE MINIMUM: HALF THE BASE DEPTH, ROUNDED UP, under every reduction, a city upgrade's included -- the owner's text
-	// and answers of 2026-12-17, "you can lower it down to 1 floor and it would still take 25 days to run". The stored
-	// figure is held to it too, because a city's floor and walk upgrades lower it.
-	const float Minimum = Dungeon.MinimumWalkDays();
-
-	// NO WALK NODE: the stored figure, at the minimum or above.
-	if (!TreeBonuses.ReachesTheWalk())
+	if (IsWalkedInOneDay(Dungeon))
 	{
-		return FMath::Max(Minimum, Stored);
+		return UCataclysmDayClock::MostRunTimeRemoved;
 	}
 
-	// THE LAST STAND OPTION: one day, replacing every other reduction (W5).
-	if (TreeBonuses.OneDayWalkWithinDaysOfFalling > 0 && Dungeon.CityId != INDEX_NONE
-		&& IsWithinDaysOfFalling(Dungeon.CityId, TreeBonuses.OneDayWalkWithinDaysOfFalling))
+	// EVERY NODE TAKES A SHARE OF THE WHOLE WALK, THE SHARES ARE ADDED, AND TOGETHER THEY TAKE HALF AT THE MOST. The
+	// owner, 2027-01-01: "keep the runtime ones up to however many get you to the 50% cap".
+	float Removed = TreeBonuses.RunTimeRemoved;
+	if (Dungeon.Type == ECataclysmDungeonType::FallenCity)
+	{
+		Removed += TreeBonuses.RunTimeRemovedOnFallenCities;
+	}
+	return FMath::Clamp(Removed, 0.0f, UCataclysmDayClock::MostRunTimeRemoved);
+}
+
+float UCataclysmEmpireRun::EffectiveWalkDaysFor(const FCataclysmDungeon& Dungeon) const
+{
+	if (IsWalkedInOneDay(Dungeon))
 	{
 		return 1.0f;
 	}
 
-	// THE FLAT DAYS FIRST (W1): The Delver; Opportunist when no other dungeon stands on the city (W9); the per-type days,
-	// to their cap (Sovereign's Haste's until 2026-12-17, W8, and no node's since); Imperial Roads on a Fallen City
-	// dungeon. RAPID DESCENT IS NOT ONE OF THEM SINCE
-	// 2026-12-04: it took 0.1 day a point for each floor cleared before the last (W2), which at 10 points was the whole
-	// one-day-a-floor rate and brought every depth to the one-day minimum; the owner ruled it "-2.5% per point", so it is
-	// in `WalkTimeFactor` below with Pacing (Overclock and Temporal Mastery until they became floor nodes on 2026-12-06).
-	// `docs/DECISIONS.md`, 2026-12-04.
-	float Flat = TreeBonuses.WalkDaysFewer;
-	if (TreeBonuses.WalkDaysFewerWhenAlone > 0.0f && Dungeon.CityId != INDEX_NONE)
-	{
-		const bool bAlone = !Dungeons.ContainsByPredicate(
-			[&Dungeon](const FCataclysmDungeon& Other)
-			{
-				return Other.CityId == Dungeon.CityId && Other.DungeonId != Dungeon.DungeonId;
-			});
-		if (bAlone)
-		{
-			Flat += TreeBonuses.WalkDaysFewerWhenAlone;
-		}
-	}
-	const float PerType = TreeBonuses.WalkDaysFewerPerActiveType * static_cast<float>(ActiveCataclysms.Num());
-	Flat += TreeBonuses.WalkDaysFewerPerActiveTypeCap > 0.0f
-		? FMath::Min(PerType, TreeBonuses.WalkDaysFewerPerActiveTypeCap)
-		: PerType;
-	if (Dungeon.Type == ECataclysmDungeonType::FallenCity)
-	{
-		Flat += TreeBonuses.WalkDaysFewerOnFallenCities;
-	}
+	// THE STORED FIGURE, or one day a floor where nothing stored one: a Fallen City, a dungeon built by hand. It is whole
+	// when the run makes it, and this holds a hand-built or restored one to the same rule.
+	const float Stored = UCataclysmDayClock::WholeDays(Dungeon.WalkDays > 0.0f
+		? Dungeon.WalkDays
+		: static_cast<float>(FMath::Max(1, Dungeon.Floors)) * UCataclysmDayClock::DaysPerFloor);
 
-	// THEN THE SHARE LEFT, THEN THE MINIMUM (W1). Tactical Entry halved the walk here until 2026-12-17; it halves the
-	// dungeon's floors where the dungeon is made since, so the walk and the minimum both start from the halved depth.
-	// ROUNDED TO THE NEAREST WHOLE DAY BEFORE THE MINIMUM, the owner, 2026-12-21: the share left is what makes a
-	// fraction, and "you can't have .x of a day". The minimum is whole already, at least one day.
-	const float Days = (Stored - Flat) * TreeBonuses.WalkTimeFactor;
-	return FMath::Max(Minimum, UCataclysmDayClock::WholeDays(Days));
+	// A WHOLE NUMBER OF DAYS, AND A PART LEFT OVER IS ROLLED ONCE FOR EACH DUNGEON. The owner, 2026-12-21: "you can't have
+	// .x of a day. It's either a day or it isn't"; 2027-01-01: "days are whole numbers"; and the same evening, asked "Should
+	// each dungeon roll for the leftover part of a day?": "Yes, roll it". A walk worked out as 4.75 days is 5 for three
+	// dungeons in four and 4 for the fourth, so every point of a run time node shortens some dungeons by a whole day. The
+	// draw is the dungeon's own and never changes, so one point more never makes its walk longer.
+	//
+	// A THOUSANDTH OF A DAY IS NO PART: 0.8 times 10 can be a little off 8 in a float. NEVER BELOW HALF THE FLOORS, ROUNDED UP.
+	constexpr float Thousandth = 0.001f;
+	const float Days = Stored * (1.0f - RunTimeRemovedFrom(Dungeon));
+	const float Nearest = FMath::RoundToFloat(Days);
+	const float Whole = FMath::IsNearlyEqual(Days, Nearest, Thousandth) ? Nearest
+																		: FMath::FloorToFloat(Days + LeftoverDayDrawOf(Dungeon));
+	return FMath::Max(Dungeon.MinimumWalkDays(), Whole);
+}
+
+float UCataclysmEmpireRun::LeftoverDayDrawOf(const FCataclysmDungeon& Dungeon) const
+{
+	// THROUGH THE SEED MIX, as The Warlord's roll is, so the dungeons of one run, whose numbers follow each other, draw apart.
+	return FRandomStream(CataclysmSeedMix::Mix(Dungeon.WalkSeed(WalkSeedMask), LeftoverDaySalt, 0)).GetFraction();
 }
 
 int32 UCataclysmEmpireRun::WalkDaysForFloor(const FCataclysmDungeon& Dungeon, int32 Floor) const
 {
 	// OVER THE FLOORS WALKED, not the depth: a per-Cataclysm boss dungeon is 125 floors deep and walks one arena, so its
-	// one day is charged on that arena (per-Cataclysm bosses, 2026-12-09).
+	// one day is charged on that arena; a Horde walks two waves for each of its floors, so every second wave costs the day.
+	//
+	// WHAT THE FLOORS SO FAR HAVE COST, LESS WHAT THE ONES BEFORE THIS HAD: each is the whole part of its share, so every
+	// floor costs whole days and the last one ends on the walk's whole figure.
 	const int64 Walked = FMath::Max(1, Dungeon.FloorsWalked());
 	const int64 Whole = FMath::RoundToInt64(static_cast<double>(EffectiveWalkDaysFor(Dungeon)));
 	const int64 Reached = FMath::Clamp<int64>(Floor, 1, Walked);
-
-	// THE WHOLE DAYS DUE BY THE END OF THIS FLOOR, LESS THOSE DUE BY THE END OF THE ONE BEFORE, in integers, so the
-	// floors of a whole walk add up to its figure exactly. A float rate did not: 0.7 added ten times is not 7.0 in
-	// float, and the clock spent 6 days and carried the rest into the next walk. The owner, 2026-12-21.
 	return static_cast<int32>(Reached * Whole / Walked - (Reached - 1) * Whole / Walked);
 }
 
@@ -3432,7 +3490,10 @@ float UCataclysmEmpireRun::ResolveBonusDaysFor(int32 DungeonId) const
 	{
 		return 0.0f;
 	}
-	return TreeBonuses.ResolveDaysFor(City->Tier, Map->DefenceFractionOf(*City));
+	// AND THE CITY'S OWN UPGRADE, "Dungeons here wait 3 days longer before they hit", on every dungeon standing on it from
+	// the day it is finished, as the tree's days are. 2027-01-01.
+	return TreeBonuses.ResolveDaysFor(City->Tier, Map->DefenceFractionOf(*City))
+		+ City->UpgradeValueFor(ECataclysmCityUpgradeEffect::DungeonsWaitLonger);
 }
 
 double UCataclysmEmpireRun::LivingPopulationShare() const
@@ -3510,6 +3571,14 @@ FCataclysmDayReport UCataclysmEmpireRun::ResolveDungeonOnDeath(int32 DungeonId)
 	if (LetABonusDungeonLeave(DungeonId))
 	{
 		return Report;
+	}
+
+	// ONE MADE BEFORE 2027-01-01, which a load left alone because it was being walked, hits as it will stand from now on. Its
+	// old depth and hit measured by today's would take about twice what either day's dungeon takes.
+	if (FCataclysmDungeon* DiedIn = Dungeons.FindByPredicate(
+			[DungeonId](const FCataclysmDungeon& Each) { return Each.DungeonId == DungeonId; }))
+	{
+		GiveTodaysDepth(*DiedIn);
 	}
 
 	Report.Resolved.Add(DungeonId);
@@ -3975,9 +4044,6 @@ void UCataclysmEmpireRun::CompleteCityUpgrade(int32 CityId, FCataclysmCityUpgrad
 		// do, because it involves dungeons.
 		Map->AddUpgrade(CityId, Bought);
 	}
-
-	// "DUNGEONS HERE HAVE 5 MORE FLOORS" MEANS THE ONES STANDING HERE TOO, since 2026-12-31.
-	StandingDungeonsFollowTheUpgrades();
 
 	// A PURCHASE OR A RAISE OF IT: a raise fires it again at the new tier's full figure (Q9, issue #1265).
 	if (Bought.Effect == ECataclysmCityUpgradeEffect::RemoveDungeons)

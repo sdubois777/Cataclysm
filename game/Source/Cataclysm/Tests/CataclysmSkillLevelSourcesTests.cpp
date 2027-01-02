@@ -530,7 +530,7 @@ bool FCataclysmSkillLevelSourcesBurnKillTest::RunTest(const FString&)
 	// A BOSS, as the skill level death tests make one. The rarity first, then the health, because the rarity sets the
 	// creature's starting figures again.
 	constexpr int32 BossStep = 4;
-	const int32 Worth = UCataclysmEnemyScore::ScoreFor(UCataclysmEnemyScore::FloorIn(Player.World), BossStep);
+	const int32 Worth = UCataclysmEnemyScore::ExperienceForAKill(UCataclysmEnemyScore::FloorIn(Player.World), BossStep);
 	Burnt->SetRarityStep(BossStep);
 	BurntsSystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 5.0f);
 	BurntsSystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 5.0f);
@@ -650,7 +650,7 @@ bool FCataclysmSkillLevelSourcesHitAndBurnTest::RunTest(const FString&)
 	// A BOSS, as the death tests make one. The rarity first, then the health, because the rarity sets the creature's
 	// starting figures again; and both creatures are Bosses, so the hit's figure on one is its figure on the other.
 	constexpr int32 BossStep = 4;
-	const int32 Worth = UCataclysmEnemyScore::ScoreFor(UCataclysmEnemyScore::FloorIn(Player.World), BossStep);
+	const int32 Worth = UCataclysmEnemyScore::ExperienceForAKill(UCataclysmEnemyScore::FloorIn(Player.World), BossStep);
 	Measure->SetRarityStep(BossStep);
 	Split->SetRarityStep(BossStep);
 	FCataclysmDamageResult Measured;
@@ -1066,7 +1066,7 @@ bool FCataclysmSkillLevelSourcesHitAndImpTest::RunTest(const FString&)
 	// BOSSES, as the death tests make them. The rarity first, because it sets the creature's starting figures again;
 	// then no evasion, block or armour once more, and the health.
 	constexpr int32 BossStep = 4;
-	const int32 Worth = UCataclysmEnemyScore::ScoreFor(UCataclysmEnemyScore::FloorIn(World), BossStep);
+	const int32 Worth = UCataclysmEnemyScore::ExperienceForAKill(UCataclysmEnemyScore::FloorIn(World), BossStep);
 	for (ACataclysmEnemyCharacter* Boss : {Measure, Split})
 	{
 		Boss->SetRarityStep(BossStep);

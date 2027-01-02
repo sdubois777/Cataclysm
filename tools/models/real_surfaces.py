@@ -185,6 +185,13 @@ class Nodes:
         return node.outputs[0]
 
 
+def drawn_for(n: Nodes, which, seed: float):
+    """The one chance in a surface: how a panel's photo is turned and shifted."""
+    node = n.new("TexWhiteNoise", noise_dimensions="1D")
+    n.put(node.inputs["W"], n.math("ADD", which, seed))
+    return node
+
+
 class Laid:
     """Where a material's pictures are read on a surface: by position from three sides, at `tile` cm (width, height), each panel
     turned and shifted its own way."""
@@ -194,9 +201,7 @@ class Laid:
         self.n, self.tile = n, tile
         at, looks = place.outputs["Object"], place.outputs["Normal"]
         which = n.new("Attribute", attribute_name=panel).outputs["Fac"]
-        chance = [n.new("TexWhiteNoise", noise_dimensions="1D") for _ in range(2)]
-        for k, node in enumerate(chance):
-            n.put(node.inputs["W"], n.math("ADD", which, 3.7 * k + 1.3 + seed))
+        chance = [drawn_for(n, which, 3.7 * k + 1.3 + seed) for k in range(2)]
         self.chance = chance[0].outputs["Color"]
         if turn:
             angles = n.vector("SCALE", chance[0].outputs["Color"], scale=6.2832)
@@ -221,6 +226,33 @@ class Laid:
         return n.mix(n.math("DIVIDE", self.share[2], n.math("ADD", n.math("ADD", self.share[0], self.share[1]), self.share[2])), first, seen[2])
 
 
+class Run:
+    """Where a material's pictures are read on a long thing: ALONG IT AND ROUND IT, and not by position, so that a wood's grain follows a bent branch and a
+    strap's hide the strap. Its mesh says at every point `run` (cm along), `round` (cm round, 0 in the middle of its front) and `girth` (cm once round, 0 for
+    what never closes). `across`: the picture's upright axis runs along the thing (a brushed sheet), and not its level one (the woods). Where the two ends of
+    `round` meet at the back, each side fades into the other over a tenth of the girth."""
+
+    def __init__(self, n: Nodes, tile, across=False, panel="panel", seed=0.0):
+        self.n, self.tile, self.across = n, tile, across
+        value = lambda word: n.new("Attribute", attribute_name=word).outputs["Fac"]  # noqa: E731
+        self.chance = drawn_for(n, value(panel), 1.3 + seed).outputs["Color"]
+        shift = n.parts(n.vector("SCALE", self.chance, scale=3.0 * tile[0]))
+        run, turn, girth = value("run"), value("round"), value("girth")
+        self.run = n.math("ADD", run, shift[0])
+        other = n.math("SUBTRACT", turn, n.math("MULTIPLY", n.math("SIGN", turn), girth))
+        self.round = [n.math("ADD", one, shift[1]) for one in (turn, other)]
+        far = n.math("DIVIDE", n.math("ABSOLUTE", turn), n.math("ADD", girth, 1e-3))
+        self.share = n.math("MULTIPLY", n.math("MULTIPLY", n.step(far, 0.4, 0.5), 0.5), n.math("GREATER_THAN", girth, 0.01))
+
+    def read(self, path, data=True, size=1.0):
+        n, (wide, high) = self.n, self.tile
+        seen = []
+        for turn in self.round:
+            at = (n.math("DIVIDE", turn, wide * size), n.math("DIVIDE", self.run, high * size)) if self.across else (n.math("DIVIDE", self.run, wide * size), n.math("DIVIDE", turn, high * size))
+            seen.append(n.picture(path, data, n.together(*at)))
+        return n.mix(self.share, *seen)
+
+
 def mean_light(path) -> float:
     """A colour picture's average light (linear, 0 to 1)."""
     import bpy
@@ -236,9 +268,9 @@ def mean_light(path) -> float:
     return float((linear * (0.2126, 0.7152, 0.0722)).sum(1).mean())
 
 
-def surface(name: str, look: Look, condition: float = 0.6, panel: str = "panel", touch: str = "touch", edge: float = 0.25, hollow: float = 3.0, dust: float = 55.0):
-    """A material for a fine model. `edge`: an edge is what turns within this many cm; `hollow`: a hollow is what is closed in within
-    this many cm; `dust`: dust lies up to this height over the floor."""
+def surface(name: str, look: Look, condition: float = 0.6, panel: str = "panel", touch: str = "touch", edge: float = 0.25, hollow: float = 3.0, dust: float | None = 55.0, lay=None):
+    """A material for a fine model. `lay`: how the photo is laid on, called with the nodes and the tile (`Run`); without it by position (`Laid`). `edge`: an edge is what turns within this many cm; `hollow`: a hollow is what is closed in within
+    this many cm; `dust`: dust lies up to this height over the floor (None: nowhere)."""
     import bpy
 
     found = files(look.name)
@@ -249,7 +281,7 @@ def surface(name: str, look: Look, condition: float = 0.6, panel: str = "panel",
     material.use_nodes = True
     n = Nodes(material)
     skin = next(node for node in n.tree.nodes if node.type == "BSDF_PRINCIPLED")
-    laid = Laid(n, tile, look.turn, panel)
+    laid = lay(n, tile) if lay else Laid(n, tile, look.turn, panel)
     photo, rough, height = laid.read(found["colour"], False), n.light_of(laid.read(found["rough"])), n.light_of(laid.read(found["height"]))
     slow = n.light_of(laid.read(found["height"], size=SLOW))
 
@@ -262,7 +294,7 @@ def surface(name: str, look: Look, condition: float = 0.6, panel: str = "panel",
     open_ = n.step(closed.outputs["AO"], 0.45, 0.95)
     hollows = n.math("SUBTRACT", 1.0, open_)
     edges = n.math("MULTIPLY", n.step(n.math("SUBTRACT", 1.0, n.vector("DOT_PRODUCT", bevel.outputs[0], shape.outputs["Normal"])), 0.01, 0.2), open_)
-    low = n.math("SUBTRACT", 1.0, n.step(n.parts(shape.outputs["Position"])[2], 6.0, dust))
+    low = 0.0 if dust is None else n.math("SUBTRACT", 1.0, n.step(n.parts(shape.outputs["Position"])[2], 6.0, dust))
     touched = n.new("Attribute", attribute_name=touch).outputs["Fac"]
     up, down = n.math("SUBTRACT", height, 0.5), n.math("SUBTRACT", 0.5, height)          # the photo's own height breaks every mask
 

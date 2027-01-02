@@ -110,7 +110,7 @@ namespace CataclysmRiftsTest
 // ---------------------------------------------------------------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRiftsFourFloorsTest,
-	"Cataclysm.Rifts.ARiftIsFourFloorsWithTheTimerOfFourFloorsWhateverTheTreeAdds",
+	"Cataclysm.Rifts.ARiftIsFourFloorsWithTheTimerOfFourFloorsInEveryRing",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmRiftsFourFloorsTest::RunTest(const FString& Parameters)
@@ -118,8 +118,6 @@ bool FCataclysmRiftsFourFloorsTest::RunTest(const FString& Parameters)
 	using namespace CataclysmRiftsTest;
 
 	UCataclysmEmpireRun* Run = MakeEmptyRun();
-	// THE TREE ADDS FIVE FLOORS TO EVERY DUNGEON, so a Rift that took them would read nine.
-	Run->Surges->FloorsTheTreeAdds = 5;
 
 	const float Least = UCataclysmDayClock::ResolveDaysFor(UCataclysmSurgeScheduler::RiftFloors)
 		* (1.0f - UCataclysmSurgeScheduler::ResolveJitter);
@@ -136,20 +134,18 @@ bool FCataclysmRiftsFourFloorsTest::RunTest(const FString& Parameters)
 																	true, ECataclysmDungeonType::Quest,
 																	ECataclysmType::Demonic);
 			TestEqual(TEXT("a Rift is four floors"), Rift.Floors, 4);
-			TestEqual(TEXT("and nothing the tree added is counted on it"), Rift.UpgradeFloors, 0);
 			TestTrue(TEXT("its sub-type is Demonic's, Sacrificial"),
 					 Rift.SubType == ECataclysmDungeonSubType::Sacrificial);
 			// WITHIN HALF A DAY OF THE BAND: the timer is rounded to whole days since 2026-12-21.
 			TestTrue(TEXT("its timer is a 4-floor dungeon's"),
 					 Rift.ResolveDays >= Least - 0.5f && Rift.ResolveDays <= Most + 0.5f);
 
-			// CONTROL: the same roll for Death's Quest dungeon keeps the Quest row's depth and the tree's five.
+			// CONTROL: the same roll for Death's Quest dungeon keeps the Quest row's depth.
 			FRandomStream Same(Seed);
 			const FCataclysmDungeon Horde = Run->Surges->MakeDungeon(200 + Seed, FirstOf(*Run, Tier), Run->Day(), Same,
 																	 true, ECataclysmDungeonType::Quest,
 																	 ECataclysmType::Death);
-			TestTrue(TEXT("a Quest dungeon of another Cataclysm keeps the Quest row's depth"), Horde.Floors >= 25);
-			TestEqual(TEXT("and takes the tree's floors"), Horde.UpgradeFloors, 5);
+			TestTrue(TEXT("a Quest dungeon of another Cataclysm keeps the Quest row's depth"), Horde.Floors >= 10);
 			TestTrue(TEXT("and its timer is a deep one's"), Horde.ResolveDays > Most);
 		}
 	}
@@ -195,7 +191,7 @@ bool FCataclysmRiftsOpenAnywhereTest::RunTest(const FString& Parameters)
 
 	// AT THE START ONLY THE 12 RIM OUTPOSTS ARE EXPOSED; the 8 Bulwarks and 4 Sanctuaries are sealed. By the tier
 	// weights 5, 3 and 1.5 a Rift opens on an Outpost 60 times in 90, a Bulwark 24 and a Sanctuary 6. 300 waves give
-	// about 360 Rifts, so the bands below are several standard deviations wide.
+	// about 860 Rifts, so the bands below are several standard deviations wide.
 	UCataclysmEmpireRun* Run = MakeEmptyRun();
 	TMap<ECataclysmCityTier, int32> RiftsOn;
 	int32 Rifts = 0;

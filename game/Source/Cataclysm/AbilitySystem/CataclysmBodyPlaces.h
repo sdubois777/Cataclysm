@@ -44,7 +44,7 @@ struct FCataclysmBodyPoint
 
 struct CATACLYSM_API FCataclysmBodyPlaces
 {
-	/** A body of our own names its muzzle itself, with a socket of this name, and needs no row for it. */
+	/** A body of our own names its muzzle itself, with a socket of this name, and needs no row for it. So does a weapon the game puts into a hand: a component with this tag. */
 	static const FName MuzzleSocket;
 
 	static TConstArrayView<FCataclysmBodyPlace> Table();

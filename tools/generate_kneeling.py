@@ -50,7 +50,11 @@ def drawn(clip, second, mesh):
 
 def pose_of(clip, bones, mesh):
     """The clip's first pose, every bone in the space of the body."""
-    first = drawn(clip, 0.0, mesh)
+    return pose_of_moment(clip, 0.0, bones, mesh)
+
+
+def pose_of_moment(clip, second, bones, mesh):
+    first = drawn(clip, second, mesh)
     known, pose = {str(one) for one in unreal.AnimPoseExtensions.get_bone_names(first)}, {}
     for bone in bones:
         if bone in known:

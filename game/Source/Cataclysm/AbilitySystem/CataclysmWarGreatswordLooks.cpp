@@ -16,6 +16,7 @@
 #include "AbilitySystem/CataclysmWarWorn.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Camera/CameraComponent.h"
+#include "Character/CataclysmPlayerFigure.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -544,6 +545,7 @@ ACataclysmSwordOnAChain* ACataclysmSwordOnAChain::Make(const AActor& User, FName
 		Made->GripCm = static_cast<float>(Held->GetRelativeTransform().InverseTransformPosition(FVector::ZeroVector).Z);
 		Made->PointCm = FCataclysmSkillBodies::StrikingEndCm(*Held);
 		Made->Sword->SetStaticMesh(Held->GetStaticMesh());
+		CataclysmPlayerFigure::KeptLike(*Made->Sword, *Held);
 		for (int32 Index = 0; Index < Held->GetNumMaterials(); ++Index)
 		{
 			Made->Sword->SetMaterial(Index, Held->GetMaterial(Index));

@@ -2902,7 +2902,7 @@ MOVES = {
     "NS_Death_Runs_Off": 600.0, "NS_Death_Follows": 600.0, "NS_Death_Whirls": 600.0,
     "NS_War_Saw": 1800.0, "NS_War_Gash": 1800.0, "NS_War_Crumbles": 1400.0, "NS_War_Ploughs": 3000.0, "NS_War_Furrow": 1000.0, "NS_War_Gallop": 2700.0,
     "NS_War_Slides": 1400.0, "NS_War_Point_Drags": 600.0, "NS_War_Drags": 400.0,
-    "NS_Soulfire_Flight": 1200.0, "NS_Mortar_Flight": 1400.0,
+    "NS_Soulfire_Flight": 1200.0, "NS_Mortar_Flight": 1400.0, "NS_Abomination_Runs": 1500.0,
 }
 #: What makes a picture wait until the blade or the runner has passed it, at the start of an emitter's `alpha`.
 WAITS = re.compile(r"^\(+(.+?) \? 0\.0 : ")

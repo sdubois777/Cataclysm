@@ -44,6 +44,7 @@
 #include "Character/CataclysmRiftCharacter.h"
 // For "Altar" under a Rift's altar. Issue #51 slice B1.
 #include "Character/CataclysmRiftAltarCharacter.h"
+#include "Character/CataclysmSiegeWeaponCharacter.h"
 // For the words Death's enemy modifiers put on the status line. 2026-11-24.
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "Character/CataclysmBonePyreCharacter.h"
@@ -1116,6 +1117,12 @@ FString UCataclysmCombatOverlay::RiftAltarTextFor(const AActor* Actor)
 		: FString();
 }
 
+FString UCataclysmCombatOverlay::SiegeWeaponTextFor(const AActor* Actor)
+{
+	const ACataclysmSiegeWeaponCharacter* const Weapon = Cast<ACataclysmSiegeWeaponCharacter>(Actor);
+	return Weapon && !UCataclysmSkillEffects::IsDead(Weapon) ? FCataclysmSiege::Title(Weapon->Kind()).ToString() : FString();
+}
+
 FString UCataclysmCombatOverlay::InfectionBloomTextFor(const AActor* Actor)
 {
 	return Actor && Actor->IsA<ACataclysmInfectionBloomCharacter>() && !UCataclysmSkillEffects::IsDead(Actor)
@@ -1368,7 +1375,7 @@ FString UCataclysmCombatOverlay::StatusLineFor(const AActor* Actor)
 		  ChorusTextFor(Actor), BloomTextFor(Actor), HeadstoneTextFor(Actor),
 		  SpireTextFor(Actor), BeaconTextFor(Actor), VeinTextFor(Actor), VoidlingTextFor(Actor),
 		  SarcophagusTextFor(Actor), DemonPrinceTextFor(Actor), PortalTextFor(Actor), CursedAbominationTextFor(Actor), CarcassTextFor(Actor),
-		  RiftTextFor(Actor), RiftAltarTextFor(Actor),
+		  RiftTextFor(Actor), RiftAltarTextFor(Actor), SiegeWeaponTextFor(Actor),
 		  InfectionBloomTextFor(Actor), PlaguebearerTextFor(Actor), MoraleBreakTextFor(Actor),
 		  ContagiousTouchTextFor(Actor), FamishedBeastsTextFor(Actor), RelicSpiritTextFor(Actor),
 		  ChaosSpawnTextFor(Actor), BannerAssailantTextFor(Actor), TitheAngelTextFor(Actor),

@@ -76,11 +76,11 @@ bool FCataclysmEmpireLayoutShapeTest::RunTest(const FString& Parameters)
 			  2 * UCataclysmEmpireMap::Radius + 1);
 
 	// HAND-WORKED. Six cells between the outermost centres, plus half a city
-	// hanging off each end: 6 x 188 + 172 across, and 6 x 68 + 48 down.
+	// hanging off each end: 6 x 188 + 172 across, and 6 x 84 + 66 down.
 	const FVector2D Diamond = UCataclysmEmpireMapLayout::DiamondSize();
 
 	TestEqual(TEXT("the diamond is 1300 pixels across"), Diamond.X, 1300.0, 0.01);
-	TestEqual(TEXT("and 456 down"), Diamond.Y, 456.0, 0.01);
+	TestEqual(TEXT("and 570 down"), Diamond.Y, 570.0, 0.01);
 
 	// WIDER THAN IT IS TALL, because a city is. A city's box holds its tier and
 	// how much defence is left, which is a wide shape.
@@ -113,11 +113,11 @@ bool FCataclysmEmpireLayoutFitTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("a panel exactly big enough draws at full size"),
 			  UCataclysmEmpireMapLayout::ScaleToFit(SnugPanel()), 1.0f, 0.001f);
 
-	// HALF THE ROOM IS HALF THE SIZE. Hand-worked: the diamond is 1300 by 456
-	// and the margins take 48 off each axis, so a panel of 698 by 276 leaves 650
-	// by 228, which is exactly half of each.
+	// HALF THE ROOM IS HALF THE SIZE. Hand-worked: the diamond is 1300 by 570
+	// and the margins take 48 off each axis, so a panel of 698 by 333 leaves 650
+	// by 285, which is exactly half of each.
 	TestEqual(TEXT("half the room draws at half the size"),
-			  UCataclysmEmpireMapLayout::ScaleToFit(FVector2D(698.0, 276.0)),
+			  UCataclysmEmpireMapLayout::ScaleToFit(FVector2D(698.0, 333.0)),
 			  0.5f, 0.001f);
 
 	// A HUGE PANEL DOES NOT DRAW A HUGE DIAMOND. The sizes are what a city is
@@ -129,7 +129,7 @@ bool FCataclysmEmpireLayoutFitTest::RunTest(const FString& Parameters)
 
 	// AND THE SMALLER OF THE TWO AXES WINS, so the diamond fits both ways.
 	// Wide and short: the height is what binds.
-	const FVector2D WideAndShort(4000.0, 276.0);
+	const FVector2D WideAndShort(4000.0, 333.0);
 	TestEqual(TEXT("a wide, short panel is bound by its height"),
 			  UCataclysmEmpireMapLayout::ScaleToFit(WideAndShort), 0.5f, 0.001f);
 
@@ -161,16 +161,24 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireLayoutPositionTest,
 bool FCataclysmEmpireLayoutPositionTest::RunTest(const FString& Parameters)
 {
 	const FVector2D Panel(1200.0, 800.0);
-	const FVector2D Centre = Panel * 0.5;
 
-	// THE PILLAR IS AT (0,0) AND LANDS IN THE MIDDLE OF THE PANEL, whatever the
-	// scale. It is the thing the whole map is about.
+	// THE PILLAR IS AT (0,0) AND LANDS IN THE MIDDLE ACROSS, with the diamond's top at the panel's top margin, whatever the
+	// scale. It is the thing the whole map is about. NOT IN THE MIDDLE DOWN, since 2027-01-01: the line under the map takes its room
+	// from the panel, and the map must stay where it is when that line grows.
 	for (const float Scale : { 0.25f, 0.5f, 1.0f })
 	{
-		TestEqual(FString::Printf(
-			TEXT("at a scale of %.2f the Pillar is in the middle"), Scale),
-			UCataclysmEmpireMapLayout::PositionFor(0, 0, Scale, Panel), Centre);
+		const FVector2D Pillar = UCataclysmEmpireMapLayout::PositionFor(0, 0, Scale, Panel);
+		TestEqual(FString::Printf(TEXT("at a scale of %.2f the Pillar is in the middle across"), Scale), Pillar.X, Panel.X * 0.5, 0.01);
+		TestEqual(FString::Printf(TEXT("at a scale of %.2f the diamond begins a margin under the panel's top"), Scale),
+				  Pillar.Y - UCataclysmEmpireMapLayout::DiamondSize().Y * Scale * 0.5,
+				  static_cast<double>(UCataclysmEmpireMapLayout::FitMarginPx), 0.01);
+		TestEqual(FString::Printf(TEXT("**at a scale of %.2f it stays there in a panel 200 less tall**"), Scale),
+				  UCataclysmEmpireMapLayout::PositionFor(0, 0, Scale, Panel - FVector2D(0.0, 200.0)), Pillar);
 	}
+	const FVector2D Fits(3000.0, 500.0);
+	TestEqual(TEXT("in a panel the diamond just fits, it is the middle down as well"),
+			  UCataclysmEmpireMapLayout::PositionFor(0, 0, UCataclysmEmpireMapLayout::ScaleToFit(Fits), Fits).Y, Fits.Y * 0.5, 0.01);
+	const FVector2D Centre = UCataclysmEmpireMapLayout::PositionFor(0, 0, 1.0f, Panel);
 
 	// THE ROW GROWS DOWNWARDS AND THE COLUMN RIGHTWARDS, which is what turns the
 	// taxicab ball into a diamond rather than a square.
@@ -525,7 +533,7 @@ bool FCataclysmEmpireLabelScaleTest::RunTest(const FString& Parameters)
 	// AND THE SCALE THE SCREEN HANDS THE BUTTON IS THE SCALE IT DRAWS THE BOX
 	// AT, which is the whole point: at half the size the box holds exactly the
 	// words it held at full size.
-	const FVector2D Panel(698.0, 276.0);
+	const FVector2D Panel(698.0, 333.0);
 	const float Scale = UCataclysmEmpireMapLayout::ScaleToFit(Panel);
 
 	TestEqual(TEXT("a half-size panel draws at half scale"), Scale, 0.5f, 0.001f);
@@ -618,6 +626,9 @@ bool FCataclysmEmpireLabelFitsTest::RunTest(const FString& Parameters)
 		SmallLabels.Add(UCataclysmEmpireMapLayout::CityLabel(Erased, City.CityId));
 	}
 
+	// AND THE LINE THAT COUNTS A CITY'S DUNGEONS, of eights, the widest digit: more of both than a run has shown.
+	SmallLabels.Add(TEXT("88 dungeons, 88 days"));
+
 	TestTrue(TEXT("there are labels to measure"), Labels.Num() > 0 && SmallLabels.Num() > 0);
 
 	// THE SAME ARITHMETIC THE BUTTON DOES. See
@@ -666,6 +677,15 @@ bool FCataclysmEmpireLabelFitsTest::RunTest(const FString& Parameters)
 				 Needed <= UCataclysmEmpireMapLayout::CityWidthPx);
 	}
 
+	// AND THREE LINES OF THE SMALLER WORDS FIT THE BOX'S HEIGHT: the city, its dungeons and its Void stacks.
+	{
+		FSlateFontInfo Font = DesignedFont;
+		Font.Size = FMath::FloorToInt(DesignedPoints * UCataclysmEmpireMapLayout::TwoLineLabelShare);
+		const float Tall = 3.0f * static_cast<float>(Measure->GetMaxCharacterHeight(Font));
+		TestTrue(FString::Printf(TEXT("three lines are %.0f pixels tall and the box %.0f"), Tall, UCataclysmEmpireMapLayout::CityHeightPx),
+				 Tall <= UCataclysmEmpireMapLayout::CityHeightPx);
+	}
+
 	AddInfo(FString::Printf(
 		TEXT("the widest label is \"%s\", filling %.0f%% of its box at full "
 			 "size"), *WorstLabel, Worst * 100.0f));
@@ -678,12 +698,14 @@ bool FCataclysmEmpireLabelFitsTest::RunTest(const FString& Parameters)
 
 	// ---- and a real window draws at full size ------------------------------
 	//
-	// THE PANEL THE PROJECT OWNER'S MACHINE PRODUCED, worked back from their
-	// screenshot on 2026-08-31: the diamond drew at about 0.79 when it was 608
-	// pixels tall, so the canvas under the screen's four labels was about 528.
-	// That is the number that matters, because the canvas gets whatever height
-	// the labels above and below it leave.
-	const FVector2D RealPanel(1852.0, 528.0);
+	// THE PANEL THE PROJECT OWNER'S SCREEN GIVES, measured in the game's own picture at 2560 by 1080 on 2027-01-01
+	// (`Cataclysm.EmpireMapShots`): 2464 by 822 under two lines of header and over three lines of detail, each of them 26 tall.
+	// The canvas gets whatever height those labels leave, and the detail is longest for a city that more than
+	// `DetailDungeonsNamed` dungeons stand on: its own line, theirs, and how many more there are. The engine scales the
+	// screens so that the shorter side of any window counts 1080. Until that day this was 1852 by 528, worked back from a
+	// screenshot of 2026-08-31, which the 456 pixels of a map with lower boxes fitted.
+	const double DetailLines = UCataclysmEmpireMapLayout::DetailDungeonsNamed + 2;
+	const FVector2D RealPanel(2464.0, 822.0 - 26.0 * (DetailLines - 3.0));
 	const float RealScale = UCataclysmEmpireMapLayout::ScaleToFit(RealPanel);
 
 	AddInfo(FString::Printf(
@@ -766,6 +788,21 @@ bool FCataclysmEmpireGameInstanceTest::RunTest(const FString& Parameters)
 	First->AdvanceDays(300);
 	const FString AfterThreeHundred = First->Map->Render();
 
+	// EVERY DUNGEON THAT STANDS, BY KIND, SUB-TYPE, FLOORS, CITY AND THE DAY IT CAME, since 2027-01-01: with 24 dungeons a
+	// surge and nobody clearing one, every city but the Pillar has fallen after three hundred days for either seed, so
+	// the map's picture is the same for both seeds and only what stands on it tells them apart.
+	const auto StandingOn = [](const UCataclysmEmpireRun& Run)
+	{
+		FString Text;
+		for (const FCataclysmDungeon& Each : Run.Dungeons)
+		{
+			Text += FString::Printf(TEXT("%d/%d, %d floors on %d since %d; "), static_cast<int32>(Each.Type),
+									static_cast<int32>(Each.SubType), Each.Floors, Each.CityId, Each.SpawnedDay);
+		}
+		return Text;
+	};
+	const FString StandingAfterThreeHundred = StandingOn(*First);
+
 	// THE SAME SEED GIVES THE SAME EMPIRE, which is what makes a bug worth
 	// reporting: a person can say which seed it happened on.
 	const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten2; // Issue #2928: the Cataclysms this run faces are named.
@@ -774,6 +811,7 @@ bool FCataclysmEmpireGameInstanceTest::RunTest(const FString& Parameters)
 
 	TestEqual(TEXT("the same seed gives the same empire three hundred days in"),
 			  Same->Map->Render(), AfterThreeHundred);
+	TestEqual(TEXT("with the same dungeons on it"), StandingOn(*Same), StandingAfterThreeHundred);
 
 	// AND STARTING ONE THROWS THE LAST AWAY. A second run begins on day 0
 	// rather than continuing where the first had reached.
@@ -785,8 +823,7 @@ bool FCataclysmEmpireGameInstanceTest::RunTest(const FString& Parameters)
 			  Other->Map->FallenCityCount(), 0);
 
 	Other->AdvanceDays(300);
-	TestNotEqual(TEXT("and a different seed gives a different empire"),
-				 Other->Map->Render(), AfterThreeHundred);
+	TestNotEqual(TEXT("and a different seed gives a different empire"), StandingOn(*Other), StandingAfterThreeHundred);
 
 	// THE LETHALITY MODE AND THE ESCALATION REACH THE SCHEDULE.
 	const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten4; // Issue #2928: the Cataclysms this run faces are named.
@@ -795,15 +832,12 @@ bool FCataclysmEmpireGameInstanceTest::RunTest(const FString& Parameters)
 
 	TestTrue(TEXT("an accelerating run escalates"),
 			 Heretic->Surges->Mode == ECataclysmSurgeMode::Accelerating);
-	// ITS OPENING WAVE HAS LANDED, on day 0: 12 since 2026-10-20, and
-	// trunc(12 x 1.25) = 15 on Heretic. Until then it was trunc(5 x 1.25) = 6
-	// against 5. UNTIL ISSUE #2733 THE WAVE WAITED FOR DAY 1, and this asked
-	// `DungeonsInNextSurge` for the 15; the game instance now fires it as the
-	// run begins, so the next surge is the second, trunc(8 x 1.25) = 10.
-	TestEqual(TEXT("and a Heretic run opens with fifteen dungeons rather than twelve"),
-			  Heretic->DungeonCount(), 15);
-	TestEqual(TEXT("and its next surge brings trunc(8 x 1.25) = 10"),
-			  Heretic->Surges->DungeonsInNextSurge(), 10);
+	// ITS OPENING WAVE HAS LANDED, on day 0: 24 since 2027-01-01, and 24 x 1.25 = 30 on Heretic, the most one surge
+	// brings. The next surge is the second, 24 again.
+	TestEqual(TEXT("and a Heretic run opens with thirty dungeons rather than twenty-four"),
+			  Heretic->DungeonCount(), 30);
+	TestEqual(TEXT("and its next surge brings 24 x 1.25 = 30"),
+			  Heretic->Surges->DungeonsInNextSurge(), 30);
 
 	// `GetOrBeginEmpireRun` KEEPS WHAT IS THERE. It is what a console command
 	// asking to see the empire calls, and it must not restart a campaign.
@@ -1105,6 +1139,84 @@ bool FCataclysmEmpireCityDetailKindTest::RunTest(const FString& Parameters)
 }
 
 /**
+ * EACH CITY'S BOX SAYS HOW MANY DUNGEONS STAND ON IT AND WHEN THE FIRST OF THEM HITS, and the line under the map lists them one
+ * below another, the first to hit on top. Since 2027-01-01, when a surge began to bring 24 dungeons in place of 8: which city to save is
+ * the choice they are there for. CONTROLS: a city without a dungeon has one line, at the map's size, and a fallen one counts none.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireDungeonsOnACityTest,
+	"Cataclysm.EmpireScreen.ACitysBoxCountsItsDungeonsAndItsLineListsTheFirstToHitOnTop",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireDungeonsOnACityTest::RunTest(const FString& Parameters)
+{
+	using Layout = UCataclysmEmpireMapLayout;
+
+	UCataclysmEmpireRun* Run = NewObject<UCataclysmEmpireRun>();
+	const CataclysmTestRun::FBuiltAsWritten AsWritten;
+	Run->Begin(7);
+	UCataclysmEmpireMap* Map = Run->Map;
+	if (!TestTrue(TEXT("set-up: the run has a map and a clock"), Map != nullptr && Run->Clock != nullptr))
+	{
+		return false;
+	}
+	const int32 City = 0;
+	const int32 Bare = 1;
+	Run->Dungeons.Empty();
+	Run->Clock->Timers.Empty();
+	const auto Place = [&](int32 DungeonId, float Days)
+	{
+		FCataclysmDungeon Dungeon;
+		Dungeon.DungeonId = DungeonId;
+		Dungeon.CityId = City;
+		Dungeon.CityTier = Map->Find(City)->Tier;
+		Dungeon.Cataclysm = ECataclysmType::Death;
+		Dungeon.Floors = 4;
+		Dungeon.bShortDepth = true;
+		Dungeon.ResolveDays = Days;
+		Run->Dungeons.Add(Dungeon);
+		Run->Clock->AddDungeon(DungeonId, Dungeon.Floors);
+		Run->Clock->SetResolveDays(DungeonId, Days);
+	};
+
+	TestEqual(TEXT("CONTROL: a city without a dungeon has one line"), Layout::DungeonsMark(Run, City), FString());
+	TestEqual(TEXT("CONTROL: at the map's size"), Layout::CityLabelScale(Run, City, 1.0f), 1.0f);
+
+	Place(970, 9.0f);
+	TestEqual(TEXT("**one dungeon and its days**"), Layout::DungeonsMark(Run, City), FString(TEXT("\n1 dungeon, 9 days")));
+	TestEqual(TEXT("in smaller words, for the second line"), Layout::CityLabelScale(Run, City, 1.0f), Layout::TwoLineLabelShare);
+
+	// EIGHT MORE, NOT IN THE ORDER THEY HIT. The last of them hits first, tomorrow.
+	const float Days[] = {14.0f, 12.0f, 20.0f, 11.0f, 19.0f, 13.0f, 18.0f, 1.0f};
+	for (int32 Index = 0; Index < static_cast<int32>(UE_ARRAY_COUNT(Days)); ++Index)
+	{
+		Place(971 + Index, Days[Index]);
+	}
+	TestEqual(TEXT("**nine, and the days of the one that hits first**"), Layout::DungeonsMark(Run, City), FString(TEXT("\n9 dungeons, 1 day")));
+
+	const TArray<FString> Lines = Layout::CityDetailDungeonLines(Run, City, /*PlayerScore*/ 200);
+	AddInfo(FString::Printf(TEXT("A CITY'S DUNGEONS: %s"), *FString::Join(Lines, TEXT(" | "))));
+	const int32 InOrder[] = {1, 9, 11, 12, 13, 14, 18};
+	if (!TestEqual(TEXT("set-up: seven are named"), Layout::DetailDungeonsNamed, static_cast<int32>(UE_ARRAY_COUNT(InOrder)))
+		|| !TestEqual(TEXT("**seven lines, and one that says how many more**"), Lines.Num(), Layout::DetailDungeonsNamed + 1))
+	{
+		return false;
+	}
+	for (int32 Index = 0; Index < Layout::DetailDungeonsNamed; ++Index)
+	{
+		TestTrue(FString::Printf(TEXT("**line %d is the one that hits in %d**"), Index + 1, InOrder[Index]),
+				 Lines[Index].Contains(FString::Printf(TEXT(", %d day%s left"), InOrder[Index], InOrder[Index] == 1 ? TEXT("") : TEXT("s"))));
+		TestTrue(TEXT("with its score"), Lines[Index].Contains(TEXT("Dungeon Score ")));
+	}
+	TestTrue(TEXT("**and two more**"), Lines.Last().StartsWith(TEXT("and 2 more")));
+
+	TestEqual(TEXT("CONTROL: the next city's box counts none of them"), Layout::DungeonsMark(Run, Bare), FString());
+	TestTrue(TEXT("CONTROL: and its line lists none"), Layout::CityDetailDungeonLines(Run, Bare, 200).IsEmpty());
+	Map->FindMutable(City)->bFallen = true;
+	TestEqual(TEXT("CONTROL: a fallen city's box counts none"), Layout::DungeonsMark(Run, City), FString());
+	return true;
+}
+
+/**
  * THE MAP SAYS HOW MANY VOID STACKS A CITY HOLDS AND WHAT IS COMING. The owner, 2026-12-26: "I think cities are being
  * "erased by the void" even if they have less than 10 void marks on them." None was: no line of the map counted them, and
  * the line of the days away left a Void dungeon's hits out. So a city's box counts them, an erased city says how many it
@@ -1145,13 +1257,14 @@ bool FCataclysmEmpireVoidStacksShownTest::RunTest(const FString& Parameters)
 	};
 	const FCataclysmDungeonSpec Spec =
 		UCataclysmSurgeScheduler::SpecFor(ECataclysmDungeonType::Basic, Map->Find(City)->Tier);
+
+	// NOTHING OF THE VOID ON A CITY IT HAS NOT TOUCHED. Asked before a dungeon stands on it, which has a line of its own.
+	TestEqual(TEXT("CONTROL: a city with no stacks has one line"), Layout::VoidMark(Map, City), FString());
+	TestEqual(TEXT("CONTROL: at the map's size"), Layout::CityLabelScale(Run, City, 1.0f), 1.0f);
+
 	Place(960, ECataclysmType::Void, Spec.MostFloors);
 	Place(961, ECataclysmType::Void, Spec.LeastFloors);
 	Place(962, ECataclysmType::Death, Spec.MostFloors);
-
-	// NOTHING OF THE VOID ON A CITY IT HAS NOT TOUCHED.
-	TestEqual(TEXT("CONTROL: a city with no stacks has one line"), Layout::VoidMark(Map, City), FString());
-	TestEqual(TEXT("CONTROL: at the map's size"), Layout::CityLabelScale(Map, City, 1.0f), 1.0f);
 
 	// WHAT EACH DUNGEON WILL ADD.
 	TestTrue(TEXT("**the deepest Void dungeon says it adds three**"),
@@ -1165,7 +1278,7 @@ bool FCataclysmEmpireVoidStacksShownTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("**nine stacks do not erase a city**"), Map->AddVoidStacks(City, 9));
 	TestFalse(TEXT("it stands"), Map->Find(City)->bFallen);
 	TestEqual(TEXT("**its box counts them**"), Layout::VoidMark(Map, City), FString(TEXT("\nVoid 9/10")));
-	TestEqual(TEXT("in smaller words, for the second line"), Layout::CityLabelScale(Map, City, 1.0f),
+	TestEqual(TEXT("in smaller words, for the second line"), Layout::CityLabelScale(Run, City, 1.0f),
 			  Layout::TwoLineLabelShare);
 	TestEqual(TEXT("and what it took, with how many it holds"), Layout::CityLossWords(Run, City, Name, 0.0f, 0.0f, 3),
 			  Name + TEXT(" took 3 Void stacks (9 / 10)"));
@@ -1585,14 +1698,14 @@ bool FCataclysmEmpireDaysOwedLineTest::RunTest(const FString& Parameters)
  * Each dungeon's line names the days the run charges to walk it. The owner, 2026-12-03: "OH I see, i'm lowering the
  * amount of time it takes to run those 17 floors, and we don't show the time right now. Go ahead and add that line to
  * the dungeons then." The figure is `UCataclysmEmpireRun::EffectiveWalkDaysFor`, shown by
- * `UCataclysmEmpireMapLayout::WalkDaysShown`: a whole number of days, rounded to the nearest, "day" singular only at
- * exactly one. It showed tenths ("walk 6.8 days") until the owner's rule of 2026-12-21: "you can't have .x of a day".
+ * `UCataclysmEmpireMapLayout::WalkDaysShown`: a whole number of days, rounded to the nearest, "day" singular only at exactly
+ * one. The owner, 2026-12-21: "you can't have .x of a day", and 2027-01-01: "days are whole numbers".
  */
 namespace CataclysmEmpireScreenWalkTest
 {
 	// The tree file's identifiers, as `CataclysmEmpireTreeWalkTests.cpp` names them.
-	const FName Pacing(TEXT("basic_00000029"));			// -1% walk a point, 10 points (2.5% until 2026-12-17)
-	const FName FleetFooted(TEXT("keystone_0000002b"));	// -12% walk
+	const FName Pacing(TEXT("basic_00000029"));			// 1% of the walk a point, 10 points
+	const FName FleetFooted(TEXT("keystone_0000002b"));	// 10% of the walk
 
 	/** What the run holds with Pacing at these points, and Fleet Footed if asked, added up through the real tables. */
 	FCataclysmEmpireTreeBonuses BonusesOf(int32 PacingPoints, bool bFleetFooted)
@@ -1643,16 +1756,14 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireWalkShownTest,
 	"Cataclysm.EmpireScreen.TheWalkIsShownInWholeDays",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/**
- * The figure's words: whole days, rounded to the nearest, the owner's rule of 2026-12-21. Tenths, with ".0" dropped,
- * from the coordinating session's ruling of 2026-12-03 until then.
- */
+/** The figure's words: whole days, rounded to the nearest, the owner's rule of 2026-12-21. And so every other count of days. */
 bool FCataclysmEmpireWalkShownTest::RunTest(const FString& Parameters)
 {
 	TestEqual(TEXT("6.84 is shown as the nearest whole day"), UCataclysmEmpireMapLayout::WalkDaysShown(6.84f),
 			  FString(TEXT("walk 7 days")));
 	TestEqual(TEXT("6.4 rounds down"), UCataclysmEmpireMapLayout::WalkDaysShown(6.4f), FString(TEXT("walk 6 days")));
-	TestEqual(TEXT("6.5 rounds up"), UCataclysmEmpireMapLayout::WalkDaysShown(6.5f), FString(TEXT("walk 7 days")));
+	TestEqual(TEXT("**and a countdown of 2.3 days is 2**"), UCataclysmEmpireMapLayout::DaysShown(2.3f), FString(TEXT("2 days")));
+	TestEqual(TEXT("one day is one day"), UCataclysmEmpireMapLayout::DaysShown(1.0f), FString(TEXT("1 day")));
 	TestEqual(TEXT("a whole number is itself"), UCataclysmEmpireMapLayout::WalkDaysShown(7.0f),
 			  FString(TEXT("walk 7 days")));
 	TestEqual(TEXT("exactly one is singular"), UCataclysmEmpireMapLayout::WalkDaysShown(1.0f),
@@ -1669,11 +1780,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireWalkOnEachLineTest,
 
 /**
  * An ordinary dungeon, a Quest dungeon, a Rift, a lair, a Fallen City dungeon and the boss, each line read in three
- * states: no tree; Pacing at 10 and Fleet Footed held, which leave 0.99^10 x 0.88 = 0.7959 of a walk (0.975^10 x 0.88
- * until the owner set Pacing at 1% a point on 2026-12-17), none of them reaching half its floors, each rounded to the
- * nearest whole day since the owner's rule of 2026-12-21 (17.51 is 18, 14.33 is 14, 3.18 is 3, 9.55 is 10, 7.96 is 8
- * and 23.88 is 24; they were shown to a tenth until then); and a stored
- * walk a city upgrade lowered, the floors unchanged. Each figure is written out, and each is also the run's own
+ * states: no tree; Pacing at 10 and Fleet Footed held, which take 10% and 10% of a walk away, so a fifth of each; and
+ * a stored walk that is not the floors, as a dungeon of an older run can hold. Each figure is written out, and each is also the run's own
  * `EffectiveWalkDaysFor`. The Fallen City dungeon stores no walk, so it is charged a day a floor. Prints "WALK LINE".
  */
 bool FCataclysmEmpireWalkOnEachLineTest::RunTest(const FString& Parameters)
@@ -1736,22 +1844,29 @@ bool FCataclysmEmpireWalkOnEachLineTest::RunTest(const FString& Parameters)
 
 	// (b) PACING AT 10 AND FLEET FOOTED.
 	const FCataclysmEmpireTreeBonuses Held = BonusesOf(10, true);
-	if (!TestEqual(TEXT("set-up: they leave 0.99^10 x 0.88 of a walk"), Held.WalkTimeFactor,
-				   FMath::Pow(0.99f, 10.0f) * 0.88f, 0.0001f))
+	if (!TestEqual(TEXT("set-up: together they take a fifth of a walk away"), Held.RunTimeRemoved, 0.2f, 0.0001f))
 	{
 		return false;
 	}
 	Run->ChangeTreeBonuses(Held);
-	const TArray<FString> WithTree = { TEXT("walk 18 days"), TEXT("walk 14 days"), TEXT("walk 3 days"),
-									   TEXT("walk 10 days"), TEXT("walk 8 days"), TEXT("walk 24 days") };
+	// WHOLE DAYS: 17.6, 14.4, 3.2 and 9.6 are one of their two whole neighbours, as each dungeon rolled; 8 and 24 are whole.
+	const float WorkedOut[] = { 17.6f, 14.4f, 3.2f, 9.6f, 8.0f, 24.0f };
+	TArray<FString> WithTree;
+	for (int32 Index = 0; Index < Ids.Num(); ++Index)
+	{
+		const float Charged = Run->EffectiveWalkDaysFor(*Run->FindDungeon(Ids[Index]));
+		TestTrue(*FString::Printf(TEXT("dungeon %d's %.1f days are walked in %.1f"), Ids[Index], WorkedOut[Index], Charged),
+				 Charged == FMath::FloorToFloat(WorkedOut[Index]) || Charged == FMath::CeilToFloat(WorkedOut[Index]));
+		WithTree.Add(FString::Printf(TEXT("walk %d days"), FMath::RoundToInt(Charged)));
+	}
 	Check(TEXT("Pacing and Fleet Footed"), WithTree);
 	TestNotEqual(TEXT("the tree changed what the line shows"), LineOf(960), OrdinaryBefore);
 
-	// (c) A CITY UPGRADE TOOK FOUR DAYS OFF THE ORDINARY DUNGEON'S STORED WALK WHEN IT WAS MADE; its floors are still 22.
+	// (c) THE ORDINARY DUNGEON'S STORED WALK IS FOUR DAYS SHORTER THAN ITS FLOORS, as an older run's can be.
 	Run->ChangeTreeBonuses(FCataclysmEmpireTreeBonuses());
 	Run->Dungeons.FindByPredicate([](const FCataclysmDungeon& Dungeon) { return Dungeon.DungeonId == 960; })->WalkDays =
 		18.0f;
-	TestEqual(TEXT("a city upgrade's shorter walk is shown, and the depth is not"), LineOf(960),
+	TestEqual(TEXT("the stored walk is shown, and the depth is not"), LineOf(960),
 			  FString(TEXT("dungeon of 22 floors, walk 18 days, 7 days left")));
 	TestEqual(TEXT("and it is what the run charges"), UCataclysmEmpireMapLayout::WalkPartFor(Run, 960),
 			  UCataclysmEmpireMapLayout::WalkDaysShown(Run->EffectiveWalkDaysFor(*Run->FindDungeon(960))));
@@ -1786,8 +1901,11 @@ bool FCataclysmEmpireWalkNodeBoughtTest::RunTest(const FString& Parameters)
 	AddInfo(FString::Printf(TEXT("WALK BOUGHT: \"%s\" then \"%s\""), *Before, *After));
 
 	TestEqual(TEXT("before, the stored walk"), Before, FString(TEXT("dungeon of 22 floors, walk 22 days, 7 days left")));
-	TestEqual(TEXT("after, 0.99^10 of it, 19.9, in whole days"), After,
-			  FString(TEXT("dungeon of 22 floors, walk 20 days, 7 days left")));
+	// NINE TENTHS OF 22 DAYS IS 19.8: 20, or 19 if this dungeon rolled so.
+	const int32 Charged = FMath::RoundToInt(Run->EffectiveWalkDaysFor(*Run->FindDungeon(970)));
+	TestTrue(TEXT("after, nine tenths of it, 19.8, in whole days"), Charged == 19 || Charged == 20);
+	TestEqual(TEXT("and the line says it"), After,
+			  FString::Printf(TEXT("dungeon of 22 floors, walk %d days, 7 days left"), Charged));
 	TestEqual(TEXT("which is what the run now charges"), UCataclysmEmpireMapLayout::WalkPartFor(Run, 970),
 			  UCataclysmEmpireMapLayout::WalkDaysShown(Run->EffectiveWalkDaysFor(*Run->FindDungeon(970))));
 	const FString TailBefore = Before.Mid(Before.Find(TEXT(", "), ESearchCase::CaseSensitive, ESearchDir::FromEnd));

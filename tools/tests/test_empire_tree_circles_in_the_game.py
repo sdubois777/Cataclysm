@@ -321,6 +321,20 @@ def test_a_characters_own_free_respecs_are_saved_and_put_back() -> None:
         doors.code(APPLY_CPP))
 
 
+def test_a_tree_saved_before_its_nodes_changed_has_one_free_respec_again() -> None:
+    """Fourteen nodes do something else since 2027-01-01. A file that does not say which nodes its tree was saved with is older than that."""
+    account = class_text(RECORDS_H, "class CATACLYSM_API UCataclysmAccountSave")
+    character = class_text(RECORDS_H, "class CATACLYSM_API UCataclysmCharacterSave")
+    assert re.search(r"UPROPERTY\(SaveGame\b[^)]*\) int32 EmpireTreeNodesMade = 1;", account)
+    assert re.search(r"UPROPERTY\(SaveGame\b[^)]*\) int32 PrivateEmpireTreeNodesMade = 1;", character)
+    loaded = body(INSTANCE_CPP, "UCataclysmAccountSave* UCataclysmGameInstance::AccountFor(")
+    assert "Fresh->EmpireTreeNodesMade = UCataclysmEmpireTree::NodesMadeNow;" in loaded, "a new account has none"
+    assert "GiveAFreeRespecForOlderNodes(Account->EmpireTreeNodesMade, Account->FreeEmpireTreeRespecs)" in loaded
+    assert "GiveAFreeRespecForOlderNodes(NodesMade, State->EditOwnFreeEmpireTreeRespecs());" in doors.flat(doors.code(APPLY_CPP))
+    assert "Record.PrivateEmpireTreeNodesMade = UCataclysmEmpireTree::NodesMadeNow;" in doors.flat(doors.code(GATHER_CPP)), (
+        "without this a character would get a free respec at every load")
+
+
 def test_the_tree_is_held_with_the_free_respecs_of_the_record_that_holds_it() -> None:
     held = body(INSTANCE_CPP, "bool UCataclysmGameInstance::EmpireTreeHeldBy(")
     assert "OutHeld.FreeRespecs = &State->EditOwnFreeEmpireTreeRespecs();" in held
@@ -464,9 +478,8 @@ def test_hunting_grounds_stands_in_circle_3_and_the_dungeon_reads_it_through_the
     assert rows["basic_expl_t3h"]["NodeName"] == "Hunting Grounds"
     assert rows["basic_expl_t3h"]["WorksFromTier"] == "3", (
         "Hunting Grounds stands where Charted Shortcuts stood, between the circles at 410 and 540")
-    collapsed = [row for row in rows.values() if row["NodeName"] == "Collapsed Passages"]
-    assert [row["WorksFromTier"] for row in collapsed] == ["4"], (
-        "the owner: \"swap charted shortcuts and collapsed passages so the floor cutting one is further up the tree\"")
+    # AND LORDS OF THE DEEP in circle 4, on the key Collapsed Passages had until 2027-01-01.
+    assert (rows["basic_expl_t4f"]["NodeName"], rows["basic_expl_t4f"]["WorksFromTier"]) == ("Lords of the Deep", "4")
     with (REPO_ROOT / "game" / "Data" / "EmpireTreeEffects.csv").open(encoding="utf-8", newline="") as handle:
         effects = [row for row in csv.DictReader(handle) if row["Node"] == "basic_expl_t3h"]
     assert [(row["Effect"], row["PerPoint"]) for row in effects] == [("CommonEnemiesRaised", "0.025")]

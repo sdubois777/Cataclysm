@@ -389,6 +389,7 @@ bool FCataclysmForgeScreenMapButtonPlaceTest::RunTest(const FString&)
 	const FVector2D SizeAtOne = UCataclysmEmpireMapLayout::ForgeButtonSize(1.0f);
 	TestEqual(TEXT("at a scale of one it is one city wide"), SizeAtOne.X, UCataclysmEmpireMapLayout::CitySize(1.0f).X,
 			  0.01);
+	TestEqual(TEXT("and one line high"), SizeAtOne.Y, 48.0, 0.01);
 	TestEqual(TEXT("its centre is a margin and half its width from the right"), AtOne.X,
 			  1600.0 - UCataclysmEmpireMapLayout::FitMarginPx - SizeAtOne.X * 0.5, 0.01);
 	TestEqual(TEXT("and under the tree's button, a gap below it"), AtOne.Y,

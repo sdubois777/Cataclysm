@@ -185,6 +185,6 @@ def main() -> dict[str, dict[float, ep.Figures]]:
     return results
 
 
-# Called at import rather than behind `if __name__ == "__main__"`, as `analyse_explorer_rate.py` does, because
+# Called at import rather than behind `if __name__ == "__main__"`, because
 # `tests/test_analysis_scripts.py` runs every script with `runpy.run_path` and no run name.
 RESULTS = main()

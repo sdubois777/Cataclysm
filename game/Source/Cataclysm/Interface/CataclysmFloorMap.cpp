@@ -168,8 +168,8 @@ FCataclysmFloorMapLayout UCataclysmFloorMap::LayoutFor(const FVector2D& ScreenPx
 
 float UCataclysmFloorMap::EdgeMarkReachPx()
 {
-	return FMath::Max3(FMath::Max(ExitMarkerPxAt1080, ObjectiveMarkerPxAt1080), DropMarkerPxAt1080,
-					   FMath::Max(ProcessionMarkerPxAt1080, SupplyWagonMarkerPxAt1080)) * 0.5f
+	return FMath::Max3(FMath::Max(ExitMarkerPxAt1080, ObjectiveMarkerPxAt1080), FMath::Max(DropMarkerPxAt1080, TheRestMarkerPxAt1080),
+					   FMath::Max3(ProcessionMarkerPxAt1080, SupplyWagonMarkerPxAt1080, MarkedPreyMarkerPxAt1080)) * 0.5f
 		+ EdgeChevronPxAt1080 + 2.0f;
 }
 
@@ -284,9 +284,54 @@ void UCataclysmFloorMap::DiamondCorners(const FVector2D& Centre, float SizePx, F
 	OutCorners[3] = Centre + FVector2D(-Half, 0.0f);
 }
 
-bool UCataclysmFloorMap::ShowsTheStairs(bool bStairsStand, bool bCellSeen, float SecondsOnTheFloor)
+bool UCataclysmFloorMap::ShowsTheStairs(bool bStairsStand, bool bCellSeen, float SecondsOnTheFloor, bool bFromTheStart)
 {
-	return bStairsStand && (bCellSeen || SecondsOnTheFloor >= StairsRevealSeconds);
+	return bStairsStand && (bFromTheStart || bCellSeen || SecondsOnTheFloor >= StairsRevealSeconds);
+}
+
+const TCHAR* UCataclysmFloorMap::MarkedPreyHex = TEXT("7FE0FF");
+
+bool UCataclysmFloorMap::MarkedPreyToMark(const ACataclysmDungeonGameMode& Mode, FVector2D& OutCellPosition)
+{
+	const ACataclysmEnemyCharacter* Prey = Mode.MarkedPreyNow();
+	const ACataclysmDungeonFloor* Floor = Mode.CurrentFloor.Get();
+	if (!Prey || !Floor || !Floor->IsBuilt())
+	{
+		return false;
+	}
+	OutCellPosition = Floor->CellPositionOfWorld(Prey->GetActorLocation());
+	return true;
+}
+
+void UCataclysmFloorMap::GunsightEnds(const FVector2D& Centre, float SizePx, FVector2D OutEnds[8])
+{
+	// FROM THE RIM INWARD TO TWO FIFTHS OF THE WAY OUT, so the middle stays open round its square.
+	const FVector2D Ways[4] = {FVector2D(0.0, -1.0), FVector2D(1.0, 0.0), FVector2D(0.0, 1.0), FVector2D(-1.0, 0.0)};
+	for (int32 Index = 0; Index < 4; ++Index)
+	{
+		OutEnds[Index * 2] = Centre + Ways[Index] * (SizePx * 0.5f);
+		OutEnds[Index * 2 + 1] = Centre + Ways[Index] * (SizePx * 0.2f);
+	}
+}
+
+const TCHAR* UCataclysmFloorMap::TheRestHex = TEXT("B6F05A");
+
+TArray<FVector2D> UCataclysmFloorMap::TheRestToMark(const ACataclysmDungeonGameMode& Mode)
+{
+	TArray<FVector2D> Out;
+	const ACataclysmDungeonFloor* Floor = Mode.CurrentFloor.Get();
+	if (!Floor || !Floor->IsBuilt() || !Mode.CleanSweepShowsTheRest())
+	{
+		return Out;
+	}
+	for (const ACataclysmEnemyCharacter* Enemy : Mode.FloorEnemiesStanding())
+	{
+		if (!Enemy->bIsMarkedPrey)
+		{
+			Out.Add(Floor->CellPositionOfWorld(Enemy->GetActorLocation()));
+		}
+	}
+	return Out;
 }
 
 const TCHAR* UCataclysmFloorMap::ProcessionHex = TEXT("9FBFA0");
@@ -400,7 +445,8 @@ FCataclysmFloorMapStairs UCataclysmFloorMap::StairsToMark(const ACataclysmDungeo
 	// arena's stairwell stands in its middle (`ClearedArenasStairwellCell`), where the plan's exit is not.
 	Marked.CellPosition = Floor->CellPositionOfWorld(Standing->GetActorLocation());
 	const FIntPoint Cell(FMath::RoundToInt(Marked.CellPosition.X), FMath::RoundToInt(Marked.CellPosition.Y));
-	Marked.bShown = ShowsTheStairs(true, IsSeen(Floor->GetPlan(), Floor->SeenCells(), Cell), Mode.SecondsOnThisFloor());
+	Marked.bShown = ShowsTheStairs(true, IsSeen(Floor->GetPlan(), Floor->SeenCells(), Cell), Mode.SecondsOnThisFloor(),
+								   Mode.TheTreeShowsTheStairs());
 	Marked.bSealed = Mode.StairsSealedBy().Num() > 0;
 	return Marked;
 }
@@ -473,6 +519,16 @@ FCataclysmFloorMapObjectives UCataclysmFloorMap::ObjectivesToMark(const ACatacly
 			{
 				Mark(Seal.Body.Get());
 			}
+		}
+	}
+	// THE WEAPONS OF WAR'S SIEGE, ALL FROM THE START AND NONE EVER GONE: a destroyed one is crossed out. 2027-01-01.
+	for (const GameMode::FSiegeWeaponHere& Weapon : Mode.SiegeWeaponsNow())
+	{
+		if (Floor)
+		{
+			FCataclysmFloorMapObjectives::FWeapon& One = Objectives.Weapons.AddDefaulted_GetRef();
+			One.Where = Floor->CellPositionOfWorld(Weapon.Where);
+			One.bDestroyed = !GameMode::SiegeWeaponStands(Weapon);
 		}
 	}
 	if (Seals(GameMode::RiftBossSealKey))

@@ -216,7 +216,7 @@ public:
 
 	/**
 	 * War's 1 On 1: "Summon an arena around you and a nearby player that lasts until one of you is defeated. All allies
-	 * in the area of the arena are consumed to empower you with 50% of all of their stats." 2026-12-03.
+	 * in the area of the arena except a Boss are consumed to empower you with 50% of all of their stats." 2026-12-03, the Boss 2027-01-01.
 	 *
 	 * When the nearest player comes within `OneOnOneReachCm` of a carrier that takes hostile action, a circle of
 	 * `OneOnOneRadiusCm` warns for `OneOnOneWarningSeconds`, centred where the carrier stood; then the ring

@@ -12,13 +12,21 @@
 #include "Engine/World.h"
 // For a weapon left standing in the ground, which draws no weapon in a
 // hand while it stands there. Issue #1141.
+#include "AbilitySystem/CataclysmBuriedWeapon.h"
+#include "AbilitySystem/CataclysmLodgedWeapon.h"
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
+#include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillBodies.h"
 #include "AbilitySystem/CataclysmSkillMovements.h"
+#include "AbilitySystem/CataclysmSkillShape.h"
+#include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "Character/CataclysmCorruptedStalkerCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmPlayerFigure.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmItem.h"
 #include "Items/CataclysmWeaponMeshes.h"
+#include "Items/CataclysmWhipRope.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestSkip.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -136,7 +144,7 @@ namespace CataclysmWeaponMeshTest
 	/** The named weapon component, or null. Found by name rather than by class
 	 *  because the character's camera brings a CameraProxyMeshComponent of its
 	 *  own, which also derives from UStaticMeshComponent. */
-	UStaticMeshComponent* HandNamed(ACataclysmPlayerCharacter* Player,
+	UStaticMeshComponent* HandNamed(const AActor* Player,
 									const TCHAR* Name)
 	{
 		TArray<UStaticMeshComponent*> All;
@@ -935,6 +943,170 @@ CATACLYSM_TEST(FCataclysmWeaponWornAsTest, "Cataclysm.WeaponMesh.ASkillThatThrow
 		TestTrue(TEXT("set-up: each hand threw once"), FromTheLeft == 1 && FromTheRight == 1);
 	}
 	TestEqual(TEXT("and what is no weapon stays none"), UCataclysmWeaponMeshes::WornAs(Player, NAME_None), FName(NAME_None));
+	return true;
+}
+
+namespace CataclysmWeaponKeptTest
+{
+	/** A base made so good that it is drawn in that condition. */
+	FCataclysmItem Kept(const TCHAR* Base, float Condition)
+	{
+		FCataclysmItem Item;
+		Item.Base = FName(Base);
+		Item.GearLevel = 3;
+		CataclysmPlayerFigure::MakeOfCondition(Item, Condition);
+		return Item;
+	}
+
+	bool Holds(ACataclysmPlayerCharacter& Player, const FCataclysmItem& Right, const FCataclysmItem* Left = nullptr)
+	{
+		UCataclysmEquipmentComponent* const Equipment = Player.GetEquipment();
+		FCataclysmItem Off, AlsoOff;
+		Equipment->Unequip(ECataclysmGearSlot::Weapon1, Off);
+		Equipment->Unequip(ECataclysmGearSlot::Weapon2, Off);
+		Equipment->EquipInto(Right, ECataclysmGearSlot::Weapon1, Off, AlsoOff);
+		if (Left)
+		{
+			Equipment->EquipInto(*Left, ECataclysmGearSlot::Weapon2, Off, AlsoOff);
+		}
+		const FCataclysmItem* InRight = nullptr;
+		const FCataclysmItem* InLeft = nullptr;
+		ACataclysmPlayerCharacter::WeaponsInHands(Equipment, InRight, InLeft);
+		return InRight && InRight->Base == Right.Base && (!Left || (InLeft && InLeft->Base == Left->Base));
+	}
+}
+
+CATACLYSM_TEST(FCataclysmWeaponKeptInTheHandTest, "Cataclysm.WeaponMesh.AWeaponInTheHandIsAsWellKeptAsItsItemIsGood")
+{
+	using namespace CataclysmWeaponMeshTest;
+	using namespace CataclysmWeaponKeptTest;
+	using CataclysmPlayerFigure::ConditionOf;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmPlayerCharacter* Player = SpawnPlayer(World);
+	const FCataclysmItem Sword = Kept(OneHandedBase, 0.0f), Shield = Kept(OffHandBase, 1.0f);
+	if (!TestNotNull(TEXT("a player"), Player) || !TestTrue(TEXT("set-up: an everyday sword and a legendary shield are held"), Holds(*Player, Sword, &Shield)))
+	{
+		return false;
+	}
+	UStaticMeshComponent* const Right = HandNamed(Player, TEXT("RightHandWeapon"));
+	const UStaticMeshComponent* const Left = HandNamed(Player, TEXT("LeftHandWeapon"));
+	if (!TestNotNull(TEXT("a right hand"), Right) || !TestNotNull(TEXT("and a left"), Left))
+	{
+		return false;
+	}
+	// THE OWNER, 2026-12-31: "an everyday whatever could be beat up and rusty/chipped while a masterful could be pristine and shiny".
+	TestEqual(TEXT("**AN EVERYDAY SWORD IS BEATEN**"), ConditionOf(*Right), 0.0f, 1.0e-4f);
+	TestEqual(TEXT("**AND THE SHIELD BESIDE IT PRISTINE, each by its own item**"), ConditionOf(*Left), 1.0f, 1.0e-4f);
+
+	// AT THE FORGE, WHERE IT IS WORN.
+	TestTrue(TEXT("set-up: the forge makes the worn sword a masterful one"), Player->GetEquipment()->ReplaceEquippedAt(ECataclysmGearSlot::Weapon1, Kept(OneHandedBase, 1.0f)));
+	TestEqual(TEXT("**SEEN AT ONCE**"), ConditionOf(*Right), 1.0f, 1.0e-4f);
+	TestEqual(TEXT("and the shield is what it was"), ConditionOf(*Left), 1.0f, 1.0e-4f);
+
+	// A WHIP IS SEEN AS ITS ROPE, and its coil is not drawn.
+	if (TestTrue(TEXT("set-up: a superb whip is held"), Holds(*Player, Kept(TEXT("Weapon_Whip"), 0.67f))))
+	{
+		if (const UCataclysmWhipRopeComponent* const Rope = UCataclysmWhipRopeComponent::In(Right))
+		{
+			TestEqual(TEXT("**THE ROPE IS AS WELL KEPT AS THE WHIP**"), ConditionOf(*Rope), 0.67f, 1.0e-4f);
+		}
+		else
+		{
+			CataclysmTestSkip::ReportSkippedHalf(*this, TEXT("the whip's rope did not load (git LFS?): that it is told its condition was not checked"));
+		}
+	}
+
+	// AN ENEMY'S WEAPON IS AS IT WAS MADE, whatever item it is made from.
+	FActorSpawnParameters Always;
+	Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmCorruptedStalkerCharacter* const Stalker = World->SpawnActor<ACataclysmCorruptedStalkerCharacter>(FVector(900.0, 0.0, 0.0), FRotator::ZeroRotator, Always);
+	FRandomStream Dice(2);
+	const TArray<FCataclysmStalkerEntry> Entries = ACataclysmCorruptedStalkerCharacter::Entries();
+	const FCataclysmStalkerEntry* const Armed = Entries.FindByPredicate([](const FCataclysmStalkerEntry& One) { return One.IsAuthored(); });
+	if (TestNotNull(TEXT("a stalker"), Stalker) && TestNotNull(TEXT("and a build for it"), Armed) && TestTrue(TEXT("set-up: it is armed"), Stalker->WearTheBuild(*Armed, /*DifficultyTier=*/4, Dice)))
+	{
+		const UStaticMeshComponent* const Its = HandNamed(Stalker, TEXT("RightHandWeapon"));
+		TestTrue(TEXT("**THE CORRUPTED STALKER'S WEAPON IS AS IT WAS MADE**"), Its && ConditionOf(*Its) == CataclysmPlayerFigure::AsMade);
+		TestTrue(TEXT("CONTROL: its items are of another condition"), Stalker->WornPieces().ContainsByPredicate([](const FCataclysmItem& One)
+		{
+			return One.Base.ToString().StartsWith(TEXT("Weapon_")) && CataclysmPlayerFigure::ConditionOfItem(One) != CataclysmPlayerFigure::AsMade;
+		}));
+	}
+	return true;
+}
+
+CATACLYSM_TEST(FCataclysmWeaponKeptThrownTest, "Cataclysm.WeaponMesh.WhatIsThrownAndWhatStaysBehindIsAsWellKeptAsTheWeaponWorn")
+{
+	using namespace CataclysmWeaponMeshTest;
+	using namespace CataclysmWeaponKeptTest;
+	using CataclysmPlayerFigure::ConditionOf;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmPlayerCharacter* Player = SpawnPlayer(World);
+	const FCataclysmItem Worn = Kept(TEXT("Weapon_Axe_Hatchet"), 0.0f), Other = Kept(TEXT("Weapon_Axe_Cleaver"), 1.0f);
+	if (!TestNotNull(TEXT("a player"), Player) || !TestTrue(TEXT("set-up: two axes are held, an everyday one and a legendary one"), Holds(*Player, Worn, &Other)))
+	{
+		return false;
+	}
+	const FName Axe(TEXT("Weapon_Axe")), Throw(TEXT("War_Axe_Special"));
+	int32 FromTheLeft = 0;
+	for (int32 Use = 0; Use < 2; ++Use)
+	{
+		TestTrue(TEXT("set-up: the throw's movement begins"), Player->PlaySkillMovement(Throw, ECataclysmMovementPart::Start));
+		const bool bLeft = Player->StrikesFromTheLeft(Throw);
+		FromTheLeft += bLeft ? 1 : 0;
+		TestEqual(TEXT("**WHAT FLIES IS AS WELL KEPT AS THE AXE OF THE HAND THAT THROWS**"), UCataclysmWeaponMeshes::WornKept(Player, Axe, Throw), bLeft ? 1.0f : 0.0f);
+	}
+	TestEqual(TEXT("set-up: each hand threw once"), FromTheLeft, 1);
+	TestEqual(TEXT("a weapon that is not worn is as it was made"), UCataclysmWeaponMeshes::WornKept(Player, FName(TwoHandedBase)), CataclysmPlayerFigure::AsMade);
+	TestEqual(TEXT("and nobody's"), UCataclysmWeaponMeshes::WornKept(nullptr, Axe), CataclysmPlayerFigure::AsMade);
+
+	// ONE THROW, FOLLOWED: in the air, in a body, on the floor.
+	const FGameplayTagContainer Tags = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Axe, Element.War, Type.Projectile, Slot.Special"));
+	TestTrue(TEXT("set-up: the everyday axe alone is held"), Holds(*Player, Worn));
+	ACataclysmProjectile* const Shot = ACataclysmProjectile::Fire(Player, FVector::ZeroVector, FVector(1000.0, 0.0, 0.0), 40.0f, 1500.0f, /*InPierce=*/1, /*bInReturns=*/false,
+																  /*InDamagePercent=*/100.0f, Tags, /*bInBurns=*/false);
+	AActor* const Struck = World->SpawnActor<AActor>();
+	if (!TestNotNull(TEXT("a shot"), Shot) || !TestNotNull(TEXT("somebody struck"), Struck))
+	{
+		return false;
+	}
+	USceneComponent* const Root = NewObject<USceneComponent>(Struck);
+	Struck->SetRootComponent(Root);
+	Root->RegisterComponent();
+	UCataclysmProjectileSkill::DrawTheWeaponThrownBy(Shot, Tags, NAME_None);
+	TestEqual(TEXT("**THE SHOT REMEMBERS IT**"), Shot->ThrownKept, 0.0f);
+	// WHILE IT FLIES THE THROWER TAKES ANOTHER INTO THE HAND: what was thrown stays what it was.
+	TestTrue(TEXT("set-up: the legendary one is held now"), Holds(*Player, Other));
+	const FName Base = UCataclysmBuriedWeapon::BaseOf(*Shot, Tags, NAME_None);
+	const float Flew = UCataclysmBuriedWeapon::KeptOf(*Shot, Tags, NAME_None);
+	TestEqual(TEXT("**WHAT IT LEAVES BEHIND IS THE ONE THAT WAS THROWN**"), Flew, 0.0f);
+	const UCataclysmLodgedWeapon* const Lodged = UCataclysmLodgedWeapon::LodgeIn(Struck, Tags, FVector(-500.0, 0.0, 0.0), 2.0f, Base, Flew);
+	UCataclysmBuriedWeapon* const Buried = UCataclysmBuriedWeapon::BuryIn(Struck, Player, 500.0f, 100.0f, Tags, /*bInBurns=*/false);
+	ACataclysmPlantedWeapon* const Lies = ACataclysmPlantedWeapon::Plant(Player, FVector(300.0, 0.0, 0.0), TEXT("Axe"), /*InFire=*/nullptr, /*InMorePerSecond=*/0.0f);
+	if (!TestNotNull(TEXT("one is lodged"), Lodged) || !TestNotNull(TEXT("one is buried"), Buried) || !TestNotNull(TEXT("one lies on the floor"), Lies))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**a weapon buried with no throw named is the worn one's**"), Buried->Kept, 1.0f);
+	if (!WeaponArtIsPresent())
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, NoArtReason());
+		return true;
+	}
+	TestEqual(TEXT("**IN THE AIR**"), ConditionOf(*Shot->PlaceholderBody), 0.0f);
+	TestTrue(TEXT("**LODGED IN A BODY**"), Lodged->DrawnWeapon && ConditionOf(*Lodged->DrawnWeapon) == 0.0f);
+	TestTrue(TEXT("**BURIED IN ONE**"), Buried->DrawIn(FVector(-500.0, 0.0, 0.0)) && Buried->DrawnWeapon && FMath::IsNearlyEqual(ConditionOf(*Buried->DrawnWeapon), 1.0f, 1.0e-4f));
+	TestTrue(TEXT("**LYING ON THE FLOOR**"), Lies->DrawLying(Base, FVector::ZeroVector, Flew) && Lies->DrawnWeapon && ConditionOf(*Lies->DrawnWeapon) == 0.0f);
 	return true;
 }
 

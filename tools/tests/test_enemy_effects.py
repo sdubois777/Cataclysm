@@ -31,10 +31,14 @@ MATERIALS = tables("generate_effect_materials")
 MATTER = tables("generate_matter_materials")
 #: Dust, smoke and chips of stone: the simulated pictures, on a material of their own since 2026-12-30.
 LIT = tables("generate_lit_effect_materials")
-#: Every material an emitter can wear.
-WORN = {**MATERIALS.INSTANCES, **MATTER.INSTANCES, **MATTER.WORDS, **LIT.INSTANCES}
 SKILLS = tables("generate_skill_effects")
-ENEMIES = tables("generate_enemy_effects", generate_skill_effects=SKILLS)
+#: Death's boss is made of Death's own matter.
+DEATH = tables("generate_death_effects", generate_skill_effects=SKILLS)
+ENEMIES = tables("generate_enemy_effects", generate_skill_effects=SKILLS, generate_death_effects=DEATH)
+#: Every material an emitter can wear.
+#: The Void Nexus is made of the Void's slime, whose three materials the Void's own script makes.
+VOID = tables("generate_void_effects", generate_skill_effects=SKILLS, generate_effect_materials=MATERIALS)
+WORN = {**MATERIALS.INSTANCES, **MATTER.INSTANCES, **MATTER.WORDS, **LIT.INSTANCES, **DEATH.INSTANCES, **VOID.INSTANCES}
 EMITTERS = [pytest.param(spec, id=f"{system} {name}") for system, emitters in ENEMIES.SYSTEMS.items() for name, spec in emitters.items()]
 
 
@@ -51,7 +55,7 @@ def at_number(text, number, age=0.0):
         __sub__ = lambda self, other: Many(a - b for a, b in zip(self, other, strict=True))
 
     allowed = {"float2": lambda *of: Many(of), "float3": lambda *of: Many(of), "frac": lambda of: of % 1.0, "step": lambda edge, of: float(of >= edge),
-               "saturate": lambda of: min(max(of, 0.0), 1.0), "cos": math.cos, "abs": abs, "min": min, "sin": math.sin, "sqrt": math.sqrt, "pow": pow}
+               "saturate": lambda of: min(max(of, 0.0), 1.0), "lerp": lambda a, b, share: a + (b - a) * share, "cos": math.cos, "abs": abs, "min": min, "sin": math.sin, "sqrt": math.sqrt, "pow": pow}
     return eval(words, {"__builtins__": {}}, allowed)  # noqa: S307 -- our own script's numbers
 
 
@@ -70,10 +74,10 @@ def test_an_emitter_is_one_the_builder_can_make(spec):
 
 @pytest.mark.parametrize("spec", EMITTERS)
 def test_the_engine_reads_its_numbers_as_they_are_meant(spec):
-    """`rand(25)` is another function than `rand(25.0)`, and `pow` of a number below nought is no number."""
+    """`rand(25)` is another function than `rand(25.0)`, and `pow` of a number below nought is no number. A size is never below nought."""
     words = [text for text in spec.values() if isinstance(text, str)]
     assert not [text for text in words if re.search(r"rand\(\d+\)", text)]
-    assert not [text for text in words if re.search(r"pow\((?!\{age\},|1\.0 - \{age\},|frac\()", text)]
+    assert not [text for text in words if re.search(r"pow\((?!\{age\},|1\.0 - \{age\},|frac\(|Engine\.Owner\.Scale\.x,)", text)]
 
 
 def test_the_table_names_each_effect_the_script_builds():
@@ -133,8 +137,9 @@ def test_no_smoke_hides_a_person():
     """Soft, half see-through and gone after about half a second; NOTHING A STRIKE LEAVES STANDS ABOVE THE KNEE, which is 50 cm high (the owner,
     2026-12-24). SINCE 2026-12-31 THE ENEMIES' SMOKE AND DUST ARE UNDER THE PLAYER'S RULES: the simulated clouds, and no small cloud. Where a shot
     strikes, its place is 1 m across, and a place under 1.2 m has no cloud at all: sparks, pieces and fire only. So the knee holds by itself."""
-    smoke = {(system, name): spec for system, emitters in ENEMIES.SYSTEMS.items() for name, spec in emitters.items()
-             if spec.get("material") in ("MI_FX_Billow", "MI_FX_Smoke", "MI_FX_Dust", "M_FX_Puff")}
+    # THE SIEGE COMMANDER HAS A RULE OF HIS OWN, the next test: his orders strike strips and circles, not a place of a metre.
+    smoke = {(system, name): spec for system, emitters in ENEMIES.SYSTEMS.items() if system not in ENEMIES.COMMANDER for name, spec in emitters.items()
+             if spec.get("material") in ("MI_FX_Billow", "MI_FX_Smoke", "MI_FX_Dust", "M_FX_Puff") and not system.startswith("NS_Abomination_")}
     # THE MORTAR'S BALL IS THE EXCEPTION, by its approved line "thick smoke" (`test_the_mortar_leaves_nothing_burning`).
     assert smoke.pop(("NS_Mortar_Strike", "Smoke"))["material"] == "M_FX_Puff"
     assert smoke.pop(("NS_Mortar_Strike", "Flash"))["life"][1] <= 0.1, "a flash wears the same cloud and is no smoke"
@@ -149,6 +154,52 @@ def test_no_smoke_hides_a_person():
     assert streaks == {("NS_Mortar_Flight", "Smoke"), ("NS_Soulfire_Flight", "Smoke")} and all(ones[at]["life"][1] <= 0.45 for at in streaks)
     ones = {at: spec for at, spec in ones.items() if at not in streaks}
     assert len(ones) == 3 and all(SKILLS.ONE_CLOUD_SHOWS in spec["alpha"] and spec["life"] == (0.45, 0.45) for spec in ones.values())
+
+
+def test_what_the_commanders_orders_throw_up_never_hides_the_player():
+    """His page, 2026-12-31: what is wider than 3 m covers at most 0.55 in its first 0.2 s and 0.3 after 0.35 s and is gone at 0.9 s, and nothing a strike
+    throws up stands above 50 cm after 0.3 s. THE GREAT WEAPON'S OWN SMOKE is outside the field, where nobody stands."""
+    strikes = [name for name in ENEMIES.COMMANDER if name.endswith(("_Strike", "_Struck", "_Opens", "_Kick", "_Hits", "_Line"))]
+    assert len(strikes) == 7
+    wide = 0
+    for system in set(ENEMIES.COMMANDER) - {"NS_Commander_Weapon_Fires"}:
+        for name, spec in ENEMIES.COMMANDER[system].items():
+            if spec.get("material") not in ("MI_FX_Smoke", "MI_FX_Dust") or spec["wide"][1] < 300:
+                continue
+            wide += 1
+            life = spec["life"][1]
+            assert life <= 0.9, (system, name)
+            for seconds, most in ((0.0, 0.55), (0.2, 0.55), (0.36, 0.301), (0.7, 0.301)):
+                assert at_number(spec["alpha"].format(age=seconds / life).replace("rand(1.0)", "1.0"), 0) <= most, (system, name, seconds)
+    assert wide >= 1
+
+
+def test_what_flies_up_from_the_commanders_strikes_is_low_again_after_three_tenths():
+    """How high a clod or a splash is 0.3 s after the blow, thrown as fast upward as it can be and with no drag."""
+    checked = 0
+    for system in ("NS_Commander_Shell_Strike", "NS_Commander_Strip_Struck", "NS_Commander_Kick"):
+        for name, spec in ENEMIES.COMMANDER[system].items():
+            if spec.get("material") != "MI_FX_Chunk":
+                continue
+            upward = re.search(r"([\d.]+) \+ rand\(([\d.]+)\)\)$", spec["speed"])
+            up, falls = float(upward[1]) + float(upward[2]), float(spec["falls"])
+            assert 10.0 + up * 0.3 + falls * 0.045 <= 50.0, (system, name, up, falls)
+            checked += 1
+    assert checked >= 8
+
+
+def test_the_dust_of_deaths_boss_is_the_players_recipe_or_deaths_own_and_gone_in_time():
+    """Grey, and gone 0.9 s after it was made. What a blow throws up is `SKILLS.thrown_dust`; what goes on is Death's dust. Where its body breaks
+    down one begins later (`after`)."""
+    dust = {(system, name): spec for system, emitters in ENEMIES.SYSTEMS.items() if system.startswith("NS_Abomination_") for name, spec in emitters.items()
+            if spec.get("material") in ("MI_FX_Billow", "MI_FX_Smoke", "MI_FX_Dust", "M_FX_Puff", "MI_Death_Dust")}
+    assert {at for at, spec in dust.items() if not SKILLS.is_thrown(spec) and spec["material"] != "MI_Death_Dust"} == set()
+    assert {at for at, spec in dust.items() if spec["life"][1] > 0.9} == set()
+    for at, spec in dust.items():
+        for colour in re.findall(r"float3\(([\d.]+), ([\d.]+), ([\d.]+)\)", spec["colour"]):
+            assert max(map(float, colour)) <= 1.12 * min(map(float, colour)), at
+    # EVERY BLOW OF IT, and what it does as it gets up, as it is torn and as it dies, has some.
+    assert {system for system, _ in dust} >= {f"NS_Abomination_{name}" for name in ("Sweep", "Sweep_Left", "Fall", "Harvest", "Burst", "ArmIn", "Steps", "Sheds", "Dies")}
 
 
 def test_soulfires_light_on_the_floor_is_a_third_of_the_first_films():

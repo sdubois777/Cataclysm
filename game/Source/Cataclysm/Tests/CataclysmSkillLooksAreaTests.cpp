@@ -319,6 +319,11 @@ bool FCataclysmSkillLooksAreaTest::RunTest(const FString&)
 				TestNotNull(*(What + TEXT(": set-up: a creature to trade with")),
 							ACataclysmMinion::Spawn(User.Character, Aim, /*Lifetime=*/20.0f, /*bBurns=*/false));
 			}
+			// TRADE PLACES AND UNDER ITS SKIN GO TO AN ENEMY AND NOWHERE ELSE.
+			if (bMoves && (Skill->Params.bSwapsWithEnemy || Skill->Params.MovementMode == ECataclysmMovementMode::Inside))
+			{
+				TestNotNull(*(What + TEXT(": set-up: an enemy to go to")), EnemyAt(World, Aim));
+			}
 			TestTrue(*(What + TEXT(": it is used")), User.UseAimedAt(*Skill, bReturns ? FVector::ZeroVector : Aim));
 			// PYROCLASM'S BURNING GROUND reaches farther than its blows and first strikes a second after it is laid, so who stands outside is
 			// asked before that. NOT CHECKED: the ground Emberhurl leaves along its way, because no shot flies in a test world.

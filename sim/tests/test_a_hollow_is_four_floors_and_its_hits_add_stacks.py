@@ -52,19 +52,18 @@ def test_the_numbers_are_the_owners() -> None:
     assert (cfg.hollow_floors, cfg.hollow_most_stacks_a_hit, cfg.hollow_hit_cannot_erase_below) == (4, 3, 8)
 
 
-def test_it_has_four_floors_whatever_the_tree_adds_and_the_timer_of_four() -> None:
-    """CONTROL: War's Quest dungeon with the same tree is deeper."""
+def test_it_has_four_floors_and_the_timer_of_four() -> None:
+    """CONTROL: War's Quest dungeon is deeper."""
     for seed in range(20):
         sim = simulation(seed)
         cfg = sim.cfg
-        sim.cfg = replace(cfg, tree=replace(cfg.tree, floor_delta=15))
         a, b = outposts(sim)[:2]
         d = made_for(sim, "Void", DungeonType.QUEST, a)
         war = made_for(sim, "War", DungeonType.QUEST, b)
-        assert (d.floors, d.tree_floors, d.run_days) == (4, 0, 4)
+        assert (d.floors, d.run_days) == (4, 4)
         base = cfg.resolve_base_days + 4 * cfg.resolve_floor_ratio
         assert base * (1 - cfg.resolve_jitter) <= d.resolve_in <= base * (1 + cfg.resolve_jitter)
-        assert war.floors > 4
+        assert war.floors == cfg.siege_floors == 8
 
 
 def test_making_one_takes_the_draws_any_quest_dungeon_takes() -> None:

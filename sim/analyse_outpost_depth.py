@@ -38,8 +38,9 @@ points of triage and keeps idle at its 20% line, where 4 to 8 crosses it for no
 measured gain in wins. The game's `UCataclysmSurgeScheduler::SpecFor` and
 `config.DUNGEON_SPECS` carry it; `docs/DECISIONS.md` records it.
 
-SINCE THE ROW MOVED, "shipped" in this file's output is 5-10, and the 8-15 row is
-the range before the ruling. The table above is a record and is not re-checked
+SINCE 2027-01-01 THE ROW IS 3-5, the owner's "the next up to 5", with three times
+the dungeons, and "shipped" in this file's output is that row; 5-10 is the range of
+the ruling of 2026-11-19 and 8-15 the one before it. The table above is a record and is not re-checked
 by the fast suite: 18,000 campaigns is several minutes. `sim/tests/
 test_analysis_scripts.py` runs the smoke default and checks what each cell
 changes and which ranges are swept.
@@ -68,10 +69,11 @@ TRIALS = int(os.environ.get("CATACLYSM_OUTPOST_DEPTH_TRIALS", "1"))
 MEASURED_TRIALS = 100
 
 #: The candidate ranges: the row before the ruling first, the suggested start of
-#: the issue (4-8), the ruled range (5-10), one on each side of those, and 3-6.
-RANGES: tuple[tuple[int, int], ...] = ((8, 15), (6, 12), (5, 10), (4, 8), (3, 6))
+#: the issue (4-8), the ruled range (5-10), one on each side of those, 3-6, and the
+#: owner's of 2027-01-01 (3-5).
+RANGES: tuple[tuple[int, int], ...] = ((8, 15), (6, 12), (5, 10), (4, 8), (3, 6), (3, 5))
 
-#: The row before issue #2749 moved it, and the row the ruling chose.
+#: The row before issue #2749 moved it, and the row that ruling chose.
 BEFORE = (8, 15)
 RULED = (5, 10)
 
@@ -114,7 +116,8 @@ def main() -> dict[tuple[int, int], dict[str, float]]:
     print(f"OUTPOST ORDINARY DUNGEON DEPTH, issue #2749 B9. {TRIALS} campaign(s) a "
           f"policy a range, {len(policies.ALL)} policies, seeds from 0.")
     print(f"The shipped Outpost ordinary row is {shipped[0]}-{shipped[1]}; "
-          f"before the ruling it was {BEFORE[0]}-{BEFORE[1]}.")
+          f"until 2026-11-19 it was {BEFORE[0]}-{BEFORE[1]}, and then "
+          f"{RULED[0]}-{RULED[1]} until 2027-01-01.")
     if TRIALS < MEASURED_TRIALS:
         print(f"SMOKE RUN: fewer than {MEASURED_TRIALS} campaigns a cell, so every "
               f"figure below is noise. Set CATACLYSM_OUTPOST_DEPTH_TRIALS=400 for "

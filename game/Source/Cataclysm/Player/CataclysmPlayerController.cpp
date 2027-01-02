@@ -46,6 +46,7 @@
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmSiegeWeaponCharacter.h"
 #include "Character/CataclysmHeadstoneCharacter.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -2716,7 +2717,7 @@ AActor* ACataclysmPlayerController::EnemyAPressMeans() const
 			 GetWorld(), ControlledPawn, Floor, PressBesideAnEnemyCm * 3.0f, /*MaxTargets=*/0))
 	{
 		const float EdgeCm = UCataclysmTargeting::DistanceToTheBodyEdgeCm(
-			FVector::Dist2D(Floor, Found->GetActorLocation()), UCataclysmTargeting::BodyRadiusOf(Found));
+			FVector::Dist2D(Floor, Found->GetActorLocation()), UCataclysmTargeting::BodyRadiusToward(Found, Floor));
 		if (IsClickableEnemy(Found, ControlledPawn) && (Nearest ? EdgeCm < NearestCm : EdgeCm <= NearestCm))
 		{
 			Nearest = Found;
@@ -3279,7 +3280,8 @@ AActor* ACataclysmPlayerController::FirstBodyAlong(const UWorld& World, const FV
 	{
 		// A BODY THAT LETS OTHERS THROUGH COVERS NOBODY, as when this was a trace on the pawn channel: a trap worn on the player, who is held under the floor.
 		const UPrimitiveComponent* const Body = Hit.GetComponent();
-		if (Body && Body->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Block)
+		// A siege weapon's boxes let everybody through and are there to be pointed at.
+		if (Body && (Body->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Block || Body->ComponentHasTag(FCataclysmSiegeBody::TargetTag)))
 		{
 			return Hit.GetActor();
 		}
@@ -3536,10 +3538,12 @@ void ACataclysmPlayerController::UpdatePendingAttack()
 	if ((bPressBeganOnAnEnemy || bFollowTheClickedEnemy) && !bSteeredByAKeyThisFrame
 		&& !bStandStill && !PawnCannotWalk())
 	{
-		UAIBlueprintHelperLibrary::SimpleMoveToLocation(
-			this, Target->GetActorLocation());
+		// TO THE EDGE OF A SIEGE WEAPON, which has no floor under its middle to walk to.
+		const ACataclysmSiegeWeaponCharacter* const Weapon = Cast<ACataclysmSiegeWeaponCharacter>(Target);
+		const FVector Goal = Weapon && GetPawn() ? Weapon->GroundBefore(GetPawn()->GetActorLocation()) : Target->GetActorLocation();
+		UAIBlueprintHelperLibrary::SimpleMoveToLocation(this, Goal);
 		++AttackWalksOrdered;
-		LastAttackWalkDestination = Target->GetActorLocation();
+		LastAttackWalkDestination = Goal;
 	}
 }
 

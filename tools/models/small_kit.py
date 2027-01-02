@@ -3,7 +3,8 @@
 A small piece is never a mesh of the game. The player sees one picture of it, so a part here may have a hundred thousand points, and its colour
 is worked out while the picture is taken. `small_pieces.py` holds the recipes.
 
-THE MEASURE: a piece is about 10 units high whatever it is in life, a ring as well as an idol, so one kind of rust or gold fits all of them.
+THE MEASURE: a piece is about 10 units high whatever it is in life, a ring as well as an idol. `SCALE` says how many centimetres a unit is, and a wire, a
+thread or a nail is as thick as it is in life. The surfaces are photographs' (`small_surface.py`), the same as the weapons'.
 +Z is up, the eye stands at -Y. `Look` is a material's name in `surface`; a point's masks are `gold` (laid in), `deep` (dirt), `cut` (bare
 metal), `tint` (-1 dark to 1 light) and `blood`. Runs inside Blender 5.3.1; real bones come from `human_bones.npz` (CC0, see `dead_bones.py`).
 """
@@ -16,6 +17,7 @@ import blender_kit as kit
 import bpy
 import numpy as np
 import ornament as orn
+import small_surface
 from field import Field, noise, spline
 
 MASKS = ("gold", "deep", "cut", "tint", "blood")
@@ -155,6 +157,11 @@ def sweep(name, look, line, thick, wide=None, power=2.0, sides=28, gap=0.05, clo
                           np.stack((np.full(sides, last), base + (k + 1) % sides, base + k, np.full(sides, -1)), 1)))
         faces = np.vstack((faces, caps))
         masks = {key: np.concatenate((m, (m[:sides].mean(), m[-sides:].mean()))) for key, m in masks.items()}
+    if look in small_surface.ALONG:                                      # grain runs along it and round it, not through the room
+        length = np.concatenate(([0.0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))))
+        girth = float(TWO * math.sqrt((thick.mean() ** 2 + wide.mean() ** 2) / 2))
+        more = {"run": np.repeat(length, sides), "round": np.tile(((a / TWO + 0.5) % 1.0 - 0.5) * girth, n), "girth": np.full(n * sides, girth)}
+        masks |= {k: np.r_[m, m[0], m[-1]] if len(points) > n * sides else m for k, m in more.items()}
     return mesh(name, look, points, faces, masks, sharp)
 
 
@@ -202,6 +209,9 @@ def carved(name, look, field, masks=None, rough=(), move=None, sharp=None, seed=
         corners = corners + away * (deep * noise(corners, size, seed + k))[:, None]
     if move:
         corners = move(corners)
+    if look == "wood":                                                   # a post's grain stands upright
+        far = float(np.median(np.hypot(corners[:, 0], corners[:, 1])))
+        painted |= {"run": corners[:, 2], "round": np.arctan2(corners[:, 0], -corners[:, 1]) * far, "girth": TWO * far}
     return mesh(name, look, corners, faces, painted, sharp)
 
 
@@ -461,40 +471,14 @@ def rags(q, seed=1, weave=0.055):
 
 # surfaces ------------------------------------------------------------------------------------------------------------
 
-#: colour, roughness, how deep the hammer has marked it, how much it rusts, how much its edges are rubbed bright, the colour of a rubbed edge
-METALS = {"iron": ((0.062, 0.060, 0.061), 0.43, 0.030, 1.0, 0.95, (0.42, 0.41, 0.39)),
-          "black steel": ((0.060, 0.060, 0.064), 0.45, 0.012, 0.35, 0.9, (0.40, 0.40, 0.41)),
-          "gold": ((0.47, 0.225, 0.068), 0.40, 0.012, 0.0, 0.8, (0.80, 0.47, 0.19)),
-          "silver": ((0.37, 0.355, 0.33), 0.36, 0.012, 0.0, 0.9, (0.78, 0.76, 0.71)),
-          "bronze": ((0.32, 0.170, 0.070), 0.44, 0.014, 0.0, 0.8, (0.62, 0.36, 0.16))}
-#: dark, light, roughness, grain (units), its depth, how it is stretched along Z, what a rubbed edge shows
-SOFT = {"leather": ((0.011, 0.006, 0.004), (0.070, 0.034, 0.018), 0.58, 0.09, 0.012, 1.0, (0.17, 0.095, 0.055)),
-        "cord": ((0.012, 0.008, 0.005), (0.070, 0.040, 0.024), 0.70, 0.07, 0.012, 1.0, (0.13, 0.08, 0.05)),
-        "wood": ((0.022, 0.012, 0.007), (0.078, 0.041, 0.021), 0.55, 0.15, 0.016, 0.07, (0.17, 0.10, 0.055)),
-        "bone": ((0.17, 0.105, 0.050), (0.53, 0.43, 0.29), 0.46, 0.22, 0.010, 0.4, (0.66, 0.57, 0.42)),
-        "horn": ((0.012, 0.009, 0.007), (0.15, 0.115, 0.075), 0.42, 0.12, 0.010, 0.2, (0.24, 0.19, 0.13)),
-        "linen": ((0.10, 0.075, 0.048), (0.34, 0.275, 0.19), 0.88, 0.10, 0.008, 1.0, (0.42, 0.35, 0.25)),
-        "sacking": ((0.10, 0.075, 0.048), (0.34, 0.275, 0.19), 0.88, 0.10, 0.008, 1.0, (0.42, 0.35, 0.25)),
-        "straw": ((0.11, 0.066, 0.020), (0.43, 0.295, 0.115), 0.6, 0.10, 0.006, 0.15, (0.50, 0.36, 0.15)),
-        "hair": ((0.010, 0.007, 0.005), (0.060, 0.036, 0.022), 0.45, 0.2, 0.0, 1.0, (0.06, 0.04, 0.03)),
-        "vane": ((0.008, 0.008, 0.010), (0.115, 0.095, 0.080), 0.5, 0.2, 0.0, 1.0, (0.13, 0.11, 0.09)),
-        "brown vane": ((0.022, 0.012, 0.007), (0.27, 0.18, 0.10), 0.55, 0.2, 0.0, 1.0, (0.3, 0.2, 0.12)),
-        "quill": ((0.10, 0.075, 0.045), (0.36, 0.28, 0.17), 0.4, 0.2, 0.0, 1.0, (0.4, 0.3, 0.2)),
-        "pages": ((0.12, 0.085, 0.048), (0.42, 0.33, 0.20), 0.85, 0.12, 0.0, 1.0, (0.45, 0.36, 0.23)),
-        "black stone": ((0.012, 0.012, 0.013), (0.040, 0.038, 0.037), 0.40, 0.30, 0.009, 1.0, (0.155, 0.15, 0.145)),
-        "onyx": ((0.008, 0.008, 0.010), (0.026, 0.026, 0.030), 0.14, 0.8, 0.0, 1.0, (0.075, 0.075, 0.08)),
-        "cork": ((0.05, 0.028, 0.014), (0.21, 0.13, 0.07), 0.8, 0.10, 0.02, 1.0, (0.25, 0.16, 0.09)),
-        "wax": ((0.05, 0.006, 0.004), (0.17, 0.018, 0.012), 0.35, 0.5, 0.004, 1.0, (0.24, 0.04, 0.03))}
 #: colour, how rough, how strongly it bends light, how much of it is clear (the rest is the milk in it)
-CLEAR = {"garnet": ((0.42, 0.006, 0.012), 0.03, 1.76, 0.97), "light garnet": ((0.62, 0.008, 0.014), 0.05, 1.76, 0.55), "sapphire": ((0.030, 0.11, 0.60), 0.03, 1.76, 0.95), "blue dome": ((0.018, 0.075, 0.42), 0.04, 1.76, 0.45), "crystal": ((0.80, 0.86, 0.90), 0.05, 1.5, 0.9),
-         "poison": ((0.050, 0.135, 0.022), 0.10, 1.33, 0.62), "bottle": ((0.86, 0.95, 0.88), 0.04, 1.45, 1.0)}
+CLEAR = {"garnet": ((0.30, 0.0035, 0.006), 0.04, 1.76, 0.97), "light garnet": ((0.42, 0.006, 0.010), 0.05, 1.76, 0.78), "sapphire": ((0.018, 0.050, 0.27), 0.04, 1.76, 0.95),
+         "crystal": ((0.62, 0.66, 0.68), 0.06, 1.5, 0.9),
+         "poison": ((0.040, 0.085, 0.016), 0.10, 1.33, 0.62), "bottle": ((0.74, 0.80, 0.70), 0.05, 1.45, 1.0)}
 #: the leaf of coloured metal under a stone, which sends the light back through it
-FOILS = {"foil red": (0.85, 0.10, 0.08), "foil blue": (0.20, 0.42, 0.95), "foil white": (0.8, 0.8, 0.8)}
+FOILS = {"foil red": (0.50, 0.06, 0.05), "foil blue": (0.13, 0.24, 0.52), "foil white": (0.45, 0.45, 0.45)}
 _MADE = {}
-
-
-def times(colour, k):
-    return tuple(c * k for c in colour)
+SCALE = [1.0]                          # the centimetres of one unit, which a piece's picture is taken with
 
 
 def pane():
@@ -511,118 +495,41 @@ def pane():
 
 
 def clear(look):
+    """A stone or glass light passes through. It is dark: bright is only the facet that stands right to a lamp."""
     colour, rough, bend, share = CLEAR[look]
     n = kit.Nodes(look)
-    n.set(Base_Color=colour, Roughness=n.fit(n.noise(0.5, 4), 0.45, 0.75, rough, rough + 0.12), IOR=bend, Transmission_Weight=share, Specular_IOR_Level=0.6)
+    n.set(Base_Color=colour, Roughness=small_surface.scuffed(small_surface.rs.Nodes(n.material), rough, rough + 0.16), IOR=bend, Transmission_Weight=share, Specular_IOR_Level=0.5)
+    return n.material
+
+
+def milky(look):
+    """Mother of pearl and moonstone: no free library has a photograph of either."""
+    n = kit.Nodes(look)
+    shade = n.tree.nodes.new("ShaderNodeAmbientOcclusion")
+    shade.samples, shade.inputs["Distance"].default_value = 12, 0.55
+    dirty = n.math("MULTIPLY", n.fit(shade.outputs["AO"], 0.85, 0.35), n.fit(n.noise(0.6, 6, 0.65), 0.2, 0.6, 0.6, 1.0), clamp=True)
+    sheen = n.tree.nodes.new("ShaderNodeLayerWeight")
+    sheen.inputs["Blend"].default_value = 0.45 if look == "pearl" else 0.35
+    dull = small_surface.scuffed(small_surface.rs.Nodes(n.material), 0.24, 0.46)
+    if look == "pearl":                                                     # pale, with bands of rose and green that go with the eye
+        wave = n.math("PINGPONG", n.math("ADD", n.math("MULTIPLY", sheen.outputs["Facing"], 2.6), n.math("MULTIPLY", n.noise(2.2, 3, 0.45, stretch=(1, 1, 1.8), twist=0.8), 5.0)), 1.0)
+        colour = n.mix((0.245, 0.205, 0.185), (0.190, 0.225, 0.200), n.fit(wave, 0.1, 0.5))
+        colour = n.mix(colour, (0.235, 0.230, 0.240), n.fit(wave, 0.5, 0.95))
+        colour = n.mix(colour, (0.105, 0.078, 0.050), n.fit(n.noise(1.1, 7, 0.68), 0.50, 0.72, 0.0, 0.7))             # yellowed where it is old
+        n.set(Base_Color=n.mix(colour, (0.030, 0.022, 0.015), dirty), Roughness=dull, Specular_IOR_Level=0.6, Coat_Weight=0.25, Coat_Roughness=0.2)
+    else:
+        colour = n.mix((0.075, 0.105, 0.150), (0.150, 0.158, 0.165), n.fit(sheen.outputs["Facing"], 0.10, 0.75))
+        colour = n.mix(colour, (0.235, 0.230, 0.210), n.fit(n.noise(0.9, 6, 0.65, twist=1.2), 0.46, 0.70, 0.0, 0.75))
+        n.set(Base_Color=n.mix(colour, (0.030, 0.026, 0.020), dirty), Roughness=dull, Subsurface_Weight=0.3, Subsurface_Radius=(0.4, 0.5, 0.7), Subsurface_Scale=0.5, Coat_Weight=0.35, Coat_Roughness=0.12)
     return n.material
 
 
 def surface(look, masks=()):
-    """The material of a part. Dirt lies where a ray soon meets the piece itself, and an edge is rubbed where the surface turns within a hair's breadth."""
-    if (look, masks) in _MADE:
-        return _MADE[look, masks]
-    if look == "pane" or look in CLEAR or look in FOILS:
-        _MADE[look, masks] = pane() if look == "pane" else clear(look) if look in CLEAR else kit.plain(look, FOILS[look], 0.32, 1.0)
-        return _MADE[look, masks]
-    n = kit.Nodes(look)
-    mask = {name: n.layer(name) if name in masks else 0.0 for name in MASKS}
-    flat = n.tree.nodes.new("ShaderNodeNewGeometry").outputs["Normal"]
-    bevel = n.tree.nodes.new("ShaderNodeBevel")
-    bevel.samples, bevel.inputs["Radius"].default_value = 8, 0.075
-    dot = n.tree.nodes.new("ShaderNodeVectorMath")
-    dot.operation = "DOT_PRODUCT"
-    n.put(dot.inputs[0], bevel.outputs[0])
-    n.put(dot.inputs[1], flat)
-    corner = n.fit(n.math("SUBTRACT", 1.0, dot.outputs["Value"]), 0.006, 0.10)
-    shade = n.tree.nodes.new("ShaderNodeAmbientOcclusion")
-    shade.samples, shade.inputs["Distance"].default_value = 12, 0.55
-    hollow = n.fit(shade.outputs["AO"], 0.80, 0.30)
-    edge = n.math("MULTIPLY", corner, n.fit(shade.outputs["AO"], 0.45, 0.72))              # an edge at the bottom of a groove is not rubbed
-    big, mid, small = n.noise(2.6, 6, 0.62), n.noise(0.6, 6, 0.65), n.noise(0.16, 5, 0.7)
-    dirty = n.math("MAXIMUM", hollow, mask["deep"])
-    dirty = n.math("MULTIPLY", dirty, n.fit(mid, 0.2, 0.6, 0.6, 1.0), clamp=True)
-
-    if look == "pearl":                                                     # mother of pearl: pale, with bands of rose and green that go with the eye
-        bands = n.tree.nodes.new("ShaderNodeLayerWeight")
-        bands.inputs["Blend"].default_value = 0.45
-        wave = n.math("PINGPONG", n.math("ADD", n.math("MULTIPLY", bands.outputs["Facing"], 2.6), n.math("MULTIPLY", n.noise(2.2, 3, 0.45, stretch=(1, 1, 1.8), twist=0.8), 5.0)), 1.0)
-        colour = n.mix((0.44, 0.34, 0.35), (0.29, 0.40, 0.37), n.fit(wave, 0.1, 0.5))
-        colour = n.mix(colour, (0.40, 0.41, 0.46), n.fit(wave, 0.5, 0.95))
-        n.set(Base_Color=n.mix(colour, (0.10, 0.08, 0.06), n.math("MULTIPLY", dirty, 0.7)), Roughness=0.24, Specular_IOR_Level=0.9, Coat_Weight=0.6, Coat_Roughness=0.08)
-    elif look == "moonstone":
-        sheen = n.tree.nodes.new("ShaderNodeLayerWeight")
-        sheen.inputs["Blend"].default_value = 0.35
-        colour = n.mix((0.17, 0.27, 0.42), (0.34, 0.37, 0.40), n.fit(sheen.outputs["Facing"], 0.10, 0.75))
-        colour = n.mix(colour, (0.50, 0.50, 0.47), n.fit(n.noise(0.9, 4, 0.6, twist=1.2), 0.46, 0.68, 0.0, 0.75))
-        n.set(Base_Color=colour, Roughness=0.16, Subsurface_Weight=0.35, Subsurface_Radius=(0.4, 0.5, 0.7), Subsurface_Scale=0.6, Coat_Weight=0.8, Coat_Roughness=0.05)
-    elif look in METALS:
-        base, rough0, hammer, rusty, rub, bright = METALS[look]
-        colour = n.mix(times(base, 0.62), times(base, 1.25), n.fit(big, 0.33, 0.68))
-        colour = n.mix(colour, times(base, 0.50), n.fit(mid, 0.52, 0.76, 0.0, 0.8))
-        if look == "silver":                                                # tarnish: brown and blue black
-            colour = n.mix(colour, (0.075, 0.062, 0.055), n.fit(n.noise(0.8, 7, 0.68), 0.46, 0.68, 0.0, 0.85))
-        if look == "gold":                                                  # old: brown where nobody has touched it
-            colour = n.mix(colour, (0.085, 0.044, 0.020), n.fit(n.noise(0.9, 7, 0.68), 0.50, 0.74, 0.0, 0.8))
-        lines = n.math("MULTIPLY", n.fit(n.noise(0.05, 2, 0.5, stretch=(1, 1, 0.05), twist=0.15), 0.63, 0.70), n.fit(n.noise(1.0, 3), 0.45, 0.6))
-        colour = n.mix(colour, times(bright, 0.8), n.math("MULTIPLY", lines, 0.5))
-        worn = n.math("MULTIPLY", edge, n.fit(mid, 0.34, 0.6, 0.35, rub))
-        colour = n.mix(colour, bright, worn)
-        cut = n.math("MULTIPLY", mask["cut"], n.fit(mid, 0.25, 0.5, 0.65, 1.0))
-        colour = n.mix(colour, (0.50, 0.495, 0.48), cut)
-        gold = n.math("MULTIPLY", mask["gold"], n.fit(mid, 0.70, 0.80, 1.0, 0.35), clamp=True)
-        gilt = n.mix(n.mix(times(METALS["gold"][0], 0.8), METALS["gold"][0], n.fit(mid, 0.35, 0.6)), METALS["gold"][5], worn)
-        colour = n.mix(colour, gilt, gold)
-        pits = n.math("MULTIPLY", n.fit(n.cells(0.20, "F1"), 0.26, 0.06), n.fit(n.noise(1.6, 5, 0.65), 0.46, 0.62))
-        rust = n.math("MULTIPLY", n.math("MAXIMUM", n.fit(n.noise(1.2, 9, 0.72, twist=0.4), 0.54, 0.68), n.math("MULTIPLY", pits, 0.7)), rusty)
-        rust = n.math("MULTIPLY", rust, n.math("SUBTRACT", 1.0, n.math("MAXIMUM", cut, gold)), clamp=True)
-        colour = n.mix(colour, n.mix((0.105, 0.050, 0.026), (0.040, 0.021, 0.013), n.fit(mid, 0.35, 0.65)), rust)
-        dirt = n.math("MULTIPLY", dirty, 0.92)
-        colour = n.mix(colour, (0.016, 0.011, 0.008), dirt)
-        metal = n.math("MULTIPLY", n.math("SUBTRACT", 1.0, n.math("MULTIPLY", rust, 0.85)), n.math("SUBTRACT", 1.0, n.math("MULTIPLY", dirt, 0.8)))
-        rough = n.math("ADD", rough0, n.fit(mid, 0.3, 0.7, -0.08, 0.12))
-        rough = n.math("ADD", rough, n.math("MULTIPLY", n.math("MAXIMUM", rust, dirt), 0.32))
-        rough = n.math("SUBTRACT", rough, n.math("MULTIPLY", n.math("MAXIMUM", cut, worn), 0.12))
-        bump = n.bump(n.noise(0.75, 1.5, 0.5), hammer * 2.4)
-        bump = n.bump(small, 0.005 if rusty > 0.5 else 0.004, bump)
-        bump = n.bump(n.math("SUBTRACT", 1.0, n.math("MAXIMUM", pits, n.math("MULTIPLY", lines, 0.3))), 0.014 * max(rusty, 0.25), bump)
-        n.set(Base_Color=colour, Metallic=metal, Roughness=rough, Normal=bump)
-    else:
-        dark, light, rough0, size, deep, stretch, bare = SOFT[look]
-        way = (1, 1, stretch)
-        grain = n.noise(size * (3 if look == "wood" else 1), 7, 0.7, stretch=way, twist=0.6 if look == "wood" else 0.0)
-        colour = n.mix(dark, light, n.fit(n.math("ADD", n.math("MULTIPLY", grain, 0.6), n.math("MULTIPLY", big, 0.4)), 0.36, 0.66))
-        if "tint" in masks:
-            colour = n.mix(colour, dark, n.math("MULTIPLY", mask["tint"], -1.0, clamp=True))
-            colour = n.mix(colour, light, n.math("MULTIPLY", mask["tint"], 0.75, clamp=True))
-        worn = n.math("MULTIPLY", edge, n.fit(mid, 0.35, 0.6, 0.25, 0.85))
-        colour = n.mix(colour, bare, worn)
-        if look == "bone":
-            crack = n.fit(n.cells(0.75, stretch=(1, 1, 0.3)), 0.022, 0.0)
-            colour = n.mix(colour, (0.045, 0.026, 0.014), n.math("MULTIPLY", crack, n.fit(mid, 0.45, 0.6)))
-        gold = n.math("MULTIPLY", mask["gold"], n.fit(mid, 0.68, 0.80, 1.0, 0.3), clamp=True)
-        colour = n.mix(colour, n.mix(n.mix(times(METALS["gold"][0], 0.8), METALS["gold"][0], n.fit(mid, 0.35, 0.6)), METALS["gold"][5], worn), gold)
-        colour = n.mix(colour, times(dark, 0.45), dirty)
-        if "blood" in masks:
-            wet = n.math("MULTIPLY", mask["blood"], n.fit(mid, 0.38, 0.55), clamp=True)
-            colour = n.mix(colour, (0.050, 0.006, 0.004), wet)
-        rough = n.math("ADD", rough0, n.fit(mid, 0.3, 0.7, -0.08, 0.12))
-        rough = n.math("SUBTRACT", rough, n.math("MULTIPLY", worn, 0.12))
-        rough = n.math("ADD", n.math("MULTIPLY", rough, n.math("SUBTRACT", 1.0, gold)), n.math("MULTIPLY", gold, 0.36))
-        bump = n.bump(grain, deep * 2.0) if deep else None
-        if look in ("linen", "sacking"):                                    # threads over and under, a sack's coarse and a shroud's fine
-            apart = n.tree.nodes.new("ShaderNodeSeparateXYZ")
-            n.put(apart.inputs[0], n.place((1, 1, 1)))
-            over, under = (n.math("SINE", n.math("MULTIPLY", n.math("ADD", apart.outputs[k], n.math("MULTIPLY", n.noise(0.8, 3), 0.25)), 58.0 if look == "sacking" else 105.0)) for k in (0, 2))
-            weave = n.math("MULTIPLY", over, under)
-            bump = n.bump(weave, 0.020 if look == "sacking" else 0.006, bump)
-            colour = n.mix(colour, times(dark, 0.8), n.fit(weave, -0.95, -0.25, 0.45 if look == "sacking" else 0.15, 0.0))
-        if look == "black stone":
-            bump = n.bump(n.noise(0.9, 3, 0.55), 0.05, bump)
-        n.set(Base_Color=colour, Metallic=n.math("MULTIPLY", gold, 1.0), Roughness=rough)
-        if bump is not None:
-            n.set(Normal=bump)
-    _MADE[look, masks] = n.material
-    return n.material
+    """The material of a part: a photograph's (`small_surface.surface`), or a stone's."""
+    if (look, masks) not in _MADE:
+        _MADE[look, masks] = (pane() if look == "pane" else clear(look) if look in CLEAR else milky(look) if look in ("pearl", "moonstone")
+                              else kit.plain(look, FOILS[look], 0.45, 1.0) if look in FOILS else small_surface.surface(look, masks, SCALE[0]))
+    return _MADE[look, masks]
 
 
 # the picture ---------------------------------------------------------------------------------------------------------

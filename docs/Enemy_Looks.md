@@ -145,24 +145,34 @@ The warning on the floor stays on top of everything below. MODEL = a thing that 
 
 ### Death's boss and its graveyard
 
+The Cursed Abomination: a giant of corpses sewn together, 5.4 m tall, a quarter larger here, with one stitched head, one bell for each fallen city and a hole in its chest with a weak pale green light. Before you act it is a still heap on the bier. It creeps on its arms and hands until it rises.
+
 | Attack or thing | What you see | What the body does |
 |---|---|---|
-| **Dread Cleave** | A heavy dark half circle with a thin pale edge. Black earth is torn up along the marked line and falls. | Draws the hammer far back, turns with the whole body. |
-| **Soulfall** | Three graves tear open in a row where the circles are. They stay open for ten seconds, with mist inside, then fall shut. | Rises off the floor, strikes the ground from above. |
-| **Grave Grasp** | A bony hand, larger than you, runs along the floor on a rusted chain. If it catches you, the chain pulls you in. | Throws the arm forward, then hauls. |
-| **The Souls it holds** | One starved, pale face for each, circling its shoulders slowly. You can count them. | Stands taller with each one (stays). |
-| **Soul shard** | A pale copy of your own head and shoulders is knocked out of you. It lies there, then flies to him, unless you touch it. | |
-| **Soul Siphon** | The stream you know (stays); thin breath is drawn out of your chest into it. Held long enough, it becomes a face. | Follows you with the open hand. |
-| **The Harvest** | Dust and the Risen slide over the floor to the stone bier. At the blow all of it is crushed together there. | Floats to the bier, lifts the hammer for three seconds. |
-| **The Harvest missed** | One face tears loose from him and fades. The light in his eyes goes dull for as long as he stands still. | Leans on the hammer. |
-| **Change of phase** | Black burial cloth wraps him: hardly anything hurts him now. A face flies from him to each grave that will open. | Drives the hammer into the ground, kneels behind it. |
-| **The Reaping** | Light falls out of the crypt's door. At each blow it goes dark, and torn burial cloths shoot out to the marked edge. | Stands on the steps, one great swing for each face. |
+| **Sweep** | Grey dust, earth and rags torn up along the half circle the way the arm goes, and two rows of shallow furrows where its limbs dragged. | One arm swings across, from the right and from the left in turn. |
+| **Throw** | Old dark blood and rags at its shoulder as a corpse is torn out. It flies, dripping, and bursts where it lands. Three graves tear open in a row there. They stay open for ten seconds, with mist inside, then fall shut. | On its feet, tears corpses out of its right shoulder and throws them. |
+| **Grave Grasp** | The floor opens where its arm goes in. Something runs on under the floor, earth thrown up over it, and dead hands break out along the lane one after another. If they catch you they hold your legs, and you are pulled in. | Drives one arm into the ground, then pulls it out. |
+| **The Souls it holds** | One of the faces at its front is lit for each. You can count them. | |
+| **Soul shard** | A pale copy of your own head and shoulders is knocked out of you. It lies there, then flies to it, unless you touch it. | |
+| **Soul Siphon** | The stream you know (stays); a pale thread is drawn out of your chest into the hole in its own. Held long enough, one more face lights. | Its chest opens and shows the pale green light in it; it turns after you. |
+| **The Harvest** | Dust, grit and the Risen slide over the floor to the stone bier. At the blow all of it is crushed there: bones, rags and old blood leap up in the middle, earth flies far out. | Runs there on all its arms, opens its chest, then falls on the bier with its whole body. |
+| **The Harvest missed** | One of its faces goes dark. The light in its eyes goes dull for as long as it lies. | Lies where it fell, then gets up heavily. |
+| **Change of phase** | The first time, all the earth that lay on it runs off it. The second time a low front of dust runs outward from its feet. Hardly anything hurts it meanwhile. | The first time it rises to its full height, the second time it roars. |
+| **The Reaping** | Light falls out of the crypt's door. At each blow it goes dark, stone breaks off the steps, and cracks run from them over the yard, another way each time. | Runs to the steps, goes up on its feet and beats the ground with its arms, once for each face. |
 | **Headstone, asleep** | An old, leaning grey stone. No light, closed earth in front. | |
 | **Headstone, awake** | Its letters and a tall flame above it burn pale. Its grave lies open and black. | |
 | **Headstone, broken** | It cracks across, the top falls into its own grave, and earth closes over both. | |
 | **The Risen** | A corpse in rotten burial clothes, black earth running off it. Eyes dull. Its strike leaves only dust. | A hand comes out first, then the elbow. Walks stiffly, strikes with both arms. |
 
-**The lair, Death's quest dungeon.** At the edge where a wave enters, a row of old graves tears open; the wave climbs out and the graves fall shut. The next row leans already, so you see where the next wave comes from. Its boss still fights like a demon; its lines come with attacks of its own.
+**The lair, Death's quest dungeon.** At the edge where a wave enters, a row of old graves tears open; the wave climbs out and the graves fall shut. The next row leans already, so you see where the next wave comes from. Its boss is The Cursed Abomination:
+
+| Attack | What you see | What the body does |
+|---|---|---|
+| **Sweep** | As in the graveyard. | As in the graveyard. |
+| **Fall** | The floor breaks in low slabs, grave earth flies outward, a pale breath is pressed out of its chest and runs along the floor. | Drops its whole weight, lies a moment, gets up. |
+| **Feed** | A pale thread runs from its chest to each of the dead it calls. Each that arrives falls into flakes and bones that are drawn into the hole, and the light in it flares. | Stands still with its chest open. |
+| **Throw** | As in the graveyard, one corpse and no graves; where it bursts, one of the dead gets up and fights. | On its feet, tears it out of its right shoulder and throws it. |
+| **Death** | Single corpses fall off it, earth and flesh run down it, and the green light goes out slowly. | Breaks down from its full height. |
 
 ### Dungeon modifiers
 
@@ -237,6 +247,17 @@ When the Centurion gives an order, the black pennant on its back snaps upright.
 
 **The Champion** guards the last floor of a War dungeon. It has the Centurion's three attacks, larger: every swing leaves a rut, and its thrown sword stands as tall as you. Two black pennants show its rank.
 
+**The Siege Commander**, on the last floor of War's Quest dungeon: a tall officer in rusty iron with a bone-coloured skull mask, a long black coat open over it, a rolled map on his back, a heavy signal pistol in his hand. The owner chose the armour on 2027-01-01 ("Armor 1", of three); it keeps its own colours. His men are brown, as it is: so the coat is one large, calm, black shape from its high collar to the calf, the pale breast and the mask show in its opening, nothing of it comes before the mask, and two of War's standards stand where he commands from. He stands behind his men.
+
+| Order | What you see | What the body does |
+|---|---|---|
+| **Signal Shot** | A smoking ball climbs, falls and opens as dark red-brown smoke at the first circle. Shells throw mud up out of each circle in turn. | Raises the pistol high and fires. |
+| **Forward** | Eight shields come out of the dust at the far end, side by side, and press a low wave of mud before them. | Sweeps his arm down the strip. |
+| **Pistol** | A flash, flat smoke along the lane, and a dark iron ball one can follow. | Aims along the lane; the shot jolts his shoulder. |
+| **Step Back** | Mud flies off his boot in a low fan. | Kicks, turns and walks behind his men. |
+| **The great weapon** | Poles with one, two or three black cloths shoot up out of his smoke along the middle of each strip. The strip struck next is the strongest red. A flash behind the hill, then the strip goes up in mud. | Points back at the weapon over the hill and brings his arm down before him. |
+| **Half health** | The map falls in two pieces. | Takes the map from his back and tears it apart. |
+
 **The Warlord**, in his arena:
 
 | Attack or thing | What you see | What the body does |
@@ -255,6 +276,21 @@ When the Centurion gives an order, the black pennant on its back snaps upright.
 
 **A new life, since 2026-12-30:** his stone is dark granite, and in its last second the cracks open and glow a dull orange. The coordinator
 decided it and told the owner on 2026-12-30; the owner may still say no.
+
+### The siege's weapons
+
+They stand in the pits of floors 4 to 7 of War's Quest dungeon, the siege. The same weapons stand still on any other battlefield. The order is the
+coordinator's of 2026-12-31; the words below are new, and the owner has not read them yet. Nothing burns but powder and pitch.
+
+| Weapon | What you see | What it does as it fires |
+|---|---|---|
+| **Bombard: the shot** | A tongue of fire and, lying flat before the muzzle, a cloud of powder smoke. The iron ball comes low and fast with a dull streak behind it. It strikes at a slant: a furrow, and the mud flies on ahead of it in a fan. | Is kicked back 40 cm, its muzzle jumps, the posts behind it give. It creeps forward again. |
+| **Catapult: three stones** | Dust and rope fibres are beaten off the beam. Three stones climb side by side, shedding earth, and drop one after the other. Each throws a crown of mud straight round itself, sits in its hole for two seconds and sinks. | The arm strikes up against the beam and quivers; the frame jolts. It is wound down again slowly. |
+| **Trebuchet: the burning bale** | It is set alight in the sling. It comes high and slow, fire streaming back, black smoke along its way, a large shadow under it. It breaks, and burning straw runs out to the circle's edge. There it burns knee-high for three seconds, for as long as it hurts. | The long arm swings over, the box of stones drops and swings out. The empty sling hangs until it is wound down. |
+| **Bombard, destroyed** | Its powder blows up: one orange flash, scraps of iron, smoke that stays low and is gone in two seconds. Beams and sprung hoops lie to both sides of the split barrel. | |
+| **Catapult or trebuchet, destroyed** | No fire. The wood lets go under its load: splinters as long as an arm, one body of dust. Beams, wheels and stones turn over in the air and lie beside the broken frame. | |
+
+Every shot darkens the ground under it, the more the lower it is. Mud and water never stand higher than your knee a third of a second after the strike.
 
 ### What dungeon modifiers put into the world
 

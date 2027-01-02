@@ -64,7 +64,9 @@ def test_one_floor_walked_as_shipped_is_the_models_own_kills():
 def test_the_supply_before_puts_back_the_old_gear_column_and_tier_eights_gem_rate():
     for rarity, figure in {"Common": 0.16, "Elite": 0.5, "Legendary": 1.0, "Herald": 2.0, "Boss": 5.0,
                            "Cataclysm Boss": 12.0}.items():
-        assert loot.expected_gear_drops(rarity) * d.BEFORE.gear == pytest.approx(figure)
+        # A THIRD MORE for every kill but the last boss's since 2027-01-01, which this lever does not put back.
+        third_more = 1.0 if rarity == "Cataclysm Boss" else 4 / 3
+        assert loot.expected_gear_drops(rarity) * d.BEFORE.gear == pytest.approx(figure * third_more, abs=3e-6)
     for tier in range(1, 9):
         assert loot.gem_drop_share(tier) * d.BEFORE.gems_factor(tier) == pytest.approx(1.0)
         assert d.SHIPPED.gems_factor(tier) == 1.0

@@ -276,7 +276,7 @@ bool FCataclysmPowerGapRewardsKillTest::RunTest(const FString&)
 
 	// THE KILL, priced as the death handler prices it: the creature's figure, the city's "more" (none on this run's
 	// city, asked rather than assumed), the gap's factor, the player's own gain.
-	const int32 Worth = UCataclysmEnemyScore::ScoreFor(UCataclysmEnemyScore::FloorIn(World), BossStep);
+	const int32 Worth = UCataclysmEnemyScore::ExperienceForAKill(UCataclysmEnemyScore::FloorIn(World), BossStep);
 	const FCataclysmCityDungeonRewards City = ACataclysmDungeonGameMode::CityRewardsIn(World);
 	const int64 Expected = State->ExperienceAfterGain(Here.ExperienceFrom(City.ExperienceFrom(Worth)));
 	const int64 Whole = State->ExperienceAfterGain(City.ExperienceFrom(Worth));
@@ -286,7 +286,7 @@ bool FCataclysmPowerGapRewardsKillTest::RunTest(const FString&)
 	// CONTROL: the dungeon left, the same kill.
 	Mode->LeaveEmpireDungeon();
 	const FCataclysmPowerGapRewards Left = ACataclysmDungeonGameMode::PowerGapRewardsIn(World);
-	const int32 WorthOutside = UCataclysmEnemyScore::ScoreFor(UCataclysmEnemyScore::FloorIn(World), BossStep);
+	const int32 WorthOutside = UCataclysmEnemyScore::ExperienceForAKill(UCataclysmEnemyScore::FloorIn(World), BossStep);
 	const int64 ExpectedOutside =
 		State->ExperienceAfterGain(ACataclysmDungeonGameMode::CityRewardsIn(World).ExperienceFrom(WorthOutside));
 	const int64 GainedOutside = KillAndMeasure(World, State, BossStep, FVector(-300.0f, 0.0f, 0.0f));

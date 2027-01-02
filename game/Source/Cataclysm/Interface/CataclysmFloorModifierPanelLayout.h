@@ -90,10 +90,13 @@ struct CATACLYSM_API FCataclysmFloorModifierLine
 	/** Whether the line is a Hollow's (`UCataclysmFloorModifierPanelLayout::HollowKey`): not a row and not a modifier. */
 	bool bIsTheHollow = false;
 
+	/** Whether the line is War's siege's (`UCataclysmFloorModifierPanelLayout::SiegeKey`): neither as well. */
+	bool bIsTheSiege = false;
+
 	/** Whether it is one of the lines above that are no row: named plainly, not dimmed and counted as no modifier. */
 	bool IsALineOfItsOwn() const
 	{
-		return bIsTheConsumptionDouble || bIsTheCataclysmBoss || bIsTheRiftAltars || bIsTheHollow
+		return bIsTheConsumptionDouble || bIsTheCataclysmBoss || bIsTheRiftAltars || bIsTheHollow || bIsTheSiege
 			|| bIsTheFloorBoss || bIsTheVoidlings;
 	}
 
@@ -183,6 +186,10 @@ public:
 
 	/** What a Hollow's line is named. */
 	static constexpr const TCHAR* HollowName = TEXT("The Hollow");
+
+	/** The same of War's siege, on each of its eight floors: the text of `ACataclysmDungeonGameMode::SiegeSealKey`. 2027-01-01. */
+	static constexpr const TCHAR* SiegeKey = TEXT("War_Siege");
+	static constexpr const TCHAR* SiegeName = TEXT("The siege");
 
 	/**
 	 * The key the dungeon game mode lists a boss floor's placed Boss by, after the floor's rows: every floor of an Elite

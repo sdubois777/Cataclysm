@@ -221,7 +221,8 @@ measures. Issue
 tracked.
 
 **MEASURED BEFORE 2026-10-13, WHEN THE MODEL'S DEFAULT SURGE WAS 4 DUNGEONS
-EVERY 120 DAYS.** It is 5 every 90 since that date. Neither this table nor any
+EVERY 120 DAYS.** It was 5 every 90 from that date, and is 24 every 90, in
+dungeons of 3 to 15 floors, since 2027-01-01. Neither this table nor any
 other figure in this file was re-measured for that, for a Quest dungeon's timer
 hitting its city, or for a hit being sized by natural floors, all three of
 2026-10-13; `docs/DECISIONS.md` of that date has what was measured.
@@ -403,21 +404,19 @@ on what evidence at the time.
 
 - **One floor costs one day, as a starting rate.** `days_per_floor` is 1.0 and
   this model never changes it, which is why it is listed here: no sweep moves it.
-  **It is not an invariant of the design.** In the game, city upgrades and the
-  empire upgrade tree lower the days a dungeon takes to walk while its floor
-  count stays where it is, so an invested player can run a fifty floor dungeon in
-  25 days, half its floors, the least a walk can cost. **Depth and reward are
-  the same axis; depth and time are not, once a player has invested.** This model
-  has no upgrades, so here the two never come apart.
-- **A dungeon keeps half the floors it rolled, rounded up.** The owner,
-  2026-12-30: "limiting how many floors you can reduce dungeons to".
-  `fewest_floors_share` is 0.5 and `TuningConfig.fewest_floors` answers it for a
-  roll; `_make_dungeon` holds an empire tree preset's negative `floors_added` to
-  it, as the game's `UCataclysmSurgeScheduler::FewestFloorsFor` does. It was one
-  floor until then. A Cow Level keeps its floors, and the Cataclysm boss dungeon
-  is not rolled and has no such limit. **Hunting Grounds, which took Charted
-  Shortcuts' place, is not modelled**: it raises the rank of enemies, and this
-  model has no enemies, only floors.
+  **It is not an invariant of the design.** In the game, and here, the
+  empire upgrade tree takes a share of the days away while the floor count stays
+  where it is (`EmpireTree.run_time_removed`, at most `run_time_removed_most`,
+  half), so an invested player can walk a fifteen floor dungeon in 8 days. A walk
+  is always a whole number of days, and a part of a day left over is rolled once
+  for each dungeon: 9.5 days are 9 for half of them and 10 for the others
+  (`Simulation.run_days_for`).
+  **Depth and reward are the same axis; depth and time are not, once a player has
+  invested.**
+- **Nothing adds floors to a dungeon or takes them away**, since 2027-01-01. A
+  dungeon has the floors its row of `DUNGEON_SPECS` rolled. **What the nodes do
+  that took the place of the floor nodes is not modelled**: they change enemies
+  and pay, and this model has no enemies.
 - **Resolve timers scale with depth**: `resolve_days = base + floors * ratio`.
   A flat timer table cannot coexist with the rule above — a 40-floor dungeon
   on a 30-day timer is unsavable no matter how well the player plays.
@@ -468,19 +467,23 @@ on what evidence at the time.
   `TuningConfig.surge_always_holds_a_quest` carries it.
 - **A surge never brings more than `surge_count_max` dungeons, and that
   ceiling applies to the BASE count and not only to escalation growth.** It is
-  14, matching `MostDungeonsPerSurge` in `CataclysmSurge.h`. The project owner
+  42, matching `MostDungeonsPerSurge` in `CataclysmSurge.h` (14 until 2027-01-01). The project owner
   ruled on 2026-09-06, verbatim, "Leave it, document it", so this is the
   documentation.
 
-  **SETTING `surge_dungeon_count` ABOVE 14 SILENTLY GIVES 14.**
+  **SETTING `surge_dungeon_count` ABOVE IT SILENTLY GIVES THE CEILING.**
   `Simulation.surge_count` applies `min(n, surge_count_max)` before anything
-  else, and warns about nothing. A sweep whose count axis runs past 14
+  else, and warns about nothing. A sweep whose count axis runs past it
   measures the same cell over and over and reports it as a trend; that is how
   it was found, on issue #1090, where a grid of 4, 5, 10, 20, 30 and 40 was
   really a grid of 4, 5, 10, 14, 14 and 14. `sim/analyse_surge_cadence.py`
   raises the cap for the length of its own batches so its axis means what its
-  label says; nothing that ships may exceed 14 without moving both constants
+  label says; nothing that ships may exceed it without moving both constants
   together.
+- **No surge brings more than `surge_new_dungeons_most` new dungeons, 30**,
+  since 2027-01-01, whatever asked for more: an empty map, Heretic, escalation or
+  the number of Cataclysms. It is applied last, and
+  `MostNewDungeonsInOneSurge` is the game's.
 
 ## What it models
 

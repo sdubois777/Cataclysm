@@ -54,7 +54,8 @@ namespace CataclysmWalkFromTheScreenTest
 
 	/**
 	 * A dungeon put on a city by hand with a chosen identifier and timer, as the city screen tests place theirs.
-	 * `WalkDays` is left at nought, so a floor costs `UCataclysmDayClock::DaysPerFloor`, the starting day.
+	 * `WalkDays` is left at nought, so a floor costs `UCataclysmDayClock::DaysPerFloor`, the starting day. Of today's making
+	 * (`bShortDepth`), so a death in it does not give it today's depth and hit in place of those a test writes.
 	 */
 	void PlaceWalkDungeon(UCataclysmEmpireRun& Run, int32 CityId, int32 DungeonId, int32 Floors, float ResolveDays)
 	{
@@ -62,6 +63,7 @@ namespace CataclysmWalkFromTheScreenTest
 		Dungeon.DungeonId = DungeonId;
 		Dungeon.CityId = CityId;
 		Dungeon.Floors = Floors;
+		Dungeon.bShortDepth = true;
 		Dungeon.ResolveDays = ResolveDays;
 
 		Run.Dungeons.Add(Dungeon);

@@ -339,7 +339,10 @@ MAGNITUDE_WORDING = re.compile(r"\d+\s*%\s+(?:more|less)\b", re.IGNORECASE)
 # larger plain number, such as "0.1 less Fervour", or ordinary English, such as "less than 30 Fervour".
 # 129 SINCE THE AVATAR OF MADNESS' TREE (the same day): six of its strings hold the word, all as
 # ordinary English: "0.5 more Fervour" twice, "0.5 less Fervour", "5 more in each second", "50 or more" and "more than 6 metres".
-STRINGS_CONTAINING_THE_WORD = 129
+# 132 SINCE THE OWNER'S NEW EMPIRE PASSIVES (2027-01-01): Quality over Quantity's "60% more experience and loot" and
+# Architect of Greed's "3% more loot per point" are magnitudes; Marked Prey's "2 more items" is a plain number. The
+# Collector's Decree says "one more modifier" where Tactical Entry's "50 or more floors" is gone.
+STRINGS_CONTAINING_THE_WORD = 132
 # 52 SINCE 2026-11-27: Flurry's and Spiteful's ruled sentences, as STRINGS_CONTAINING_THE_WORD says. 51 SINCE 2026-12-17:
 # Imperial Command's "40% less", as the line above says. 52 SINCE 2026-12-19: Claimed's "+1% more damage", likewise.
 # 53 SINCE 2026-12-20: Generous Count's "10% less Fervour", as STRINGS_CONTAINING_THE_WORD says.
@@ -356,7 +359,8 @@ STRINGS_CONTAINING_THE_WORD = 129
 # 45 SINCE THE RAVAGER'S SIX NEW CAPSTONE OPTIONS (2026-12-22): Never Lets Go's "20% more damage" and Headlong's "50% more
 # damage", as STRINGS_CONTAINING_THE_WORD says.
 # 48 SINCE THE MAW'S TREE (the same day): its three, as STRINGS_CONTAINING_THE_WORD says.
-STRINGS_USING_IT_AS_A_MAGNITUDE = 48
+# 50 SINCE THE OWNER'S NEW EMPIRE PASSIVES (2027-01-01): the two, as STRINGS_CONTAINING_THE_WORD says.
+STRINGS_USING_IT_AS_A_MAGNITUDE = 50
 
 #: A node that uses BOTH magnitude words for one number, as in "increased by 50%
 #: more". Issue #582.
@@ -456,7 +460,9 @@ BOTH_MAGNITUDE_WORDS = re.compile(
 # 28 SINCE THE MAW'S TREE (the same day), by the sentences the owner approved: No Getting Up, whose enemies "deal 1.5%
 # less damage to you per point"; Strong Constitution, "last 4% less long"; and the choice at 100 points, whose Everything
 # at Once deals "10% more damage" for each meal.
-NODES_RELYING_ON_THE_WIDENED_RULE = 28
+# 29 SINCE THE OWNER'S NEW EMPIRE PASSIVES (2027-01-01): Architect of Greed, whose enemies "drop 3% more loot per point",
+# gold and materials included: a multiplier of its own, beside the player's Loot Quantity.
+NODES_RELYING_ON_THE_WIDENED_RULE = 29
 
 
 def tree_path(tree_name: str) -> pathlib.Path:

@@ -93,7 +93,7 @@ def test_wear_is_off_where_nothing_turns_it_on_and_both_parents_lay_it_on():
     assert "parameter_name=WORN, default_value=False" in wear and gear_wear.STARTS == 0.6
     for name, soft in (("generate_player_clothes.py", "True"), ("generate_player_gear.py", "False")):
         text = (ROOT / "tools" / name).read_text(encoding="utf-8")
-        assert text.count("gear_wear.laid_on(g, ") == 1 and f'"Masks"], {soft}, ' in text and "gear_wear.lacks(fx, look)" in text
+        assert text.count("gear_wear.laid_on(g, ") == 1 and f'"Masks"], {soft}, ' in text and f"gear_wear.lacks(fx, look, {soft})" in text
     assert "gear_wear.put_on" not in (ROOT / "tools" / "generate_player_clothes.py").read_text(encoding="utf-8")        # the linen has no wear
 
 

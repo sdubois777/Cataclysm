@@ -72,8 +72,7 @@ enum class ECataclysmCityUpgradeEffect : uint8
 	RestoreDefenceOnClear		= 10,
 
 	// ----------------------------------------------------------------------
-	// Explorer, the four that shape the dungeons a city receives. All four are
-	// built, in `UCataclysmSurgeScheduler`.
+	// Explorer, the ones that shape the dungeons a city receives.
 	// ----------------------------------------------------------------------
 
 	/**
@@ -84,44 +83,8 @@ enum class ECataclysmCityUpgradeEffect : uint8
 	 */
 	DungeonCap					= 11,
 
-	/**
-	 * Flat. Dungeons here take that many fewer days to walk, minimum one day.
-	 *
-	 * THE FLOOR COUNT DOES NOT MOVE, AND THAT IS THE WHOLE POINT. One floor
-	 * costs one day to begin with, and this lowers the time without lowering the
-	 * depth: a fifty floor dungeon can be made to cost 25 days rather than
-	 * fifty. It is still fifty floors deep, still worth what fifty floors are
-	 * worth, and still bites on the same schedule.
-	 *
-	 * WHICH IS WHAT MAKES IT A DIFFERENT UPGRADE FROM `DungeonFloorsFewer`.
-	 * That one buys speed by giving up depth, reward and resolve time; this one
-	 * buys speed and gives up none of them. A player who wants a deep dungeon
-	 * they can actually afford to run takes this.
-	 *
-	 * `FCataclysmDungeon::WalkDays` is where it lands.
-	 */
-	DungeonWalkDaysFewer		= 12,
-
-	/**
-	 * Flat. Dungeons here have that many more floors.
-	 *
-	 * SLOWER TO WALK, WORTH MORE, AND SLOWER TO BITE, because the resolve timer
-	 * is derived from the floor count. That is the trade rather than a side
-	 * effect.
-	 *
-	 * IT DOES NOT MAKE THE DUNGEON HIT HARDER. `FCataclysmDungeon::BiteScale`
-	 * reads the floors the dungeon was rolled with, and
-	 * `FCataclysmDungeon::UpgradeFloors` holds what this upgrade added. Until
-	 * 2026-10-13 a dungeon made deeper here also took more from the city.
-	 */
-	DungeonFloorsMore			= 13,
-
-	/** Flat. Dungeons here have that many fewer floors, never below half the dungeon's starting depth
-	 *  (`UCataclysmSurgeScheduler::FewestFloorsFor`, the owner, 2026-12-30; one floor until then). Quicker to
-	 *  walk, worth less, and bites sooner, for the same reason. IT DOES NOT
-	 *  MAKE THE DUNGEON HIT LESS: the hit is sized by the floors the dungeon
-	 *  was rolled with. Until 2026-10-13 it did. */
-	DungeonFloorsFewer			= 14,
+	// 12 TO 14 WERE FEWER DAYS TO WALK, MORE FLOORS AND FEWER FLOORS, until 2027-01-01. The numbers stay free, because a
+	// saved city names its upgrades by row and an older file holds their effects by number.
 
 	// ----------------------------------------------------------------------
 	// Explorer, continued. NOT BUILT because nothing rolls a dungeon sub-type.
@@ -178,6 +141,21 @@ enum class ECataclysmCityUpgradeEffect : uint8
 	 * as T1 to T8.
 	 */
 	CleanseEveryCity			= 24,
+
+	// ----------------------------------------------------------------------
+	// Explorer, the three of the owner's new passives, 2027-01-01. They stand on the rows that held values 12 to 14 until
+	// then, which no row names any more. What they change is read where it is used: the timers here, the other two by
+	// the dungeon level.
+	// ----------------------------------------------------------------------
+
+	/** Flat. Dungeons here wait that many days longer before they hit (`UCataclysmEmpireRun::ResolveBonusDaysFor`). */
+	DungeonsWaitLonger			= 25,
+
+	/** Percent. Every floor of a dungeon here has that many more enemies. */
+	DungeonEnemiesMore			= 26,
+
+	/** Percent. Enemies in dungeons here have that much less health. */
+	DungeonEnemyHealthLess		= 27,
 };
 
 /**

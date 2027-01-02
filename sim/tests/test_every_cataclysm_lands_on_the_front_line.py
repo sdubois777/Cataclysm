@@ -126,12 +126,12 @@ class _Watched(Simulation):
         finally:
             self._in_wave = False
 
-    def _make_dungeon(self, dtype, city, floors_mult: float = 1.0):
+    def _make_dungeon(self, dtype, city):
         if self._in_wave:
             # A RIFT IS NOTED AS ONE, for the module's reason: `Simulation.is_rift`'s test, on what is being made.
             rift = self.cfg.demonic_rifts and dtype is DungeonType.QUEST and self.making_for == "Demonic"
             self._log.append((self.making_for, city.tier, self.empire.is_exposed(city) or rift))
-        return super()._make_dungeon(dtype, city, floors_mult=floors_mult)
+        return super()._make_dungeon(dtype, city)
 
 
 def test_every_wave_dungeon_of_a_tier_8_campaign_stands_on_the_front_line():

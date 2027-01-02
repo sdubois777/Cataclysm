@@ -31,7 +31,7 @@
  *   Stimulus Package   a kill's gold doubled while the run's population has fallen below half since the last reclaim
  *                      (B2), its own "more"
  *   Cleanup Crew       at a clear, 10% of the walk's gold dropped and not picked up, rounded down (B3)
- *   Salvage Rights     at a clear, 50 tier 1 gold a point for every floor, scaled to the tier (B4, R10)
+ *   Salvage Rights     at a clear, 150 tier 1 gold a point for every floor, scaled to the tier (B4, R10)
  *   Investment Funds   +10% a point on that payout (B5), beside the increases G2 sends to it
  *
  * `Cataclysm.EmpireTreeClearGold.` IS A NEW GROUP and selects these and nothing else.
@@ -44,7 +44,7 @@ namespace CataclysmEmpireTreeClearGoldTest
 	const FName PriceControls(TEXT("basic_tres_t2f"));			// -4% a point, 10 points
 	const FName StimulusPackage(TEXT("keystone_00000049"));		// doubled, a keystone
 	const FName CleanupCrew(TEXT("keystone_0000003t"));			// 10%, a keystone
-	const FName SalvageRights(TEXT("basic_0000003z"));			// 50 gold a point a floor, 20 points
+	const FName SalvageRights(TEXT("basic_0000003z"));			// 150 gold a point a floor, 20 points
 	const FName InvestmentFunds(TEXT("basic_tres_t2c"));		// +10% a point, 10 points
 
 	FCataclysmEmpireTreePlayerBonuses BonusesOf(const FCataclysmPassiveAllocation& Tree)
@@ -65,7 +65,7 @@ namespace CataclysmEmpireTreeClearGoldTest
 		return Run;
 	}
 
-	/** A dungeon of this kind on this city, with its timer, as a surge would put one. */
+	/** A dungeon of this kind on this city, with its timer, as a surge would put one, of today's making (`bShortDepth`). */
 	void PlaceOn(UCataclysmEmpireRun& Run, int32 DungeonId, ECataclysmDungeonType Type, const FCataclysmCity& City)
 	{
 		FCataclysmDungeon Dungeon;
@@ -74,6 +74,7 @@ namespace CataclysmEmpireTreeClearGoldTest
 		Dungeon.CityId = City.CityId;
 		Dungeon.CityTier = City.Tier;
 		Dungeon.Floors = 20;
+		Dungeon.bShortDepth = true;
 		Dungeon.ResolveDays = 50.0f;
 		Dungeon.SpawnedDay = Run.Day();
 		Dungeon.DefenceDamage = 100.0f;
@@ -105,7 +106,7 @@ namespace CataclysmEmpireTreeClearGoldTest
 
 /**
  * The five add up through the generated tables at full points: Price Controls 0.40, Stimulus Package 1.00 (doubled),
- * Cleanup Crew 0.10, Salvage Rights 1000 tier 1 gold a floor (50 a point, 20 points), Investment Funds 1.00. CONTROL: an
+ * Cleanup Crew 0.10, Salvage Rights 3000 tier 1 gold a floor (150 a point, 20 points), Investment Funds 1.00. CONTROL: an
  * empty tree gives none of them. Prints "CLEAR GOLD TABLE".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeClearGoldTableTest,
@@ -137,7 +138,7 @@ bool FCataclysmEmpireTreeClearGoldTableTest::RunTest(const FString&)
 	TestEqual(TEXT("Price Controls: 0.40"), All.SurgeDamagedCityUpgradePriceReduced, 0.40f, 1.0e-4f);
 	TestEqual(TEXT("Stimulus Package: 1.00, doubled"), All.GoldDoubledBelowHalfPopulation, 1.0f, 1.0e-4f);
 	TestEqual(TEXT("Cleanup Crew: 0.10"), All.UnpickedGoldShareAtClear, 0.10f, 1.0e-4f);
-	TestEqual(TEXT("Salvage Rights: 1000 a floor"), All.GoldPerFloorAtClear, 1000.0f, 1.0e-2f);
+	TestEqual(TEXT("Salvage Rights: 3000 a floor"), All.GoldPerFloorAtClear, 3000.0f, 1.0e-2f);
 	TestEqual(TEXT("Investment Funds: 1.00"), All.ClearPayoutIncreased, 1.0f, 1.0e-4f);
 	TestTrue(TEXT("CONTROL: an empty tree gives none"),
 			 None.SurgeDamagedCityUpgradePriceReduced == 0.0f && None.GoldDoubledBelowHalfPopulation == 0.0f

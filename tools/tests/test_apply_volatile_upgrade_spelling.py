@@ -46,5 +46,10 @@ def test_every_kept_row_name_belongs_to_a_sentence_the_sheet_holds():
     ws = openpyxl.load_workbook(script.WORKBOOK, read_only=True)[script.SHEET]
     sentences = {row[1] for row in ws.iter_rows(min_row=2, values_only=True)}
     kept = generate_datatables.CITY_UPGRADE_KEPT_ROW_NAMES
-    assert kept == {script.NEW: ROW}
+    # AND THE THREE OF 2027-01-01, whose effects are others under the names a saved run holds.
+    assert kept == {
+        script.NEW: ROW,
+        "Dungeons here wait 3 days longer before they hit.": "Explorer_Dungeons_here_take_4_less_days_to_beat",
+        "Dungeons here have 10% more enemies. The Hollow's waves and the last boss stay as they are.": "Explorer_Dungeons_here_have_5_more_floors",
+        "Enemies in dungeons here have 5% less health.": "Explorer_Dungeons_here_have_5_fewer_floors_to_a"}
     assert set(kept) <= sentences, set(kept) - sentences

@@ -4,7 +4,7 @@ WHY THIS EXISTS. `docs/Proposal_Death_Cataclysm_Boss.md`, rows 4 and 7 of the at
 and holds at most 4, each a "less damage taken" multiplier of 15%; every 22 s it harvests, with a 3.1 s wind-up that
 pulls the player towards the bier at 3.5 m a second and draws the Risen at 8 m a second, then strikes everything within
 10 m of the bier for 1200%; every four Risen killed give it a Soul, and a blow that strikes no player and kills fewer
-than four costs it one, and it stands for 2.5 s. The coordinating session ruled on 2026-12-10 that its phases change at
+than four costs it one, and it lies for 2.5 s. The coordinating session ruled on 2026-12-10 that its phases change at
 70% and 35%. The rule is `FCataclysmGraveHarvest`; the boss is `ACataclysmGraveGatekeeperCharacter`.
 
 WHY IT IS CHECKED FROM PYTHON. Continuous integration compiles no C++, so the automation tests never run on a pull
@@ -70,7 +70,7 @@ def test_the_proposals_rows_still_say_what_the_code_was_built_from():
     harvest = row(7, "The Harvest")
     for said in ("every 22 s", "For a wind-up of 3.1 s", "towards the bier at 3.5 m a second", "at 8 m a second",
                  "within 10 m of the bier, 1200%", "For every four Risen the blow kills, it gains a Soul",
-                 "it loses one Soul, and it stands for 2.5 s"):
+                 "it loses one Soul, and it lies for 2.5 s"):
         assert said in harvest, f"the proposal's Harvest row no longer says {said!r}; the code was built from it"
 
 

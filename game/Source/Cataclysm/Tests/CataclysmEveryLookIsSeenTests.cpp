@@ -104,6 +104,13 @@ namespace CataclysmEveryLookIsSeenTest
 		CATACLYSM_NOT_REACHED(TEXT("Demonic_Sword_Support"), FireTaken, TEXT("it takes three blows on one that burns")),
 		CATACLYSM_NOT_REACHED(TEXT("Demonic_Warhammer_Heavy"), ThrownInto, TEXT("whoever is knocked back has to be thrown into another")),
 		CATACLYSM_NOT_REACHED(TEXT("Void_All_Aura"), Fed, TEXT("the look of the bite asks for it once the lump has run to the user, and here it is only noted")),
+		CATACLYSM_NOT_REACHED(TEXT("Void_Dagger_Heavy"), AlsoCut, TEXT("another enemy than the one it stabs has to be splintered already, and a stab strikes one")),
+		CATACLYSM_NOT_REACHED(TEXT("Void_Dagger_Movement"), Fed, TEXT("the smear asks for it once it has taken in a dead one, and here it is only noted")),
+		CATACLYSM_NOT_REACHED(TEXT("Void_Greatsword_Heavy"), Phantom, TEXT("an enemy has to walk into the cut that stays, and nobody here walks")),
+		CATACLYSM_NOT_REACHED(TEXT("Void_Greatsword_Movement"), ReadyAgain, TEXT("its landing has to drag at least four enemies")),
+		CATACLYSM_NOT_REACHED(TEXT("Void_Greatsword_Support"), StoreBursts, TEXT("something has to be left in its store as it ends, and the blows here spend it")),
+		CATACLYSM_NOT_REACHED(TEXT("Void_Spear_Ultimate"), Dragged, TEXT("the spear is pulled back by a key pressed anew")),
+		CATACLYSM_NOT_REACHED(TEXT("Void_Spear_Ultimate"), Recalled, TEXT("the spear is pulled back by a key pressed anew")),
 		CATACLYSM_NOT_REACHED(TEXT("Void_Staff_Support"), Follows, TEXT("the well follows the cursor of the game's own player controller, and the player here has the engine's plain one")),
 		CATACLYSM_NOT_REACHED(TEXT("War_Axe_Support"), Way, TEXT("the buff is ended by a key pressed anew beside an enemy")),
 		CATACLYSM_NOT_REACHED(TEXT("War_Axe_Support"), Spent, TEXT("the buff is ended by a key pressed anew beside an enemy")),
@@ -126,7 +133,7 @@ namespace CataclysmEveryLookIsSeenTest
 #undef CATACLYSM_NOT_REACHED
 
 	/** The last moment there is. A row with a later one is reported, so that this is moved with the list. */
-	constexpr EMoment LastMoment = EMoment::Gathers;
+	constexpr EMoment LastMoment = EMoment::SetsOnIt;
 
 	enum class EUse { OnEnemies, OnNobody, Kills, TheyLive, AgainstAWall, OutOfATrap, OutOfAGadget };
 

@@ -17,7 +17,8 @@
  * Path of Exile's first areas". 40 IS A JUDGEMENT, and so is the half share it
  * was fitted at: proposed by the session that made this change and approved by
  * the coordinating session on 2026-11-19, so a character killing half of each
- * floor's creatures reaches level 4 over a first dungeon of 7 or 8 floors. What
+ * floor's creatures reached level 4 over a first dungeon of 7 or 8 floors, and
+ * still does over 4 or 5 floors at the third more a kill pays since 2027-01-01. What
  * share a player really kills is not measured (issue #925). Path of Exile's
  * table settles the SHAPE, tiny first costs rising steeply, and not the scale.
  * `docs/DECISIONS.md`, 2026-11-19.

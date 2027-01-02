@@ -803,14 +803,10 @@ namespace CataclysmPlayerBodiesFilm
 		{
 			Look.Weight = Weight;
 			Look.Muscle = Muscle;
-			TArray<FString> Named;
-			FString(Bases).ParseIntoArray(Named, TEXT(","));
-			TArray<FName> On;
-			for (const FString& Base : Named)
-			{
-				On.Add(FName(*Base));
-			}
-			Gear = CataclysmPlayerFigure::WornOf(On);
+			// `-CataclysmPlayerBodiesCondition=0.5` DRAWS EVERY PIECE THAT NAMES NO CONDITION OF ITS OWN AS WELL KEPT AS THAT.
+			float Kept = CataclysmPlayerFigure::AsMade;
+			FParse::Value(FCommandLine::Get(), TEXT("-CataclysmPlayerBodiesCondition="), Kept);
+			Gear = CataclysmPlayerFigure::WornOf(CataclysmPlayerFigure::WornBasesFrom(Bases, Kept));
 		}
 		CataclysmPlayerFigure::Dress(*Body, Mesh, Look, Gear);
 		// WHAT IT HAS ON IS WHAT IS SEEN, slot by slot; a piece whose file is not here is said.
@@ -1070,7 +1066,11 @@ namespace CataclysmPlayerBodiesFilm
 		const TConstArrayView<FGeared> All = WhoIsGeared();
 		for (const FGeared& Who : All)
 		{
-			const FString Name = FString::Printf(TEXT("gear_%s"), Who.Name);
+			FString Name = FString::Printf(TEXT("gear_%s"), Who.Name);
+			if (FString Kept; FParse::Value(FCommandLine::Get(), TEXT("-CataclysmPlayerBodiesCondition="), Kept))
+			{
+				Name += TEXT("_c") + Kept; // Pictures of several conditions lie side by side: `gear_man_thin_c0.5_figure`.
+			}
 			Run.Steps.Add({FString(), FString(), 60, [&Who]
 						   {
 							   TurnTheSun(*GRun, /*bFromFrontLeft=*/true);

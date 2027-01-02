@@ -3716,7 +3716,10 @@ def test_a_risen_creature_pays_nothing_and_a_wraith_is_risen():
     assert re.search(r"const bool bPays\s*=\s*PaysForItsDeath\(\);", handler), (
         "HandleDeath no longer asks PaysForItsDeath, so a creature brought back pays "
         "loot and experience a second time.")
-    assert re.search(r"if\s*\(\s*bPays\s*\)\s*\{\s*UCataclysmDropSpawner::SpawnDropsFor\(",
+    # AND NOT FOR A BOSS THE HIGH ROLLER LEAVES WITH NOTHING, 2027-01-01: `bDropsAnything` is `bPays` and that.
+    assert re.search(r"const bool bDropsAnything\s*=\s*bPays\s*&&\s*BossPay\.Times\s*>\s*0;", handler), (
+        "HandleDeath no longer asks bPays before it asks what a boss is worth.")
+    assert re.search(r"if\s*\(\s*bDropsAnything\s*\)\s*\{\s*UCataclysmDropSpawner::SpawnDropsFor\(",
                      handler), (
         "The drop roll in HandleDeath is no longer gated on bPays.")
     assert re.search(r"if\s*\(\s*State\s*&&\s*bPays\s*\)\s*\{\s*State->GrantExperience\(",

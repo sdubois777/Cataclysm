@@ -41,5 +41,13 @@ struct CATACLYSM_API FCataclysmReadyAssets
 	{
 		FScopedDrawnGame();
 		~FScopedDrawnGame();
+		FScopedDrawnGame(const FScopedDrawnGame&) = delete;
+		FScopedDrawnGame& operator=(const FScopedDrawnGame&) = delete;
+
+		/** Everything `LoadAhead` was asked for meanwhile, in memory already or not. */
+		mutable TArray<FString> AskedAhead;
+
+	private:
+		FScopedDrawnGame* Before = nullptr;
 	};
 };

@@ -1,8 +1,9 @@
-"""The Death boss's Dread Cleave and Soulfall are the proposal's, and follow the walk-out rule. Slice 3d of the Death boss.
+"""The Death boss's Sweep and Throw are the proposal's, and follow the walk-out rule.
 
 WHY THIS EXISTS. `docs/Proposal_Death_Cataclysm_Boss.md`, rows 1 and 2 of the attack table:
-- Dread Cleave, its ordinary attack every 2.5 s: one sweep across a half circle 4.7 m out, 300%, warned 1.1 s;
-- Soulfall, every 10 s: three circles in a row, 3 m in radius, their centres 6 m apart, the middle one under the player,
+- the Sweep, its ordinary attack, a blow every 3 s: a half circle 4.7 m out, 300%, warned 1.5 s (Dread Cleave, 2.5 s after
+  each blow and warned 1.1 s, until The Cursed Abomination took this fight on 2027-01-01);
+- the Throw (Soulfall until then), every 10 s from its second phase on: three circles in a row, 3 m in radius, their centres 6 m apart, the middle one under the player,
   300% each, each left as open-grave ground for 10 s, warned 1.1 s.
 The coordinating session accepted the plan and its judgements on 2026-12-10. The walk-out rule is the Psyker's of
 2026-12-05: an area the player walks out of is no wider than 5.92 m/s x (warning - 0.3 s). The rule is
@@ -24,6 +25,8 @@ import re
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 SOURCE = REPO_ROOT / "game" / "Source" / "Cataclysm"
 RULE_H = SOURCE / "Dungeon" / "CataclysmGraveyardHeadstones.h"
+MOVES_H = SOURCE / "Character" / "CataclysmAbominationMoves.h"
+BODY_H = SOURCE / "Character" / "CataclysmAbominationBody.h"
 PSYKER_H = SOURCE / "Character" / "CataclysmPsykerCharacter.h"
 GATEKEEPER_H = SOURCE / "Character" / "CataclysmGatekeeperCharacter.h"
 GRAVE_CPP = SOURCE / "Character" / "CataclysmGraveGatekeeperCharacter.cpp"
@@ -61,31 +64,46 @@ def attack(name: str) -> float:
     return constant(braced(code(RULE_H), "struct CATACLYSM_API FCataclysmDeathBossAttacks"), name)
 
 
+def moves(name: str) -> tuple[float, float]:
+    """A movement's length and its blow, from the table of the boss's movements."""
+    match = re.search(rf'FMove {name}\{{TEXT\("\w+"\), ([0-9.]+)f(?:, ([0-9.]+)f)?', code(MOVES_H))
+    assert match, f"no longer has the movement {name}"
+    return float(match.group(1)), float(match.group(2) or 0.0)
+
+
 def test_the_proposal_still_says_what_the_code_was_built_from():
     text = PROPOSAL.read_text(encoding="utf-8")
-    for said in ("every 2.5 s when the player is in reach: one sweep across a half circle 4.7 m out, 300%",
-                 "The half-circle marker, 1.1 s", "Swing1_Slow 1.700",
+    for said in ("one blow every 3 s while the player is in reach: one arm across a half circle 4.7 m out, 300%",
+                 "The half-circle marker, 1.5 s", "2.4 each, the blow at 1.5",
                  "three places in a row, each 3 m in radius, their centres 6 m apart, the middle one under the player",
-                 "300% each. Each stays open-grave ground for 10 s", "Three circles, 1.1 s", "Swing_In_Air 1.600"):
+                 "300% each. Each stays open-grave ground for 10 s", "Three circles, 1.1 s", "Up_Throw 2.0, landing at 1.1",
+                 "**It throws only on its feet**"):
         assert said in text, f"the proposal no longer says {said!r}; the code was built from it"
 
 
-def test_dread_cleaves_figures_are_the_proposals():
+def test_the_sweeps_figures_are_the_proposals():
     assert attack("CleaveRadiusCm") == 470.0
     assert attack("CleaveAngleDegrees") == 180.0
     assert attack("CleaveDamagePercent") == 300.0
-    assert attack("CleaveIntervalSeconds") == 2.5
-    assert attack("CleaveClipSeconds") == 1.7
+    assert "CleaveWarningSeconds = FCataclysmAbominationMoves::CreepSweepRight.BlowSeconds;" in code(RULE_H)
+    for sweep in ("CreepSweepRight", "CreepSweepLeft", "UpSweepRight", "UpSweepLeft"):
+        assert moves(sweep) == (2.4, 1.5)
+    # 3 s FROM ONE BLOW TO THE NEXT: the brain waits from a blow to the next warning.
+    body = code(BODY_H)
+    assert constant(body, "SweepEverySeconds") == 3.0
+    assert "return SweepEverySeconds - Moves::CreepSweepRight.BlowSeconds;" in body
 
 
-def test_soulfalls_figures_are_the_proposals():
+def test_the_throws_figures_are_the_proposals():
     assert attack("SoulfallCircles") == 3
     assert attack("SoulfallRadiusCm") == 300.0
     assert attack("SoulfallSpacingCm") == 600.0
     assert attack("SoulfallDamagePercent") == 300.0
     assert attack("SoulfallCooldownSeconds") == 10.0
     assert attack("SoulfallGroundSeconds") == 10.0
-    assert attack("SoulfallClipSeconds") == 1.6
+    assert moves("UpThrow") == (2.0, 1.1)
+    kit = braced(code(GRAVE_CPP), "TArray<FCataclysmEnemyAbility> ACataclysmGraveGatekeeperCharacter::EnemyAbilities() const")
+    assert "Soulfall.Phase = 2;" in kit, "it throws only upright, and it rises at 70%"
 
 
 def test_both_follow_the_psykers_walk_out_rule():
@@ -96,15 +114,14 @@ def test_both_follow_the_psykers_walk_out_rule():
     assert (speed_m, reaction, warning) == (5.92, 0.3, 1.1), "the walk-out rule's figures have moved"
     allowed_cm = speed_m * (attack("WarningSeconds") - reaction) * 100.0
     assert attack("WarningSeconds") == warning
-    assert allowed_cm - 10.0 < attack("CleaveRadiusCm") <= allowed_cm, (
-        f"the half circle is {attack('CleaveRadiusCm')} cm and the rule allows {allowed_cm:.1f}, rounded down to 10 cm")
+    assert attack("CleaveRadiusCm") <= allowed_cm, "the half circle is warned 1.5 s, longer than this asks"
     assert attack("SoulfallRadiusCm") <= allowed_cm
 
 
-def test_each_clip_strikes_before_its_warning_ends_so_it_plays_at_its_made_speed():
-    for clip, strike in (("CleaveClipSeconds", "CleaveClipStrikeSeconds"),
-                         ("SoulfallClipSeconds", "SoulfallClipStrikeSeconds")):
-        assert 0.0 < attack(strike) < min(attack(clip), attack("WarningSeconds"))
+def test_each_movement_lands_with_its_warning_so_it_plays_at_its_made_speed():
+    for move in ("UpThrow", "UpArmIn", "CreepArmIn"):
+        seconds, blow = moves(move)
+        assert blow == attack("WarningSeconds") < seconds
 
 
 def test_the_floor_gatekeepers_attacks_are_unchanged():

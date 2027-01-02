@@ -6,7 +6,7 @@ left foot too `both_feet`; a leap names the clip it `lands_with`. `tools/tests/t
 """
 from __future__ import annotations
 
-from own_movements import NOTHING
+from own_movements import CARRIED, HELD, NOTHING
 
 ARMS = {"by_key_r": 1.0, "by_key_l": 1.0}
 #: Where the hands hang with nothing done, near the standing pose's, so that the way into a movement is short.
@@ -28,6 +28,15 @@ ON_IT = {"by_key_r": 1.0, "on_shaft": 1.0}
 UPRIGHT = {**ARMS, "on_shaft": 0.0, "hand_r": (-36.0, 30.0, 122.0), "blade": (0.0, 0.05, 1.0)}
 #: And the free hand back at the shoulder, where the next piece of glass has come up.
 FETCHES = {**UPRIGHT, "pelvis": (0.0, -2.0, -4.0), "hips_turn": 0.0, "chest_turn": 22.0, "lean": -6.0, "hand_l": (34.0, 2.0, 150.0)}
+#: Swallowed Light: the greatsword level before the chest, its flat to the front, the left hand under the blade.
+SHOWN = {**NOTHING, **HELD, "shaft_at": 44.0, "foot_l": (6.0, 14.0, 0.0), "pelvis": (0.0, 2.0, -9.0), "hips_turn": -4.0, "chest_turn": -8.0, "lean": 4.0,
+         "hand_r": (-30.0, 38.0, 130.0), "blade": (0.97, 0.24, 0.02)}
+#: Collapse: the sword in the floor between wide feet, and the whole weight on it.
+LEANS = {**NOTHING, **HELD, "pelvis": (0.0, 6.0, -44.0), "chest_turn": -10.0, "lean": 46.0, "hand_r": (-6.0, 46.0, 84.0), "blade": (0.0, 0.12, -1.0),
+         "foot_l": (13.0, 10.0, 0.0), "foot_r": (-13.0, -8.0, 0.0)}
+#: Fall Inward as it lands: on the right knee, the left hand on the floor, the sword held out behind.
+ONE_KNEE = {**NOTHING, **ARMS, "pelvis": (0.0, -6.0, -53.0), "hips_turn": 8.0, "chest_turn": -16.0, "lean": 50.0, "hand_r": (-52.0, 0.0, 78.0), "hand_l": (16.0, 46.0, 9.0),
+            "blade": (-0.72, -0.62, 0.3), "foot_l": (8.0, 26.0, 0.0), "foot_r": (-8.0, -36.0, 2.0)}
 
 CLIPS = {
     # ------------------------------------------------------------------ THE FIST: IT EATS
@@ -366,5 +375,90 @@ CLIPS = {
         {"at": 0.1, "through": True, **UPRIGHT, "pelvis": (0.0, 2.0, -5.0), "chest_turn": -4.0, "lean": 4.0, "hand_l": (26.0, 66.0, 136.0)},
         {"at": 0.2, **UPRIGHT, "pelvis": (0.0, 1.0, -5.0), "chest_turn": 14.0, "lean": 0.0, "hand_l": (52.0, 46.0, 146.0)},
         {"at": 0.5, **NOTHING, **UPRIGHT, "pelvis": (0.0, 0.0, -5.0), "chest_turn": -26.0, "lean": 6.0, "hand_l": (-4.0, 42.0, 116.0)},
+    ]},
+
+    # ------------------------------------------------------------------ THE GREATSWORD: IT CUTS AND CRUSHES WHAT IS THERE
+    # Swallowed Light: the blade is laid flat before the chest, the left hand under it, and lifted a little as its eyes open.
+    "PM_Own_Greatsword_Flat": {"seconds": 1.3, "strike": None, "upright": True, "keys": [
+        {"at": 0.0, **NOTHING, **CARRIED},
+        {"at": 0.13, "foot_l": (3.0, 7.0, 6.0)},
+        {"at": 0.27, **SHOWN},
+        {"at": 0.5, **SHOWN, "pelvis": (0.0, 1.0, -7.0), "chest_turn": -4.0, "lean": -6.0, "hand_r": (-30.0, 38.0, 138.0)},
+        {"at": 0.9, **SHOWN, "pelvis": (0.0, 1.0, -8.0), "chest_turn": -2.0, "lean": -7.0, "hand_r": (-30.0, 38.0, 139.0)},
+        {"at": 1.06, "foot_l": (3.0, 7.0, 6.0)},
+        {"at": 1.3, **NOTHING, **CARRIED},
+    ]},
+    # Erasure: out of the right hip, level and low, half round and further; the hips go first and the knees stay bent. It ends far to the left.
+    "PM_Own_Greatsword_Sweep": {"seconds": 1.2, "strike": 0.4, "keys": [
+        {"at": 0.0, **NOTHING, **CARRIED},
+        {"at": 0.11, "foot_l": (3.0, 13.0, 7.0), "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.22, "pelvis": (-5.0, -8.0, -20.0), "hips_turn": -28.0, "chest_turn": -70.0, "lean": 16.0, **HELD, "hand_r": (-48.0, -6.0, 96.0),
+         "blade": (-0.5, -0.87, -0.02), "foot_l": (6.0, 26.0, 0.0)},
+        {"at": 0.31, "pelvis": (-2.0, 3.0, -23.0), "hips_turn": -4.0, "chest_turn": -38.0, "lean": 20.0, **HELD, "hand_r": (-42.0, 30.0, 95.0),
+         "blade": (-0.92, 0.38, -0.02)},
+        {"at": 0.4, "through": True, "pelvis": (0.0, 12.0, -25.0), "hips_turn": 14.0, "chest_turn": 16.0, "lean": 22.0, **HELD, "hand_r": (-2.0, 60.0, 95.0),
+         "blade": (0.05, 1.0, -0.03), "foot_l": (6.0, 26.0, 0.0), "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.52, "pelvis": (5.0, 14.0, -23.0), "hips_turn": 32.0, "chest_turn": 74.0, "lean": 18.0, **HELD, "hand_r": (44.0, 36.0, 97.0),
+         "blade": (0.97, -0.12, 0.0), "foot_l": (6.0, 26.0, 0.0), "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.78, "pelvis": (5.0, 14.0, -22.0), "hips_turn": 33.0, "chest_turn": 78.0, "lean": 16.0, **HELD, "hand_r": (45.0, 32.0, 98.0),
+         "blade": (0.95, -0.26, 0.02), "foot_l": (6.0, 26.0, 0.0)},
+        {"at": 0.98, "foot_l": (3.0, 13.0, 7.0)},
+        {"at": 1.2, **NOTHING, **CARRIED},
+    ]},
+    # Collapse: the sword goes up, point down, and into the floor; the body stays bent over it with its whole weight and turns the hilt as everybody is dragged in.
+    "PM_Own_Greatsword_Drive": {"seconds": 2.0, "strike": 0.5, "upright": True, "keys": [
+        {"at": 0.0, **NOTHING, **CARRIED},
+        {"at": 0.08, "foot_l": (6.0, 5.0, 7.0), "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.16, "foot_l": (13.0, 10.0, 0.0), "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.23, "foot_r": (-6.0, -4.0, 7.0)},
+        {"at": 0.3, "pelvis": (0.0, -4.0, 0.0), "chest_turn": -6.0, "lean": -14.0, **HELD, "hand_r": (-6.0, 32.0, 170.0), "blade": (0.0, 0.28, -1.0),
+         "foot_l": (13.0, 10.0, 0.0), "foot_r": (-13.0, -8.0, 0.0)},
+        {"at": 0.5, **LEANS},
+        {"at": 0.86, **LEANS, "pelvis": (0.0, 8.0, -48.0), "chest_turn": 16.0, "lean": 52.0, "hand_r": (-6.0, 46.0, 78.0)},
+        {"at": 1.34, **LEANS, "pelvis": (0.0, 7.0, -46.0), "chest_turn": 13.0, "lean": 49.0, "hand_r": (-6.0, 46.0, 80.0)},
+        {"at": 1.56, "pelvis": (0.0, 2.0, -18.0), "chest_turn": 2.0, "lean": 12.0, **HELD, "hand_r": (-8.0, 42.0, 114.0), "blade": (0.0, 0.5, -0.85),
+         "foot_l": (13.0, 10.0, 0.0), "foot_r": (-13.0, -8.0, 0.0)},
+        {"at": 1.64, "foot_l": (6.0, 5.0, 7.0), "foot_r": (-13.0, -8.0, 0.0)},
+        {"at": 1.74, "foot_l": (0.0, 0.0, 0.0), "foot_r": (-13.0, -8.0, 0.0)},
+        {"at": 1.86, "foot_r": (-6.0, -4.0, 7.0)},
+        {"at": 2.0, **NOTHING, **CARRIED},
+    ]},
+    # Fall Inward's way through the air: drawn together as small as a body goes, the knees at the chest, the sword along the side. It ends in the pose its landing strikes in.
+    "PM_Own_Greatsword_Curl": {"seconds": 0.3, "strike": None, "goes_on": True, "lands_with": "PM_Own_Greatsword_Kneel", "upright": True, "keys": [
+        {"at": 0.0, **NOTHING, **CARRIED},
+        {"at": 0.1, "pelvis": (0.0, 0.0, -6.0), "chest_turn": -8.0, "lean": 44.0, **ARMS, "hand_r": (-34.0, 22.0, 92.0), "hand_l": (14.0, 40.0, 84.0),
+         "blade": (-0.25, -0.95, 0.15), "foot_l": (2.0, 12.0, 38.0), "foot_r": (-2.0, 2.0, 38.0)},
+        {"at": 0.2, "pelvis": (0.0, 0.0, 0.0), "chest_turn": -12.0, "lean": 62.0, **ARMS, "hand_r": (-38.0, 22.0, 96.0), "hand_l": (12.0, 44.0, 78.0),
+         "blade": (-0.35, -0.9, 0.2), "foot_l": (4.0, 16.0, 44.0), "foot_r": (-4.0, -4.0, 42.0)},
+        {"at": 0.3, **ONE_KNEE},
+    ]},
+    # And its landing: one knee and one hand on the floor, which gives; then up over the front foot.
+    "PM_Own_Greatsword_Kneel": {"seconds": 1.0, "strike": 0.1, "comes_from_another": True, "upright": True, "keys": [
+        {"at": 0.0, **ONE_KNEE},
+        {"at": 0.1, **ONE_KNEE},
+        {"at": 0.19, **ONE_KNEE, "pelvis": (0.0, -6.0, -57.0), "lean": 56.0, "hand_r": (-52.0, -2.0, 82.0)},
+        {"at": 0.44, **ONE_KNEE, "pelvis": (0.0, -6.0, -55.0), "lean": 52.0},
+        {"at": 0.6, "pelvis": (0.0, 8.0, -24.0), "chest_turn": -14.0, "lean": 20.0, **ARMS, "hand_r": (-42.0, 12.0, 92.0), "hand_l": (22.0, 34.0, 84.0),
+         "blade": (-0.5, 0.2, 0.6), "foot_l": (8.0, 26.0, 0.0), "foot_r": (-6.0, -26.0, 5.0)},
+        {"at": 0.74, "foot_l": (8.0, 26.0, 0.0), "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.87, "foot_l": (4.0, 13.0, 7.0), "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 1.0, **NOTHING, **CARRIED},
+    ]},
+    # Dark Star: a heavy ball is rolled off the flat of the blade, from low behind the right hip forward and up, as coal leaves a shovel. The body follows it.
+    "PM_Own_Greatsword_Roll": {"seconds": 1.1, "strike": 0.42, "keys": [
+        {"at": 0.0, **NOTHING, **CARRIED},
+        {"at": 0.11, "foot_l": (3.0, 11.0, 7.0), "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.23, "pelvis": (-4.0, -8.0, -34.0), "hips_turn": -22.0, "chest_turn": -54.0, "lean": 28.0, **HELD, "hand_r": (-46.0, -2.0, 76.0),
+         "blade": (-0.45, -0.85, -0.25), "foot_l": (6.0, 24.0, 0.0)},
+        {"at": 0.34, "pelvis": (-2.0, 6.0, -32.0), "hips_turn": 0.0, "chest_turn": -18.0, "lean": 28.0, **HELD, "hand_r": (-26.0, 44.0, 78.0),
+         "blade": (-0.25, 0.9, -0.34)},
+        {"at": 0.42, "through": True, "pelvis": (0.0, 15.0, -20.0), "hips_turn": 10.0, "chest_turn": 12.0, "lean": 18.0, **HELD, "hand_r": (-6.0, 64.0, 108.0),
+         "blade": (0.0, 1.0, 0.1), "foot_l": (6.0, 24.0, 0.0), "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.56, "pelvis": (2.0, 15.0, -7.0), "hips_turn": 14.0, "chest_turn": 20.0, "lean": -4.0, **HELD, "hand_r": (0.0, 52.0, 148.0),
+         "blade": (0.08, 0.72, 0.7), "foot_l": (6.0, 24.0, 0.0), "foot_r": (0.0, 0.0, 0.0)},
+        {"at": 0.74, "pelvis": (2.0, 15.0, -7.0), "hips_turn": 14.0, "chest_turn": 20.0, "lean": -5.0, **HELD, "hand_r": (0.0, 50.0, 149.0),
+         "blade": (0.08, 0.68, 0.74), "foot_l": (6.0, 24.0, 0.0)},
+        {"at": 0.92, "foot_l": (3.0, 12.0, 7.0)},
+        {"at": 1.1, **NOTHING, **CARRIED},
     ]},
 }

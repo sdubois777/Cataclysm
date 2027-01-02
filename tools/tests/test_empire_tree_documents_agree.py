@@ -69,7 +69,7 @@ DOCS_README = DOCS / "README.md"
 #: point of pinning is that a node appearing or disappearing is noticed by a
 #: person. Both files change by hand or through the passive tree editor.
 #: EDGE_COUNT rose from 158 to 159 on 2026-12-09, for the owner's second route
-#: to Exclusionary Mapping, from Bounty (`edge_expl_000000f8`). And from 159 to
+#: to what is Lessons of War now, from Bounty (`edge_expl_000000f8`). And from 159 to
 #: 160 on 2026-12-30, when the owner's moves hung Tax Collection on Golden Age
 #: (`edge_tres_golden_age_tax`): it was a starting node and had no edge into it.
 NODE_COUNT = 159
@@ -99,26 +99,20 @@ REMOVED_FROM_PROSE_ON_2026_08_05 = (
 QUADRANT = "Treasury"
 RETIRED_QUADRANT_NAMES = ("Tyrant", "Treasurer")
 
-#: Roman numerals the graph uses where the prose writes "(Rank N)".
-ROMAN = {"I": "1", "II": "2", "III": "3"}
-
 
 def normalise(name: str) -> str:
     """One spelling for a node named slightly differently in the two files.
 
-    The prose writes point limits and ranks into the name -- "Foundation (Max 10
-    pts)", "Field Depot (Rank 2)" -- and prefixes a capstone with its branch.
-    The graph writes "Foundation", "Field Depot II" and no prefix. None of that
-    is a disagreement about which node it is.
+    The prose writes point limits into the name -- "Foundation (Max 10 pts)" --
+    and prefixes a capstone with its branch. The graph writes "Foundation" and
+    no prefix. Neither is a disagreement about which node it is.
     """
     text = name.strip()
     text = re.sub(r"^(?:DECISION\s+)?NOTABLE:\s*", "", text)
     text = re.sub(r"^(Architect|Explorer|Treasurer|Treasury|Tyrant|Artisan):\s*",
                   "", text)
     text = re.sub(r"\s*\(Max\s*\d+\s*pts?\)", "", text)
-    text = re.sub(r"\s*\(Rank\s*(\d+)\)", r" \1", text)
     text = re.sub(r"\s*\(([^)]*?),\s*Max\s*\d+\s*pts?\)", r" (\1)", text)
-    text = re.sub(r"\b(I{1,3})\b$", lambda m: ROMAN[m.group(1)], text)
     return re.sub(r"\s+", " ", text).strip().lower()
 
 

@@ -30,7 +30,7 @@ bool UCataclysmChangeLookWidget::Begin(const FGuid& InCharacterId, const FString
 	CharacterName = InName;
 	Stage = InStage;
 	// THE FIGURE STANDS IN WHAT THE CHARACTER HAS ON. A record whose gear cannot be read shows it in linen.
-	TArray<FName> Worn;
+	TArray<CataclysmPlayerFigure::FWornBase> Worn;
 	FString NotSaid;
 	FCataclysmSaveLoad::WornBasesOf(InCharacterId, UCataclysmSaveWriter::UserIndex, Worn, NotSaid);
 	if (InStage)

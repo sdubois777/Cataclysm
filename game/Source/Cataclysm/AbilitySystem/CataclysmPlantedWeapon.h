@@ -256,9 +256,10 @@ public:
 	 * WeaponBaseFor`, `UCataclysmWeaponMeshes::MeshFor`): third-party art absent from every worktree, so without it
 	 * nothing is drawn and the weapon works the same. No collision.
 	 *
+	 * @param Kept  how well kept it is drawn (`UCataclysmBuriedWeapon::KeptOf`)
 	 * @return whether a weapon is drawn
 	 */
-	bool DrawLying(FName Base, const FVector& CameFrom);
+	bool DrawLying(FName Base, const FVector& CameFrom, float Kept);
 
 	/** How far before the user a weapon driven into the ground stands, and how deep its striking part is in the floor. */
 	static constexpr float InTheGroundAheadCm = 48.0f;

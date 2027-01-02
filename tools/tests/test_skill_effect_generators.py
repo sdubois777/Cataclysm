@@ -44,6 +44,8 @@ BURNT_PLACES = EFFECTS.burnt_places
 with mock.patch.dict(sys.modules, {"generate_effect_materials": MATERIALS, "generate_skill_effects": EFFECTS}):
     REAPER = tables("generate_reaper_glow")
     VOID = tables("generate_void_effects")
+    with mock.patch.dict(sys.modules, {"generate_void_effects": VOID}):
+        VOID_DAGGER = tables("generate_void_dagger")
     DEATH = tables("generate_death_effects")
     WAR = tables("generate_war_effects")
     with mock.patch.dict(sys.modules, {"generate_war_effects": WAR}):
@@ -56,7 +58,7 @@ with mock.patch.dict(sys.modules, {"generate_effect_materials": MATERIALS, "gene
                 WAR_SPEAR = tables("generate_war_spear")
                 ENEMIES = tables("generate_enemy_effects")
 #: What the Demonic, the Void's and War's scripts build, whose emitters are judged here. Death's own are in `test_death_signs.py`.
-SYSTEMS = {**EFFECTS.SYSTEMS, **VOID.SYSTEMS, **WAR.SYSTEMS, **WAR_HEAVY.SYSTEMS, **WAR_CLOSE.SYSTEMS, **WAR_CUNNING.SYSTEMS, **WAR_GREATSWORD.SYSTEMS, **WAR_SPEAR.SYSTEMS}
+SYSTEMS = {**EFFECTS.SYSTEMS, **VOID.SYSTEMS, **VOID_DAGGER.SYSTEMS, **WAR.SYSTEMS, **WAR_HEAVY.SYSTEMS, **WAR_CLOSE.SYSTEMS, **WAR_CUNNING.SYSTEMS, **WAR_GREATSWORD.SYSTEMS, **WAR_SPEAR.SYSTEMS}
 #: Every system that skills play.
 PLAYABLE = {**SYSTEMS, **DEATH.SYSTEMS}
 EMITTERS = [pytest.param(spec, id=f"{system} {name}")
@@ -88,7 +90,7 @@ def test_no_simulated_puff_is_drawn_out_into_a_rope():
     Scythe's arc, the Spear's stab and the Wand's bolt were so in the game's pictures of 2026-12-30, where a soft spot had made a thin trail. Those
     three wear the old soft spot (`MI_Death_Wisp`). The dark band under the Coils' fire is drawn out 3.1 times and was seen to be right."""
     drawn_out = {}
-    for module in (EFFECTS, VOID, DEATH, WAR, WAR_HEAVY, WAR_CLOSE, WAR_CUNNING, WAR_GREATSWORD, WAR_SPEAR):
+    for module in (EFFECTS, VOID, VOID_DAGGER, DEATH, WAR, WAR_HEAVY, WAR_CLOSE, WAR_CUNNING, WAR_GREATSWORD, WAR_SPEAR):
         for system, emitters in module.SYSTEMS.items():
             for name, spec in emitters.items():
                 if spec.get("along") and "wide" in spec and sum(spec["tall"]) >= 2.5 * sum(spec["wide"]):
@@ -183,7 +185,7 @@ def test_dust_over_a_wide_area_thins_so_that_enemies_stay_visible():
         assert covers(spec, 0.1) >= 0.45, f"{where}: and it is there at first"
     # THE RECIPE'S THROWN BALLS lie over each other, and each covers less for it: 0.4 at most (the Void's dark dust 0.6), half of that after 0.35 s.
     thrown = {where: spec for name, emitters in every.items() for part, spec in emitters.items() if EFFECTS.is_thrown(spec) for where in [(name, part)]}
-    assert len(thrown) == 22
+    assert len(thrown) == 23
     for where, spec in thrown.items():
         assert "lerp(1.0, 0.5, saturate(({age} * " in spec["alpha"] and spec["life"][1] <= EFFECTS.WIDE_GONE, where
         assert max(covers(spec, one) for one in (0.0, 0.1, 0.2)) <= (0.6 if where[0].startswith("NS_Void_") else 0.4) + 1e-6, where
@@ -208,7 +210,7 @@ def test_there_is_no_small_cloud():
     ones = {where for where, spec in clouds.items() if spec["wide"] == EFFECTS.ONE_CLOUD_SIZES and spec["life"][0] == spec["life"][1] and spec["life"][0] in EFFECTS.ONE_CLOUD_GONE
             and where not in EFFECTS.BY_HAND and EFFECTS.ONE_CLOUD_SHOWS in spec["alpha"] and spec.get("burst", 3) <= 5}
     counted = (len(clouds), len(ones), len({where for where in ones if where[0] in ENEMIES.SYSTEMS}))
-    assert counted == (347, 108, 3), f"{counted[0]} clouds, {counted[1]} of them one cloud in place of small ones, {counted[2]} of those the enemies'"
+    assert counted == (374, 113, 8), f"{counted[0]} clouds, {counted[1]} of them one cloud in place of small ones, {counted[2]} of those the enemies'"
     # THE ENEMIES' SMOKE AND DUST ARE THE SIMULATED CLOUDS: the drawn billow is left only as a shadow on the floor.
     drawn = {(name, part) for name, emitters in ENEMIES.SYSTEMS.items() for part, spec in emitters.items() if spec.get("material") in ("MI_FX_Billow", "M_FX_Puff")}
     assert drawn == {("NS_Mortar_Flight", "Shadow"), ("NS_Mortar_Strike", "Flash"), ("NS_Mortar_Strike", "Smoke")}, drawn
@@ -298,7 +300,7 @@ def test_the_dust_along_a_blades_arc_lies_along_it_at_uneven_steps_and_with_a_ga
     arcs = _emitters("arc")
     assert {name for name, _ in arcs} == {"NS_Sweep_Half", "NS_Sweep_Round", "NS_Hook_Demonic", "NS_Reap_Demonic", "NS_Quench_Demonic", "NS_Death_Swath", "NS_Death_Wave_Line",
                                           "NS_Death_Sweep_Half", "NS_Death_Sweep_Round", "NS_Death_Rust", "NS_War_Half", "NS_War_Round", "NS_War_Hew", "NS_War_Sunder",
-                                          "NS_War_Gravel", "NS_War_Sentence"}
+                                          "NS_War_Gravel", "NS_War_Sentence", "NS_Abomination_Sweep", "NS_Abomination_Sweep_Left"}
     for where, spec in arcs.items():
         assert float(re.search(r"0\.0 : ([\d.]+) \* \(0\.6", spec["alpha"])[1]) == (0.17 if spec["material"] == "MI_FX_Smoke" else 0.34) and spec["life"][1] <= 0.55 and spec["along"], where
         chance, drag = random.Random(3), float(spec.get("drag") or 0.0)
@@ -434,7 +436,7 @@ def test_a_blow_on_the_ground_has_one_wave_of_dust_and_a_torn_first_moment():
     # EVERY OTHER BLOW ON THE GROUND HAS THE RECIPE (`EFFECTS.thrown_dust`), as far as the blow strikes: the size the game draws each at.
     blows = {("NS_War_Heave", "Thrown"): 350, ("NS_War_Rolls", "Thrown"): 600, ("NS_War_Shoves", "Thrown"): 500, ("NS_War_World", "Thrown"): 800,
              ("NS_Death_Slab", "Thrown"): 400, ("NS_War_Thrown_Down", "Pressed"): 240, ("NS_Void_Thud", "Dust"): 130, ("NS_Void_FallsIn", "Dust"): 130,
-             ("NS_Void_GoesOut", "Dust"): 130, ("NS_War_Boulder", "Thrown"): 400, ("NS_Death_Fills", "Lies"): 430}
+             ("NS_Void_GoesOut", "Dust"): 130, ("NS_War_Boulder", "Thrown"): 400, ("NS_Death_Fills", "Lies"): 430, ("NS_Void_TurnsOut", "Dust"): 400}
     # AND BLOWS THAT HAD SINGLE CLOUDS OVER A WIDE PLACE, since 2026-12-31: as far as their clouds stood (`EFFECTS.matter_of`).
     by_the_rule = {("NS_Split_Demonic", "Puff"), ("NS_Shatter_Demonic", "Puff"), ("NS_Death_Earth", "Dust"), ("NS_Death_Slab", "Powder"), ("NS_Death_Opens", "Dust"),
                    ("NS_Death_Hands_Out", "Dust"), ("NS_War_Device_Flare", "Dust"), ("NS_War_Storm", "Steps"), ("NS_War_Rammed", "Dust"), ("NS_War_Upheaved", "Low"),
@@ -625,10 +627,12 @@ def test_the_models_a_skill_shows_use_only_what_the_scripts_build():
 
 
 def test_what_ends_by_itself_and_what_lasts():
-    assert len(PLAYABLE) == sum(len(one.SYSTEMS) for one in (EFFECTS, VOID, WAR, WAR_HEAVY, WAR_CLOSE, WAR_CUNNING, WAR_GREATSWORD, WAR_SPEAR, DEATH)), "two scripts would build the same file"
+    assert len(PLAYABLE) == sum(len(one.SYSTEMS) for one in (EFFECTS, VOID, VOID_DAGGER, WAR, WAR_HEAVY, WAR_CLOSE, WAR_CUNNING, WAR_GREATSWORD, WAR_SPEAR, DEATH)), "two scripts would build the same file"
     lasts = {name for name, emitters in SYSTEMS.items() if any("rate" in spec for spec in emitters.values())}
     assert lasts == {"NS_Body_Glow", "NS_Image_Demonic", "NS_Wound_Demonic", "NS_Ground_Demonic", "NS_Flight_Demonic", "NS_Blaze_Demonic",
-                     "NS_Lava_Demonic", "NS_Blazing_Demonic", "NS_Trail_Demonic", "NS_AshCloud_Demonic", "NS_Device_Holds", "NS_Void_Holds",
+                     "NS_Lava_Demonic", "NS_Blazing_Demonic", "NS_Trail_Demonic", "NS_AshCloud_Demonic", "NS_Device_Holds", "NS_Void_Holds", "NS_Void_Smear", "NS_Void_SmearOn",
+                     # THE DROP FALL INWARD'S USER FALLS AS, for as long as the leap is in the air.
+                     "NS_Void_DropTail",
                      *(f"NS_{name}_Demonic" for name in ("Butcher", "Whirl", "Rack", "Skid", "Lodged", "KillCut", "Coal", "Pyre", "Wedge", "Blood", "TallFire",
                                                          "HeldFire", "Comet", "Heft", "Burden", "Bulwark", "Smoulder", "Simmer", "Rooted", "Lance", "Skewer", "Skewered", "Bar",
                                                          "Madness", "Ashes", "CoalBall", "Claws", "Thrall", "HellGround", "Bundle", "Spark", "Hex", "Crooked", "Branded",
@@ -660,6 +664,8 @@ TOGETHER = (("NS_Cut_Demonic", "NS_Nick_Demonic"), ("NS_Rend_Demonic", "NS_Gash_
             # The Void: what a device gives runs over the floor to the user and up the legs.
             ("NS_Void_Stain", "NS_Void_Climb"),
             ("NS_Void_Holds", "NS_Void_Climb"),
+            # Its Dagger: what leaves a stabbed body on the far side, and a runner whose flash is at each back it cuts.
+            ("NS_Void_Spurts", "NS_Void_Splash"), ("NS_Void_Smear", "NS_Void_SmearOn", "NS_Void_Splash"),
             # The Axe and the Fist: what flies or stays on a body has its flash where it strikes, and what an enchantment adds has the skill's.
             *((f"NS_{name}_Demonic", "NS_Bite_Demonic") for name in ("Whirl", "Lodged", "Cord", "Hook", "Wedge", "Skid", "Coal", "Streak")),
             ("NS_Chop_Demonic", "NS_Nick_Demonic"), ("NS_Rack_Demonic", "NS_Nick_Demonic"), ("NS_Butcher_Demonic", "NS_Chop_Demonic", "NS_Nick_Demonic"),
@@ -794,10 +800,11 @@ def drawn_by_radius_in(played: str):
         # WHAT A TRAP OR A GADGET SHOWS has no row there, and the pull's 5 m, the shockwave's 15 m and the burst's 2.5 m are what the effects are made at.
         said = dict(part.strip().split("=", 1) for part in shapes.get(row, "").split(";") if part.strip()) if not no_skill else {}
         # AN ENCHANTMENT'S OWN SIZE, not in the skill's row: the festering wound's 2.5 m, the ring's 5 m and a dropped cut's.
+        # AND WHAT IS LEFT IN A STORE strikes as far as its enchantment says (Swallowed Light, 6 m).
         # A BASIC ATTACK'S SHOT is as thick as its weapon says and stands in no row here.
         # NOR IS WHAT BREAKS OUT ROUND ONE MACHINE as it comes (`BreaksTheFloorCm`, at most what the effect is made at), or under a shield that claps up.
         a_machines = moment == "Rises" or (moment == "Ground" and "TerrainSize" not in said)
-        metres = base[size] / 100.0 if no_skill or a_machines or row.endswith("_Basic") or moment in ("Rupture", "Round", "HalfRound", "AllRound", "LeftBehind", "Stands") else float(said["TerrainSize" if moment == "Ground" else "TrapBlastRadius" if moment == "AtTheDevice" and "Radius" not in said else
+        metres = base[size] / 100.0 if no_skill or a_machines or row.endswith("_Basic") or moment in ("Rupture", "Round", "HalfRound", "AllRound", "LeftBehind", "Stands", "StoreBursts") else float(said["TerrainSize" if moment == "Ground" else "TrapBlastRadius" if moment == "AtTheDevice" and "Radius" not in said else
                                                                                # A SHOUT THAT HELPS goes out as far as it helps.
                                                                                "AllyRadius" if moment == "Shout" and "Radius" not in said else "Radius"])
         yield system[effect], 100.0 * metres / base[size]

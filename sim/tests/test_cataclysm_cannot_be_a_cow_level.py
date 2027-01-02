@@ -278,7 +278,7 @@ class TestTheFightsThatActuallyGetBuilt:
             fight = sim.last_stand
 
             assert fight.run_days == sim._walk_days(sim.arena_count(),
-                                                    fight.subtype)
+                                                    fight.subtype, fight.did)
             assert fight.subtype != "Cow Level"
 
     def test_a_cow_level_walk_is_still_doubled_where_one_can_occur(self):
@@ -288,8 +288,8 @@ class TestTheFightsThatActuallyGetBuilt:
         still happens."""
         sim = Simulation(safe(), seed=0)
 
-        assert sim._walk_days(145, "Cow Level") == 290
-        assert sim._walk_days(145, "Timed") == 145
+        assert sim._walk_days(145, "Cow Level", 0) == 290
+        assert sim._walk_days(145, "Timed", 0) == 145
 
         for seed in range(400):
             trial = Simulation(safe(), seed=seed)

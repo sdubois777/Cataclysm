@@ -407,9 +407,12 @@ bool FCataclysmBossFloorRungTest::RunTest(const FString& Parameters)
 	AddInfo(FString::Printf(TEXT("ARENA WALK: %s"), *Walked));
 	TestNull(TEXT("taking the last arena's stairs clears the dungeon"), Scene.Run->FindDungeon(DungeonId));
 
-	// THE CONTROL OF ANOTHER KIND: THE LAST FLOOR OF AN ELITE QUEST DUNGEON.
+	// THE CONTROL OF ANOTHER KIND: THE LAST FLOOR OF AN ELITE QUEST DUNGEON, SENT BY FAMINE. Every Quest dungeon of War's
+	// is its siege since 2027-01-01, whatever its kind, and the siege's army seals the stairs under a key of its own;
+	// Demonic's are Rifts and Death's are lairs. Famine has no such rule of its own, so its Elite one is an ordinary one.
 	Mode->LeaveEmpireDungeon();
-	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 2, ECataclysmDungeonType::Quest, ECataclysmDungeonSubType::Elite)
+	if (EnterBossFloorDungeon(*this, Mode, Scene.Run, 2, ECataclysmDungeonType::Quest, ECataclysmDungeonSubType::Elite,
+							  /*bWakeTheBoss=*/true, ECataclysmType::Famine)
 		== INDEX_NONE)
 	{
 		return false;
@@ -419,8 +422,8 @@ bool FCataclysmBossFloorRungTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	// ITS BOSS AS THE GAME MODE NAMES IT, NOT BY CLASS, since War creature squads slice S2 (2026-12-12): this dungeon keeps
-	// the board's sender, War when seed 1 faced War, and a War floor's boss is the Champion, a Centurion.
+	// ITS BOSS AS THE GAME MODE NAMES IT, NOT BY CLASS, since War creature squads slice S2 (2026-12-12): which creature it
+	// is follows the sender, and this is about its rung and its seal.
 	const ACataclysmEnemyCharacter* QuestBoss = Mode->FloorBossNow();
 	AddInfo(FString::Printf(TEXT("ARENA CONTROL: the Quest dungeon's Cataclysm is %s and its floor boss is %s"),
 							*UEnum::GetValueAsString(Mode->DungeonCataclysm),
@@ -2849,6 +2852,7 @@ bool FCataclysmBossFloorDeathArenaFogBurnTest::RunTest(const FString& Parameters
 // ---------------------------------------------------------------------------------------------------------------------
 
 #include "Character/CataclysmHeadstoneCharacter.h"
+#include "Character/CataclysmGraveGatekeeperCharacter.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "Components/CapsuleComponent.h"
 #include "Interface/CataclysmBossBar.h"
@@ -2901,6 +2905,21 @@ namespace CataclysmHeadstoneArenaTest
 		UAbilitySystemComponent* System = Boss->GetAbilitySystemComponent();
 		System->SetNumericAttributeBase(Vital::GetMaxHealthAttribute(), BossMax);
 		System->SetNumericAttributeBase(Vital::GetHealthAttribute(), BossMax * Share);
+	}
+
+	/**
+	 * THE BOSS'S OWN CLOCK RUNS UNTIL NO PHASE CHANGE WAITS. Death's boss roars only when its rise is over, and the headstones
+	 * of a change that waits wait with it; a test that moves its health and never lets its time pass leaves them waiting for
+	 * ever (the engine's first run with its body, 2027-01-01: 9 made from 35% down). In the game its frame does this.
+	 */
+	void LetAWaitingPhaseChangeBegin(UWorld* World, ACataclysmEnemyCharacter* Boss)
+	{
+		ACataclysmGraveGatekeeperCharacter* Grave = Cast<ACataclysmGraveGatekeeperCharacter>(Boss);
+		for (int32 Step = 0; Grave && Grave->IsAPhaseChangeWaiting() && Step < 400; ++Step)
+		{
+			World->TimeSeconds += 0.05;
+			Grave->Tick(0.05f);
+		}
 	}
 
 	float HealthOf(const ACataclysmEnemyCharacter* Creature, const FGameplayAttribute& Attribute)
@@ -3179,6 +3198,7 @@ bool FCataclysmBossFloorHeadstonesDrawnTest::RunTest(const FString& Parameters)
 	for (const float Share : {1.0f, 0.9f, 0.8f, 0.7f, 0.6f, 0.5f, 0.4f, 0.35f, 0.28f, 0.21f, 0.14f, 0.07f, 0.01f})
 	{
 		HoldTheBossAt(Boss, Share);
+		LetAWaitingPhaseChangeBegin(World, Boss);
 		Beat(Mode);
 		const int32 Due = Rule::ActivationsDueAt(Share);
 		TestEqual(FString::Printf(TEXT("**at %.0f%% the fight has made %d activations**"), Share * 100.0f, Due),
@@ -3292,8 +3312,9 @@ bool FCataclysmBossFloorHeadstonesSavedTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**the save holds all 24**"), Saved.HeadstoneStates.Num(), 24);
 	TestEqual(TEXT("**and the 8 activations made**"), Saved.HeadstoneActivations, 8);
 
-	// PLAYED ON TO 1%: THE NEXT EIGHT.
+	// PLAYED ON TO 1%: THE NEXT EIGHT. Its roar waits for its rise to end, and the headstones with it.
 	HoldTheBossAt(Boss, 0.01f);
+	LetAWaitingPhaseChangeBegin(World, Boss);
 	Beat(Mode);
 	TArray<int32> First = InState(Mode, ECataclysmHeadstoneState::Active);
 
@@ -3328,6 +3349,7 @@ bool FCataclysmBossFloorHeadstonesSavedTest::RunTest(const FString& Parameters)
 	// THE RE-ENTRY RE-ARMED THE BOSS'S WAIT, WHICH HOLDS THE HEADSTONES; THE PLAYER ACTS BEFORE THE NEXT DRAW.
 	Mode->WakeTheCataclysmBoss(TEXT("the test's set-up after the load"));
 	HoldTheBossAt(FreshBoss, 0.01f);
+	LetAWaitingPhaseChangeBegin(World, FreshBoss);
 	Beat(Mode);
 	TArray<int32> Again = InState(Mode, ECataclysmHeadstoneState::Active);
 	TestEqual(TEXT("**after the load the fight draws the same headstones**"), Again, First);
@@ -4244,7 +4266,15 @@ bool FCataclysmBossFloorGraveKitTest::RunTest(const FString& Parameters)
 			return false;
 		}
 		HoldTheBossAt(Boss, 1.0f);
+		// THREE CITIES FALLEN, for the bells that hang on it.
+		for (int32 Index = 0; Index < Scene.Run->Map->Cities.Num(); ++Index)
+		{
+			Scene.Run->Map->Cities[Index].bFallen = Index < 3;
+		}
 		Beat(Mode);
+		TestEqual(TEXT("**a bell hangs on it for each fallen city**"), Grave->BellsHanging(), 3);
+		TestEqual(TEXT("**in its full form, a quarter larger**"), Grave->GetItsSize(), 1.25f);
+		TestEqual(TEXT("**a face lit for each of its Souls**"), Grave->FacesLit(), Grave->SoulsHeld());
 
 		// ITS PHASES.
 		TestTrue(TEXT("**its phases change at 70% and 35%**"), Boss->PhaseHealthFractions == TArray<float>({0.70f, 0.35f}));
@@ -4264,23 +4294,29 @@ bool FCataclysmBossFloorGraveKitTest::RunTest(const FString& Parameters)
 		TArray<FCataclysmEnemyAbility> Kit = Grave->EnemyAbilities();
 		TestEqual(TEXT("**the Harvest stands in Soul Harvest's place**"), Kit[Gatekeeper_t::SoulHarvestAbility].Name,
 				  FName(TEXT("The Harvest")));
-		TestEqual(TEXT("**its wind-up is the move to the bier and the 3.1 s there**"),
-				  Kit[Gatekeeper_t::SoulHarvestAbility].WindUpSeconds, 4.3f, 0.001f);
+		TestEqual(TEXT("**its wind-up is its run to the bier and the 3.1 s there**"),
+				  Kit[Gatekeeper_t::SoulHarvestAbility].WindUpSeconds,
+				  Grave_t::RunSecondsFor(FVector::Dist2D(Grave->GetActorLocation(), Grave->TheBier()), Grave->StandsUpright())
+					  + 3.1f,
+				  0.001f);
 		TestEqual(TEXT("**Call the Damned is never chosen**"), Kit[Gatekeeper_t::CallTheDamnedAbility].Phase,
 				  Grave_t::PhaseNeverReached);
 		TestEqual(TEXT("**before the first is due, the Harvest is never chosen**"),
 				  Kit[Gatekeeper_t::SoulHarvestAbility].Phase, Grave_t::PhaseNeverReached);
 		TestEqual(TEXT("CONTROL: and Dread Cleave can be"), Kit[Gatekeeper_t::DreadCleaveAbility].Phase, 1);
 
-		// ITS OWN DREAD CLEAVE AND SOULFALL (slice 3d).
+		// ITS SWEEP AND ITS THROW (2027-01-01), in the places of the Gatekeeper's Dread Cleave and Soulfall.
 		const FCataclysmEnemyAbility& DeathCleave = Kit[Gatekeeper_t::DreadCleaveAbility];
-		TestEqual(TEXT("**its Dread Cleave reaches 4.7 m**"), DeathCleave.MaxRangeCm, 470.0f);
+		TestEqual(TEXT("**the player reads \"Sweep\"**"), DeathCleave.Name, FName(TEXT("Sweep")));
+		TestEqual(TEXT("**its Sweep reaches 4.7 m**"), DeathCleave.MaxRangeCm, 470.0f);
 		TestEqual(TEXT("**is drawn as a half circle of 4.7 m**"), DeathCleave.ConeAngleDegrees, 180.0f);
 		TestEqual(TEXT("**its marker 4.7 m**"), DeathCleave.MarkerRadiusCm, 470.0f);
-		TestEqual(TEXT("**warns 1.1 s**"), DeathCleave.WindUpSeconds, 1.1f, 0.0001f);
+		TestEqual(TEXT("**warns 1.5 s**"), DeathCleave.WindUpSeconds, 1.5f, 0.0001f);
 		TestTrue(TEXT("**and is still its basic attack**"), DeathCleave.bIsBasicAttack);
 		const FCataclysmEnemyAbility& DeathSoulfall = Kit[Gatekeeper_t::SoulfallAbility];
-		TestEqual(TEXT("**its Soulfall is placed, not thrown**"), static_cast<int32>(DeathSoulfall.Shape),
+		TestEqual(TEXT("**the player reads \"Throw\"**"), DeathSoulfall.Name, FName(TEXT("Throw")));
+		TestEqual(TEXT("**it throws only once it has risen, from 70% of its health on**"), DeathSoulfall.Phase, 2);
+		TestEqual(TEXT("**its Throw is placed, not shot**"), static_cast<int32>(DeathSoulfall.Shape),
 				  static_cast<int32>(ECataclysmSkillShape::Strike));
 		TestTrue(TEXT("**and draws its own three circles**"), DeathSoulfall.bDrawsNoMarker);
 		TestEqual(TEXT("**anywhere in the yard, from 0 m**"), DeathSoulfall.MinRangeCm, 0.0f);
@@ -4315,18 +4351,21 @@ bool FCataclysmBossFloorGraveKitTest::RunTest(const FString& Parameters)
 		TestFalse(TEXT("**it is not its basic attack**"), Siphon.bIsBasicAttack);
 		TestEqual(TEXT("**and it is tried before the others, though not first in the list (ruled 2026-12-10)**"),
 				  Grave->AbilityChosenFirst(), static_cast<int32>(Grave_t::GraveSoulSiphonAbility));
-		// ITS REAPING (row 9): LAST, ANY RANGE, ITS WIND-UP THE HOVER AND THE LIGHT, AND HELD BACK UNTIL IT IS DUE.
+		// ITS REAPING (row 9): LAST, ANY RANGE, ITS WIND-UP THE RUN AND THE LIGHT, AND HELD BACK UNTIL IT IS DUE.
 		const FCataclysmEnemyAbility& Reaping = Kit[Grave_t::GraveReapingAbility];
 		TestEqual(TEXT("**The Reaping, the last of its abilities**"), Reaping.Name, FName(TEXT("The Reaping")));
 		TestEqual(TEXT("**after Soul Siphon**"), Grave_t::GraveReapingAbility, Grave_t::GraveSoulSiphonAbility + 1);
 		TestEqual(TEXT("**from 0 m**"), Reaping.MinRangeCm, 0.0f);
 		TestTrue(TEXT("**to the yard's far side**"), Reaping.MaxRangeCm >= 10000.0f);
 		TestEqual(TEXT("**no cooldown: its own 20 s clock**"), Reaping.CooldownSeconds, 0.0f);
-		TestEqual(TEXT("**its wind-up the 1.2 s hover and the 3.1 s light**"), Reaping.WindUpSeconds, 4.3f, 0.0001f);
+		TestEqual(TEXT("**its wind-up the run to the steps and the 3.1 s light**"), Reaping.WindUpSeconds,
+				  Grave_t::RunSecondsFor(FVector::Dist2D(Grave->GetActorLocation(), Grave->ReapingPlace()), Grave->StandsUpright())
+					  + 3.1f,
+				  0.001f);
 		TestTrue(TEXT("**and draws its own reach**"), Reaping.bDrawsNoMarker);
 		TestFalse(TEXT("**it is not its basic attack**"), Reaping.bIsBasicAttack);
 		TestEqual(TEXT("**held back at full health**"), Reaping.Phase, Grave_t::PhaseNeverReached);
-		TestEqual(TEXT("**it attacks every 2.5 s**"), Grave->DesignedSecondsBetweenAttacks(), 2.5f);
+		TestEqual(TEXT("**1.5 s of rest after a blow, so a Sweep lands every 3 s**"), Grave->DesignedSecondsBetweenAttacks(), 1.5f, 1e-4f);
 		TestEqual(TEXT("**its reach is 4.7 m**"), Grave->AttackReachCm(), 470.0f);
 		Grave->Tick(0.0f);
 		const float Now = static_cast<float>(World->GetTimeSeconds());
@@ -4391,9 +4430,10 @@ bool FCataclysmBossFloorGraveKitTest::RunTest(const FString& Parameters)
 }
 
 /**
- * THE HARVEST'S MOVE AND WIND-UP: it moves to the bier in 1.2 s; there, with its 10 m reach marked, a second of the
- * wind-up pulls a player standing still 3.5 m towards the bier and draws every Risen to it, attacking nothing; and while
- * it winds up no headstone raises a Risen, though 8 s of the headstones' clocks pass. Prints "GRAVE HARVEST PULL".
+ * THE HARVEST'S RUN AND WIND-UP: it runs to the bier at 9 m a second, its 10 m reach marked from the first step; there a
+ * second of the wind-up pulls a player standing still 3.5 m towards the bier and draws every Risen to it, attacking
+ * nothing; and while it winds up no headstone raises a Risen, though 8 s of the headstones' clocks pass. Prints "GRAVE
+ * HARVEST PULL".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorGraveHarvestPullTest,
 	"Cataclysm.BossFloor.TheHarvestMovesTheBossToTheBierPullsThePlayerDrawsTheRisenAndRaisesNoneWhileItWindsUp",
@@ -4444,20 +4484,21 @@ bool FCataclysmBossFloorGraveHarvestPullTest::RunTest(const FString& Parameters)
 	ACataclysmPlayerCharacter* Target = Player.Character;
 	Target->SetActorLocation(FVector(Bier.X - 800.0, Bier.Y, Target->GetActorLocation().Z));
 
-	// THE MOVE.
+	// THE RUN: 15 M AT 9 M A SECOND, 1.667 S.
 	Grave->BeginTheHarvest();
 	TestTrue(TEXT("**the Harvest has begun**"), Grave->IsHarvesting());
 	TestTrue(TEXT("**while it harvests, it is channelling its own attack**"), Grave->IsChannellingItsOwnAttack());
 	TestFalse(TEXT("**and its modifier rows are not paused**"), Grave->TakesNoHostileAction());
-	Pass(World, Grave, 0.6f);
+	TestNotNull(TEXT("**its 10 m reach is marked from the first step**"), Grave->HarvestReachMarker());
+	Pass(World, Grave, 0.8f);
 	const float HalfWay = FVector::Dist2D(Grave->GetActorLocation(), Bier);
-	TestEqual(TEXT("**half way to the bier at 0.6 s**"), HalfWay, 750.0f, 60.0f);
+	TestEqual(TEXT("**7.2 m run at 0.8 s**"), HalfWay, 780.0f, 60.0f);
 	TestFalse(TEXT("**not yet winding up**"), Grave->IsHarvestWindingUp());
-	Pass(World, Grave, 0.65f);
+	Pass(World, Grave, 0.9f);
 	const float Arrived = FVector::Dist2D(Grave->GetActorLocation(), Bier);
-	TestTrue(FString::Printf(TEXT("**on the bier by 1.25 s: %.1f cm from it**"), Arrived), Arrived < 1.0f);
+	TestTrue(FString::Printf(TEXT("**on the bier by 1.7 s: %.1f cm from it**"), Arrived), Arrived < 1.0f);
 	TestTrue(TEXT("**and winding up**"), Grave->IsHarvestWindingUp());
-	TestNotNull(TEXT("**its 10 m reach is marked**"), Grave->HarvestReachMarker());
+	TestNotNull(TEXT("**its reach still marked**"), Grave->HarvestReachMarker());
 
 	// A SECOND OF THE WIND-UP: THE PULL AND THE DRAW.
 	const float PlayerFrom = FVector::Dist2D(Target->GetActorLocation(), Bier);
@@ -4510,7 +4551,7 @@ bool FCataclysmBossFloorGraveHarvestPullTest::RunTest(const FString& Parameters)
 	const int32 AfterTheGlow = Mode->GraveRisenStanding().Num();
 	TestTrue(FString::Printf(TEXT("**and their Risen climb out a second later: %d standing**"), AfterTheGlow),
 			 AfterTheGlow >= 2);
-	AddInfo(FString::Printf(TEXT("GRAVE HARVEST PULL: boss %.0f cm from the bier at 0.6 s, %.1f at 1.25 s; player %.0f to "
+	AddInfo(FString::Printf(TEXT("GRAVE HARVEST PULL: boss %.0f cm from the bier at 0.8 s, %.1f at 1.7 s; player %.0f to "
 								 "%.0f cm in a second; Risen %s; raised while winding up 0; after the blow %d killed, "
 								 "%d glowing and %d standing a beat later, %d standing after the glow"),
 							HalfWay, Arrived, PlayerFrom, PlayerTo, *Draws, Grave->LastHarvestRisenKilled(), GlowingAfter,
@@ -4604,8 +4645,8 @@ bool FCataclysmBossFloorGraveHarvestBlowTest::RunTest(const FString& Parameters)
 
 /**
  * A MISSED HARVEST: three Risen inside its reach and one 12 m from the bier, the player 20 m away. The three die, the
- * fourth stands, the boss loses a Soul, and it stands 2.5 s attacking nothing and not walking; after them it acts and
- * walks again. Prints "GRAVE HARVEST MISS".
+ * fourth stands, the boss loses a Soul, and it lies 2.5 s attacking nothing and not walking, then takes a second to get
+ * up; after that it acts and walks again. Prints "GRAVE HARVEST MISS".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorGraveHarvestMissTest,
 	"Cataclysm.BossFloor.AHarvestThatStrikesNoPlayerAndKillsFewerThanFourRisenCostsASoulAndTheBossStands",
@@ -4657,22 +4698,27 @@ bool FCataclysmBossFloorGraveHarvestMissTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("**the one 12 m from the bier stands**"), UCataclysmSkillEffects::IsDead(Risen[3]));
 	TestFalse(TEXT("and no player was struck"), Grave->LastHarvestStruckThePlayer());
 	TestEqual(TEXT("**a miss costs the boss a Soul: two to one**"), Grave->SoulsHeld(), 1);
-	TestTrue(TEXT("**and it stands**"), Grave->IsStandingAfterAMiss());
-	TestTrue(TEXT("**standing, it is channelling its own attack: it starts nothing**"), Grave->IsChannellingItsOwnAttack());
+	TestTrue(TEXT("**and it stays where it fell**"), Grave->IsStandingAfterAMiss());
+	TestTrue(TEXT("**lying**"), Grave->IsLying());
+	TestTrue(TEXT("**lying, it is channelling its own attack: it starts nothing**"), Grave->IsChannellingItsOwnAttack());
 	TestFalse(TEXT("**and its modifier rows are not paused**"), Grave->TakesNoHostileAction());
 	const UCharacterMovementComponent* Movement = Grave->GetCharacterMovement();
 	TestTrue(TEXT("**and not walking**"), Movement->MovementMode == MOVE_None);
 
 	World->TimeSeconds += 2.4;
 	Grave->Tick(0.0f);
-	TestTrue(TEXT("**still standing at 2.4 s**"), Grave->IsStandingAfterAMiss());
+	TestTrue(TEXT("**still lying at 2.4 s**"), Grave->IsStandingAfterAMiss() && Grave->IsLying());
 	World->TimeSeconds += 0.11;
 	Grave->Tick(0.0f);
-	TestFalse(TEXT("**done standing after 2.5 s**"), Grave->IsStandingAfterAMiss());
-	TestFalse(TEXT("**and it may act again**"), Grave->IsChannellingItsOwnAttack());
+	TestFalse(TEXT("**done lying after 2.5 s**"), Grave->IsStandingAfterAMiss() || Grave->IsLying());
+	TestTrue(TEXT("**and getting up**"), Grave->LastMove() == &ACataclysmGraveGatekeeperCharacter::Moves::LieGetsUp);
+	TestTrue(TEXT("**which starts nothing either**"), Grave->IsChannellingItsOwnAttack());
+	World->TimeSeconds += ACataclysmGraveGatekeeperCharacter::Moves::LieGetsUp.Seconds + 0.01;
+	Grave->Tick(0.0f);
+	TestFalse(TEXT("**a second later it may act again**"), Grave->IsChannellingItsOwnAttack());
 	TestFalse(TEXT("and its rows still run"), Grave->TakesNoHostileAction());
 	TestTrue(TEXT("**and walk**"), Movement->MovementMode == MOVE_Walking);
-	AddInfo(FString::Printf(TEXT("GRAVE HARVEST MISS: %d killed, the one at 12 m alive %d, Souls 2 to %d, stood 2.5 s"),
+	AddInfo(FString::Printf(TEXT("GRAVE HARVEST MISS: %d killed, the one at 12 m alive %d, Souls 2 to %d, lay 2.5 s"),
 							Grave->LastHarvestRisenKilled(), UCataclysmSkillEffects::IsDead(Risen[3]) ? 0 : 1,
 							Grave->SoulsHeld()));
 	return true;
@@ -5665,8 +5711,10 @@ bool FCataclysmBossFloorOpenGraveClimbTest::RunTest(const FString& Parameters)
 	ACataclysmGraveRisenCharacter* Other = Risen[1];
 	const bool bOtherClimbing = Other->IsClimbing();
 	const double OtherStandZ = Other->LocationToSave().Z;
+	const float Runs = ACataclysmGraveGatekeeperCharacter::RunSecondsFor(
+		FVector::Dist2D(Grave->GetActorLocation(), Grave->TheBier()), Grave->StandsUpright());
 	Grave->BeginTheHarvest();
-	Pass(World, Grave, FCataclysmGraveHarvest::TravelSeconds + 0.3f);
+	Pass(World, Grave, Runs + 0.3f);
 	TestTrue(TEXT("set-up: the other was still climbing"), bOtherClimbing);
 	TestTrue(TEXT("**the Harvest draws it**"), Other->bDrawnToTheBier);
 	TestFalse(TEXT("**and its climb is over**"), Other->IsClimbing());
@@ -5785,6 +5833,37 @@ namespace CataclysmDeathAttacksTest
 							  ACataclysmEnemyController::FloorUnder(Boss, From + FVector(100.0, 0.0, 0.0)));
 		return Before - PoolOf(Target);
 	}
+
+	/**
+	 * Winds `Index` up as the boss's brain does and moves the clock on in hundredths until the movement begins: how many
+	 * seconds before the blow that is, or -1 when it never began. The wind-up is then dropped.
+	 */
+	float BeginsBeforeTheBlow(UWorld* World, ACataclysmGraveGatekeeperCharacter* Boss, AActor* Target, int32 Index,
+							  float WarningSeconds)
+	{
+		ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(Boss->GetController());
+		if (!Brain)
+		{
+			return -1.0f;
+		}
+		Brain->WindingUpAbility = Index;
+		Brain->WindUpAimedAt = ACataclysmEnemyController::FloorUnder(Boss, Target->GetActorLocation());
+		Brain->WindUpLandsAt = static_cast<float>(World->GetTimeSeconds()) + WarningSeconds;
+		Boss->BeginEnemyAbilityWindUp(Index, Target);
+		float Before = -1.0f;
+		for (float Ran = 0.0f; Ran < WarningSeconds && Before < 0.0f; Ran += 0.01f)
+		{
+			if (Boss->PendingWindUpAbility == INDEX_NONE)
+			{
+				Before = WarningSeconds - Ran;
+				break;
+			}
+			World->TimeSeconds += 0.01;
+			Boss->StartPendingWindUpClip();
+		}
+		Brain->WindingUpAbility = INDEX_NONE;
+		return Before;
+	}
 }
 
 /**
@@ -5857,13 +5936,24 @@ bool FCataclysmBossFloorDeathCleaveTest::RunTest(const FString& Parameters)
 			 Turned > 0.0f);
 	TestEqual(TEXT("**for the same blow**"), Turned, AtFourSix, AtFourSix * 0.005f);
 
-	// ITS CLIP: A WAIT, THEN ITS MADE SPEED, SO IT STRIKES AS THE BLOW LANDS.
-	TestEqual(TEXT("**its clip waits 0.573 s**"), Grave_t::DeathCleaveDelaySeconds(), 0.573f, 0.001f);
-	TestEqual(TEXT("**and plays at its made speed**"), Grave_t::DeathCleavePlayRate(), 1.0f, 0.0001f);
+	// ITS MOVEMENT: ITS ARM COMES DOWN AS THE BLOW LANDS, AND THE NEXT COMES FROM THE OTHER SIDE.
+	using Moves = Grave_t::Moves;
+	TestEqual(TEXT("**the arm comes down 1.5 s in, its warning's length**"), Moves::CreepSweepRight.BlowSeconds,
+			  FCataclysmDeathBossAttacks::CleaveWarningSeconds);
+	const float Begins = BeginsBeforeTheBlow(World, Grave, Target, Grave_t::DreadCleaveAbility,
+											 FCataclysmDeathBossAttacks::CleaveWarningSeconds);
+	const Grave_t::FMove* One = Grave->LastMove();
+	if (TestTrue(TEXT("**it sweeps**"), One == &Moves::CreepSweepRight || One == &Moves::CreepSweepLeft))
+	{
+		TestEqual(TEXT("**its movement begins its own length before the blow**"), Begins, Grave->BlowOf(*One), 0.015f);
+	}
+	BeginsBeforeTheBlow(World, Grave, Target, Grave_t::DreadCleaveAbility, FCataclysmDeathBossAttacks::CleaveWarningSeconds);
+	TestTrue(TEXT("**and the next sweep comes from the other side**"),
+			 Grave->LastMove() != One
+				 && (Grave->LastMove() == &Moves::CreepSweepRight || Grave->LastMove() == &Moves::CreepSweepLeft));
 	AddInfo(FString::Printf(TEXT("DEATH CLEAVE: 4.6 m %.0f, 4.8 m %.0f, beside %.0f, behind %.0f, turned %.0f; "
-								 "clip wait %.3f s at %.2f"),
-							AtFourSix, AtFourEight, Beside, Behind, Turned, Grave_t::DeathCleaveDelaySeconds(),
-							Grave_t::DeathCleavePlayRate()));
+								 "begins %.3f s before the blow"),
+							AtFourSix, AtFourEight, Beside, Behind, Turned, Begins));
 	return true;
 }
 
@@ -5871,7 +5961,7 @@ bool FCataclysmBossFloorDeathCleaveTest::RunTest(const FString& Parameters)
  * THE DEATH BOSS'S SOULFALL (row 2): as its wind-up begins it fixes three circles of 3 m in a row on the player and draws
  * them; it strikes a player standing in one once, for the same 300% as its Dread Cleave, owing one shard; and it leaves
  * open-grave ground in each circle for 10 s at the open graves' 40% a second, which is not an open grave of the yard's.
- * A player who stepped 3.1 m forward out of the row is not struck. Its clip waits 0.813 s and plays at its made speed.
+ * A player who stepped 3.1 m forward out of the row is not struck. Its movement meets the blow.
  * Prints "DEATH SOULFALL".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorDeathSoulfallTest,
@@ -5972,13 +6062,15 @@ bool FCataclysmBossFloorDeathSoulfallTest::RunTest(const FString& Parameters)
 	const float Cleave = CleaveAt(Grave, Target, Bier + FVector(-1500.0, 0.0, 0.0), FVector(200.0, 0.0, 0.0));
 	TestEqual(TEXT("**its blow is the same 300% as its Dread Cleave's**"), Struck, Cleave, Cleave * 0.005f);
 
-	TestEqual(TEXT("**its clip waits 0.813 s**"), Grave_t::DeathSoulfallDelaySeconds(), 0.813f, 0.001f);
-	TestEqual(TEXT("**and plays at its made speed**"), Grave_t::DeathSoulfallPlayRate(), 1.0f, 0.0001f);
+	const float Begins = BeginsBeforeTheBlow(World, Grave, Target, Grave_t::SoulfallAbility,
+											 FCataclysmDeathBossAttacks::WarningSeconds);
+	TestTrue(TEXT("**it throws what hangs on it**"), Grave->LastMove() == &Grave_t::Moves::UpThrow);
+	TestEqual(TEXT("**its movement begins its own length before the blow**"), Begins, Grave->BlowOf(Grave_t::Moves::UpThrow),
+			  0.015f);
 	AddInfo(FString::Printf(TEXT("DEATH SOULFALL: row %s %s %s; struck %.0f, Cleave %.0f; ground %d at %.1f a second; "
-								 "stepped out %.0f; clip wait %.3f s at %.2f"),
+								 "stepped out %.0f; begins %.3f s before the blow"),
 							*Row[0].ToCompactString(), *Row[1].ToCompactString(), *Row[2].ToCompactString(), Struck,
-							Cleave, Ground.Num(), PerSecond, Stepped, Grave_t::DeathSoulfallDelaySeconds(),
-							Grave_t::DeathSoulfallPlayRate()));
+							Cleave, Ground.Num(), PerSecond, Stepped, Begins));
 	return true;
 }
 
@@ -6143,6 +6235,7 @@ bool FCataclysmBossFloorOpenGraveMarkedTest::RunTest(const FString& Parameters)
 
 #include "AbilitySystem/CataclysmTeams.h"
 #include "Dungeon/CataclysmGraveGraspHand.h"
+#include "Tests/CataclysmAbominationSeen.h"
 #include "Dungeon/CataclysmGraveyardHeadstones.h"
 
 /** The Death boss's Grave Grasp: slice 3e, `FCataclysmDeathBossAttacks`. */
@@ -6259,30 +6352,15 @@ bool FCataclysmBossFloorGraveGraspCatchTest::RunTest(const FString& Parameters)
 			  static_cast<int32>(INDEX_NONE));
 	Grave->PhaseChangeEndsAtSeconds = -1.0f;
 
-	// CHOSEN ONLY BEYOND 8 M: SOULFALL, FIRST IN ITS ORDER, IS SPENT FIRST, THEN THE BRAIN IS ASKED AT 7.9 AND 8.1 M. A
-	// cooldown is spent as the ability lands, not as it is chosen (the window of 2026-12-10 found Soulfall still ready
-	// after one thought), so the brain thinks until it lands, the player having stepped out of the three circles.
-	Brain->Think();
-	if (!TestEqual(TEXT("set-up: its brain begins a Soulfall"), Brain->WindingUpAbility,
-				   static_cast<int32>(Grave_t::SoulfallAbility)))
-	{
-		return false;
-	}
+	// CHOSEN ONLY BEYOND 8 M. ABOVE 70% OF ITS HEALTH IT NEVER THROWS (2027-01-01), so 24 m off only the Grasp is left.
+	TestEqual(TEXT("**at full health, 24 m off, it chooses Grave Grasp and does not throw**"), Brain->ChooseAbility(2400.0f),
+			  static_cast<int32>(Grave_t::GraveGraspAbility));
 	PutAt(Target, Bier + FVector(-1200.0, -300.0, 0.0));
-	for (int32 Pass = 0; Pass < 12 && Brain->IsAbilityReady(Grave_t::SoulfallAbility); ++Pass)
-	{
-		World->TimeSeconds += ACataclysmEnemyController::ThinkIntervalSeconds;
-		Brain->Think();
-	}
-	if (!TestFalse(TEXT("set-up: the Soulfall landed, so it is spent"), Brain->IsAbilityReady(Grave_t::SoulfallAbility)))
-	{
-		return false;
-	}
 
-	// SOUL SIPHON IS TRIED FIRST (the coordinating session's ruling of 2026-12-10): with Soulfall spent and the player 12 m
-	// off, in the Grasp's reach and the Siphon's, the brain begins the Siphon. The Harvest is put off so that it cannot
-	// come due and hold every other ability back. Then the player steps 20 m off, past the cone's 14 m, so it lands
-	// nothing, the wind-up is let land, which spends it for 18 s, and the channel is run out.
+	// SOUL SIPHON IS TRIED FIRST (the coordinating session's ruling of 2026-12-10): with the player 12 m off, in the
+	// Grasp's reach and the Siphon's, the brain begins the Siphon. The Harvest is put off so that it cannot come due and
+	// hold every other ability back. Then the player steps 20 m off, past the cone's 14 m, so it lands nothing, the
+	// wind-up is let land, which spends it for 18 s, and the channel is run out.
 	Grave->PutOffTheHarvestUntil(static_cast<float>(World->GetTimeSeconds()) + 1000.0f);
 	int32 Began = Brain->WindingUpAbility;
 	for (int32 Pass = 0; Pass < 12 && Began == static_cast<int32>(INDEX_NONE); ++Pass)
@@ -6291,7 +6369,7 @@ bool FCataclysmBossFloorGraveGraspCatchTest::RunTest(const FString& Parameters)
 		Brain->Think();
 		Began = Brain->WindingUpAbility;
 	}
-	if (!TestEqual(TEXT("**with Soulfall spent and the player 12 m off, it begins Soul Siphon, tried before the Grasp**"),
+	if (!TestEqual(TEXT("**with the player 12 m off, it begins Soul Siphon, tried before the Grasp**"),
 				   Began, static_cast<int32>(Grave_t::GraveSoulSiphonAbility)))
 	{
 		return false;
@@ -6315,9 +6393,9 @@ bool FCataclysmBossFloorGraveGraspCatchTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	TestEqual(TEXT("**with Soulfall and the Siphon spent, at 8.1 m it chooses Grave Grasp**"), Brain->ChooseAbility(810.0f),
+	TestEqual(TEXT("**with the Siphon spent, at 8.1 m it chooses Grave Grasp**"), Brain->ChooseAbility(810.0f),
 			  static_cast<int32>(Grave_t::GraveGraspAbility));
-	// AT 7.9 M NOTHING: THE GRASP IS ONLY BEYOND 8 M, and the other two in reach are spent.
+	// AT 7.9 M NOTHING: THE GRASP IS ONLY BEYOND 8 M, the Siphon is spent and its Sweep reaches 4.7 m.
 	TestEqual(TEXT("**CONTROL: at 7.9 m it chooses nothing, the Grasp being only beyond 8 m**"), Brain->ChooseAbility(790.0f),
 			  static_cast<int32>(INDEX_NONE));
 
@@ -6340,6 +6418,7 @@ bool FCataclysmBossFloorGraveGraspCatchTest::RunTest(const FString& Parameters)
 	const float Before = PoolOf(Target);
 	float Ran = 0.0f;
 	TArray<FCataclysmHitNotice> Seen;
+	const CataclysmAbominationSeen::FAnswer Shown(/*bEveryEffectLoads=*/true);
 	const TArray<FCataclysmHitNotice> OnTheMinion = BlowsOn(Grave, InTheLane, [&]
 	{
 		Seen = BlowsOn(Grave, Target, [&]
@@ -6354,6 +6433,11 @@ bool FCataclysmBossFloorGraveGraspCatchTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("**the player is caught**"), Grave->LastGraspCaughtThePlayer());
 	TestFalse(TEXT("**and the hand stops**"), Grave->IsTheHandRunning());
 	TestNull(TEXT("**and is taken away**"), Grave->GraspHand());
+	if (const auto Opened = CataclysmAbominationSeen::Of(Shown, FCataclysmAbominationLooks::ArmIn);
+		TestEqual(TEXT("**the floor opens once where its arm goes in**"), Opened.Num(), 1))
+	{
+		TestEqual(TEXT("**1.8 m before it, along the lane**"), static_cast<float>(FVector::Dist2D(Opened[0].At, Grave->GetActorLocation())), 180.0f, 2.0f);
+	}
 	const float Earliest = (1200.0f - Attacks::GraspHalfWidthCm - RadiusOf(Target)) / Attacks::GraspSpeedCmPerSecond;
 	TestTrue(FString::Printf(TEXT("**no sooner than a hand at 15 m a second reaches them: %.2f s, at least %.2f s**"), Ran,
 							 Earliest),
@@ -6604,7 +6688,7 @@ bool FCataclysmBossFloorGraveGraspHeadstoneTest::RunTest(const FString& Paramete
 
 // --------------------------------------------------------------------------
 // The Grave: the Death boss's phase change, row 8 of docs/Proposal_Death_Cataclysm_Boss.md. It channels for 2.9 s on
-// Subjugation, taking 90% less; the headstones it makes active have their graves marked while it channels, a soul ember
+// its rise or its roar, taking 90% less; the headstones it makes active have their graves marked while it channels, a soul ember
 // flies to each, and the graves open as the channel ends.
 // --------------------------------------------------------------------------
 
@@ -6636,13 +6720,12 @@ namespace CataclysmGraveChannelTest
 }
 
 /**
- * THE DEATH BOSS CHANNELS ITS PHASE CHANGE FOR 2.9 S, ON SUBJUGATION AT ITS MADE SPEED, TAKING A TENTH: at 70% and at
- * 35%. CONTROL: War's boss, the Warlord since slice L1a, does not play Subjugation, and his phase change is Reforged's
- * 5.667 s since slice L3 (the coordinating session's ruling U7, 2026-12-12; it was the Gatekeeper's 2 s before). Prints
- * "GRAVE CHANNEL".
+ * THE DEATH BOSS CHANNELS ITS PHASE CHANGE FOR 2.9 S, TAKING A TENTH: at 70% it rises on two legs and at 35% it roars, each
+ * at its made speed. CONTROL: War's boss, the Warlord since slice L1a: his phase change is Reforged's 5.667 s since slice
+ * L3 (the coordinating session's ruling U7, 2026-12-12; it was the Gatekeeper's 2 s before). Prints "GRAVE CHANNEL".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorGraveChannelTest,
-	"Cataclysm.BossFloor.TheDeathBosssPhaseChangeChannelsForTwoPointNineSecondsAtNinetyPercentLessOnSubjugation",
+	"Cataclysm.BossFloor.TheDeathBosssPhaseChangeChannelsForTwoPointNineSecondsAtNinetyPercentLessRisingThenRoaring",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmBossFloorGraveChannelTest::RunTest(const FString& Parameters)
@@ -6712,20 +6795,22 @@ bool FCataclysmBossFloorGraveChannelTest::RunTest(const FString& Parameters)
 			TestEqual(FString::Printf(TEXT("**it channels for 2.9 s: %.3f**"), Length), Length, Attacks::GraveChannelSeconds,
 					  0.001f);
 
-			// ON SUBJUGATION, AT ITS MADE SPEED: the one-shot ends the clip's own length after it began.
-			if (Grave->CallAnimation)
+			// ITS RISE AT 70%, ITS ROAR AT 35%, AT THE MADE SPEED: the one-shot ends the clip's own length after it began.
+			const ACataclysmGraveGatekeeperCharacter::FMove& Shown =
+				Share > 0.5f ? ACataclysmGraveGatekeeperCharacter::Moves::Rises : ACataclysmGraveGatekeeperCharacter::Moves::UpRoars;
+			TestTrue(Share > 0.5f ? TEXT("**it rises**") : TEXT("**it roars**"), Grave->LastMove() == &Shown);
+			TestTrue(TEXT("**and stands on two legs**"), Grave->StandsUpright());
+			TestTrue(TEXT("**its made length ends inside the channel**"), Shown.Seconds <= Attacks::GraveChannelSeconds);
+			if (const UAnimSequence* Clip = Grave->ClipOf(Shown))
 			{
-				TestEqual(TEXT("**it plays Subjugation**"), Grave->LastPlayedAnimation.Get(), Grave->CallAnimation.Get());
+				TestTrue(TEXT("**its clip plays**"), Grave->LastPlayedAnimation.Get() == Clip);
 				const float Played = static_cast<float>(Grave->OneShotEndsAtSeconds - Start);
-				TestEqual(FString::Printf(TEXT("**at its made speed, %.4f s, which ends inside the channel**"), Played),
-						  Played, Grave->CallAnimation->GetPlayLength(), 0.01f);
-				TestEqual(TEXT("**the clip is the measured 2.8667 s**"), Grave->CallAnimation->GetPlayLength(),
-						  Attacks::GraveClipSeconds, 0.01f);
+				TestEqual(FString::Printf(TEXT("**at its made speed, %.4f s**"), Played), Played, Clip->GetPlayLength(), 0.01f);
 			}
-			else
+			if (!Grave->WearsItsOwnBody())
 			{
 				CataclysmTestSkip::ReportSkippedHalf(*this,
-					TEXT("the Paragon Sevarog pack is not here, so the clip the Grave plays cannot be read"));
+					TEXT("The Cursed Abomination's own body is not here, so its rise and its roar cannot be seen"));
 			}
 
 			// A TENTH OF A BLOW UNTIL 2.9 S, AND THE WHOLE AFTER: the 90% less is every phase change's.
@@ -6743,6 +6828,150 @@ bool FCataclysmBossFloorGraveChannelTest::RunTest(const FString& Parameters)
 		}
 	}
 	AddInfo(TEXT("GRAVE CHANNEL: ") + Seen);
+	return true;
+}
+
+/**
+ * A PHASE CHANGE THAT FALLS DUE WHILE AN ATTACK RUNS BEGINS WITH THE RISE AFTER IT, and its 2.9 s of 90% less and its headstones with it.
+ * Here in the middle of a Harvest, after which the boss lies and gets up. Then 35% in the middle of another: it gets up on its feet
+ * before it roars.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorGraveLatePhaseTest,
+	"Cataclysm.BossFloor.TheDeathBosssPhaseChangeWaitsForAnAttackAndItsHeadstonesWaitWithIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorGraveLatePhaseTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGraveChannelTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable()) || !EnterArena(*this, Scene, ECataclysmType::Death))
+	{
+		return false;
+	}
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	Grave_t* Grave = GraveBossIn(Mode);
+	if (!TestNotNull(TEXT("set-up: the arena holds the Gatekeeper of the graveyard"), Grave))
+	{
+		return false;
+	}
+	HoldTheBossAt(Grave, 0.71f);
+	Beat(Mode);
+	const int32 Before = InState(Mode, ECataclysmHeadstoneState::Active).Num();
+
+	// WHAT IT GETS UP WITH, IN ORDER, from `Share` reached in the middle of a Harvest to the end of its phase change.
+	const auto Crosses = [&](float Share, TArray<const Grave_t::FMove*>& Moves)
+	{
+		Grave->BeginTheHarvest();
+		Grave->StrikeWithTheHarvest();
+		HoldTheBossAt(Grave, Share);
+		TestTrue(TEXT("**it waits**"), Grave->IsAPhaseChangeWaiting() && !Grave->IsChangingPhase());
+		TestTrue(TEXT("**starting nothing**"), Grave->IsChannellingItsOwnAttack());
+		const float Whole = Grave->DamageTakenShareFromItsOwnMechanics();
+		float Protected = 0.0f;
+		for (int32 Step = 0; Step < 200 && (Grave->IsAPhaseChangeWaiting() || Grave->IsChangingPhase()); ++Step)
+		{
+			World->TimeSeconds += 0.05;
+			Grave->Tick(0.05f);
+			Protected += Grave->DamageTakenShareFromItsOwnMechanics() < 0.5f * Whole ? 0.05f : 0.0f;
+			if (Moves.IsEmpty() || Moves.Last() != Grave->LastMove())
+			{
+				Moves.Add(Grave->LastMove());
+			}
+		}
+		TestEqual(FString::Printf(TEXT("**90%% less for 2.9 s once, not twice: %.2f s**"), Protected), Protected, 2.9f, 0.11f);
+	};
+	TArray<const Grave_t::FMove*> Seen;
+	{
+		Grave->BeginTheHarvest();
+		HoldTheBossAt(Grave, 0.69f);
+		Beat(Mode);
+		TestEqual(TEXT("**its two headstones wait with it**"), InState(Mode, ECataclysmHeadstoneState::Active).Num(), Before);
+		Grave->StrikeWithTheHarvest();
+		while (Grave->IsAPhaseChangeWaiting() && World->GetTimeSeconds() < 60.0)
+		{
+			World->TimeSeconds += 0.05;
+			Grave->Tick(0.05f);
+		}
+		TestTrue(TEXT("**it rises after it**"), Grave->LastMove() == &Grave_t::Moves::Rises && Grave->StandsUpright());
+		TestTrue(TEXT("**and changes phase now**"), Grave->IsChangingPhase());
+		Beat(Mode);
+		TestEqual(TEXT("**and now they become active**"), InState(Mode, ECataclysmHeadstoneState::Active).Num(), Before + 2);
+		MoveTheClock(World, 2.95);
+		Grave->Tick(0.0f);
+	}
+	Crosses(0.34f, Seen);
+	const int32 Up = Seen.Find(&Grave_t::Moves::CreepGoesUp);
+	const int32 Roars = Seen.Find(&Grave_t::Moves::UpRoars);
+	TestTrue(TEXT("**at 35% it goes up on its feet, and then it roars**"), Up != INDEX_NONE && Roars == Up + 1);
+	return true;
+}
+
+/** A graveyard saved at 30% and loaded: the boss stands on its feet, and does not rise or roar again. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorGraveLoadedPhaseTest,
+	"Cataclysm.BossFloor.TheDeathBossLoadedInItsLastPhaseStandsUpAndAttacksWithoutChangingAgain",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmBossFloorGraveLoadedPhaseTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmGraveChannelTest;
+	using Grave_t = ACataclysmGraveGatekeeperCharacter;
+	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
+		{ECataclysmType::Demonic, ECataclysmType::Death, ECataclysmType::War});
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FBossFloorPlayer Player(World);
+	const FBossFloorScene Scene = MakeBossFloorScene(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Scene.Mode)
+		|| !TestTrue(TEXT("a possessed player"), Player.IsUsable())
+		|| !EnterArena(*this, Scene, ECataclysmType::Death, /*bWakeTheBoss=*/false))
+	{
+		return false;
+	}
+	Grave_t* Grave = GraveBossIn(Scene.Mode);
+	ACataclysmEnemyController* Brain = Grave ? Cast<ACataclysmEnemyController>(Grave->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: the arena holds the boss with its brain"), Brain))
+	{
+		return false;
+	}
+	Grave->Tick(0.0f);
+	TestTrue(TEXT("CONTROL: a fresh one waits as a heap"), Grave->IsAHeap());
+
+	// AS A LOAD DOES IT: the saved health first, and then its part in the fight.
+	HoldTheBossAt(Grave, 0.30f);
+	FCataclysmSavedCreature Record;
+	Record.RarityStep = Grave->RarityStep;
+	Scene.Mode->RestoreCreatureRoles(*Grave, Record);
+	Grave->Tick(0.0f);
+	TestTrue(TEXT("**it waits on its feet**"), Grave->StandsUpright() && !Grave->IsAHeap() && Grave->bWaitsForThePlayersFirstAction);
+	const int32 Begun = Grave->PhaseChangesBegun;
+	Scene.Mode->WakeTheCataclysmBoss(TEXT("the test's player acts"));
+	Grave->Tick(0.0f);
+	TestFalse(TEXT("**the player acts, and nothing holds it**"), Grave->IsChannellingItsOwnAttack() || Grave->IsChangingPhase());
+	Grave->PutOffTheHarvestUntil(static_cast<float>(World->GetTimeSeconds()) + 1000.0f);
+	PutAt(Player.Character, Grave->GetActorLocation() + FVector(-1200.0, 0.0, 0.0));
+	for (int32 Pass = 0; Pass < 12 && Brain->WindingUpAbility == INDEX_NONE; ++Pass)
+	{
+		World->TimeSeconds += ACataclysmEnemyController::ThinkIntervalSeconds;
+		Brain->Think();
+		Grave->Tick(0.0f);
+	}
+	TestTrue(TEXT("**it begins an attack**"), Brain->WindingUpAbility != INDEX_NONE);
+	TestEqual(TEXT("**without another phase change**"), Grave->PhaseChangesBegun, Begun);
 	return true;
 }
 
@@ -7081,12 +7310,12 @@ bool FCataclysmBossFloorSoulSiphonConeTest::RunTest(const FString& Parameters)
 			  0.0f, 0.5f);
 	TestFalse(TEXT("**and nothing strikes yet**"), Grave->IsSiphoning());
 	TestEqual(TEXT("no blow while it is only aimed"), PoolOf(Target), Whole);
-	const UAnimSequence* Warned = Grave->LastPlayedAnimation.Get();
+	TestTrue(TEXT("**its chest is open while it aims**"), Grave->IsTheChestOpen());
 
 	// THE TURN: THE PLAYER 90 DEGREES OFF AS THE CHANNEL BEGINS. 45 DEGREES NEARER AFTER 1 S, ON THEM AFTER 2 S.
 	World->TimeSeconds += Attacks::SiphonWarningSeconds;
 	Grave->BeginTheSiphon();
-	const UAnimSequence* Channelled = Grave->LastPlayedAnimation.Get();
+	TestTrue(TEXT("**and while it channels**"), Grave->IsTheChestOpen());
 	PutAt(Target, BossAt + FVector(0.0, 600.0, 0.0));
 	float TurnedAtOne = -1.0f;
 	float OffAtTwo = -1.0f;
@@ -7112,7 +7341,7 @@ bool FCataclysmBossFloorSoulSiphonConeTest::RunTest(const FString& Parameters)
 	World->TimeSeconds += Attacks::SiphonChannelSeconds;
 	Grave->StepTheSiphon(0.0f);
 	TestFalse(TEXT("set-up: that channel is over"), Grave->IsSiphoning());
-	const UAnimSequence* Ended = Grave->LastPlayedAnimation.Get();
+	TestFalse(TEXT("**and closes as the channel ends**"), Grave->IsTheChestOpen());
 
 	// EIGHT BLOWS OF 25% ON A PLAYER WHO STANDS STILL IN IT 6 M OUT, THE FIRST HALF A SECOND IN; NOT EVADED.
 	PutAt(Grave, BossAt);
@@ -7158,22 +7387,6 @@ bool FCataclysmBossFloorSoulSiphonConeTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**each blow is 25% to Dread Cleave's 300%**"), Struck / 8.0f * 300.0f, Cleave * 25.0f,
 			  Cleave * 25.0f * 0.01f + 300.0f);
 
-	// ITS CLIPS, WHERE THE PACK IS.
-	if (Warned && Channelled && Ended)
-	{
-		TestEqual(TEXT("**aimed, it plays Soul_Siphon_Targeting**"), Warned->GetName(), FString(Grave_t::SiphonTargetingAnimationName));
-		TestEqual(TEXT("**channelling, Soul_Siphon_Loop**"), Channelled->GetName(), FString(Grave_t::SiphonLoopAnimationName));
-		TestEqual(TEXT("**and at the end, Soul_Siphon**"), Ended->GetName(), FString(Grave_t::SiphonEndAnimationName));
-		TestEqual(TEXT("**the warning's clip is the measured 0.367 s**"), Warned->GetPlayLength(),
-				  Attacks::SiphonTargetingClipSeconds, 0.01f);
-		TestEqual(TEXT("**the loop the measured 1.533 s**"), Channelled->GetPlayLength(), Attacks::SiphonLoopClipSeconds, 0.01f);
-		TestEqual(TEXT("**the end the measured 1.833 s**"), Ended->GetPlayLength(), Attacks::SiphonEndClipSeconds, 0.01f);
-	}
-	else
-	{
-		CataclysmTestSkip::ReportSkippedHalf(*this,
-			TEXT("the Paragon Sevarog pack is not here, so the clips Soul Siphon plays cannot be read"));
-	}
 	AddInfo(FString::Printf(TEXT("SOUL SIPHON CONE: drawn %.0f degrees, %.0f cm; turned %.2f degrees in 1 s, %.2f off after "
 								 "2 s; %d blows (%d area, %d evaded; asked evasion %.1f), %.0f in all, %.1f each against a "
 								 "Cleave of %.0f"),
@@ -7529,17 +7742,14 @@ bool FCataclysmBossFloorSoulSiphonSoulTest::RunTest(const FString& Parameters)
 	PutAt(Target, SixOut);
 	TestEqual(TEXT("set-up: it starts with two Souls"), Grave->SoulsHeld(), 2);
 
-	// HELD THE WHOLE CHANNEL: TWO SOULS TO THREE, THE TETHER DRAWN WHILE HELD, AND NO SHARD.
-	bool bTetherWhileHeld = false;
-	float TetherCm = 0.0f;
+	// HELD THE WHOLE CHANNEL: TWO SOULS TO THREE, A THREAD TO THEM WHILE HELD, AND NO SHARD.
+	bool bThreadWhileHeld = false;
 	AimAndBegin(World, Grave, Target);
 	RunTheChannel(World, Grave, 5.0f, 0.05f, [&](float Ran)
 	{
 		if (FMath::IsNearlyEqual(Ran, 1.0f, 0.001f))
 		{
-			const ACataclysmDeviceWire* Drawn = Grave->SiphonTether();
-			bTetherWhileHeld = Drawn != nullptr;
-			TetherCm = Drawn ? Drawn->GetLengthCm() : 0.0f;
+			bThreadWhileHeld = Grave->ThreadsRunTo() == TArray<AActor*>{Target};
 		}
 	});
 	const float HeldWhole = Grave->LastSiphonHeldSeconds();
@@ -7547,18 +7757,17 @@ bool FCataclysmBossFloorSoulSiphonSoulTest::RunTest(const FString& Parameters)
 			 HeldWhole >= 3.9f);
 	TestEqual(TEXT("**and the boss gains a Soul: two to three**"), Grave->SoulsHeld(), 3);
 	TestTrue(TEXT("**it says so**"), Grave->LastSiphonGainedASoul());
-	TestTrue(TEXT("**while they were held the tether was drawn**"), bTetherWhileHeld);
-	TestEqual(FString::Printf(TEXT("**from the boss to them: %.0f cm**"), TetherCm), TetherCm, 600.0f, 60.0f);
-	TestNull(TEXT("**and taken away as the channel ends**"), Grave->SiphonTether());
+	TestTrue(TEXT("**while they were held a thread ran from its chest to them**"), bThreadWhileHeld);
+	TestEqual(TEXT("**and ended with the channel**"), Grave->ThreadsRunTo().Num(), 0);
 	TestNull(TEXT("**as the cone is**"), Grave->SiphonCone());
 	TestEqual(TEXT("**its blows owe no shard (ruled 2026-12-10)**"), Grave->PendingShards(), 0);
 	Grave->KnockOutPendingShards();
 	TestEqual(TEXT("**and none is knocked out**"), ShardsOf(Grave).Num(), 0);
 
-	// LEFT 1.5 S IN, PAST ITS 14 M: HELD ABOUT 1.5 S, THE TETHER GONE THE FRAME THEY LEFT, AND NO SOUL.
+	// LEFT 1.5 S IN, PAST ITS 14 M: HELD ABOUT 1.5 S, THE THREAD GONE THE FRAME THEY LEFT, AND NO SOUL.
 	Grave->SetSouls(2);
 	PutAt(Target, SixOut);
-	bool bTetherAfterLeaving = true;
+	bool bThreadAfterLeaving = true;
 	AimAndBegin(World, Grave, Target);
 	RunTheChannel(World, Grave, 5.0f, 0.05f, [&](float Ran)
 	{
@@ -7568,12 +7777,12 @@ bool FCataclysmBossFloorSoulSiphonSoulTest::RunTest(const FString& Parameters)
 		}
 		if (FMath::IsNearlyEqual(Ran, 1.6f, 0.001f))
 		{
-			bTetherAfterLeaving = Grave->SiphonTether() != nullptr;
+			bThreadAfterLeaving = !Grave->ThreadsRunTo().IsEmpty();
 		}
 	});
 	const float HeldPart = Grave->LastSiphonHeldSeconds();
 	TestEqual(FString::Printf(TEXT("**a player who left 1.5 s in was held %.2f s**"), HeldPart), HeldPart, 1.5f, 0.06f);
-	TestFalse(TEXT("**the tether went the frame they left**"), bTetherAfterLeaving);
+	TestFalse(TEXT("**the thread went the frame they left**"), bThreadAfterLeaving);
 	TestEqual(TEXT("**and the boss keeps two Souls**"), Grave->SoulsHeld(), 2);
 	TestFalse(TEXT("**it gained none**"), Grave->LastSiphonGainedASoul());
 
@@ -7628,10 +7837,10 @@ bool FCataclysmBossFloorSoulSiphonSoulTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("set-up: Ever Moving evaded every one"), Evaded, 8);
 	TestTrue(FString::Printf(TEXT("**every blow evaded, they were still held %.2f s**"), HeldMoving), HeldMoving >= 3.9f);
 	TestEqual(TEXT("**and the boss still gains its Soul**"), Grave->SoulsHeld(), 3);
-	AddInfo(FString::Printf(TEXT("SOUL SIPHON SOUL: whole channel held %.2f s, Souls 2 to 3, tether %.0f cm, shards 0; left "
+	AddInfo(FString::Printf(TEXT("SOUL SIPHON SOUL: whole channel held %.2f s, Souls 2 to 3, shards 0; left "
 								 "at 1.55 s held %.2f s, Souls 2; at four, 4; Ever Moving with evasion %.1f asked: %d of %d "
 								 "blows evaded, held %.2f s, Souls 2 to %d"),
-							HeldWhole, TetherCm, HeldPart, Asked, Evaded, Seen.Num(), HeldMoving, Grave->SoulsHeld()));
+							HeldWhole, HeldPart, Asked, Evaded, Seen.Num(), HeldMoving, Grave->SoulsHeld()));
 	return true;
 }
 
@@ -7691,7 +7900,7 @@ bool FCataclysmBossFloorSoulSiphonAnswerTest::RunTest(const FString& Parameters)
 	{
 		const float Around = FMath::DegreesToRadians(PlayerDegreesPerSecond * Ran);
 		PutAt(Target, BossAt + FVector(RadiusCm * FMath::Cos(Around), RadiusCm * FMath::Sin(Around), 0.0));
-		if (LostAt < 0.0f && Ran > 0.1f && Grave->SiphonTether() == nullptr)
+		if (LostAt < 0.0f && Ran > 0.1f && Grave->ThreadsRunTo().IsEmpty())
 		{
 			LostAt = Ran;
 		}
@@ -8565,13 +8774,26 @@ namespace CataclysmReapingTest
 	}
 
 	/**
-	 * Holds the boss at `Share` of its health and ends the phase change that crossing 35% began (`HealthChanged` refreshes
-	 * the phase), so its brain is not held by the change.
+	 * Holds the boss at `Share` of its health, ends the phase change that crossing 35% began (`HealthChanged` refreshes the
+	 * phase), and lets it rise and roar to the end, so its brain is held by neither.
 	 */
 	void LowerTo(ACataclysmGraveGatekeeperCharacter* Boss, float Share)
 	{
 		HoldTheBossAt(Boss, Share);
 		Boss->PhaseChangeEndsAtSeconds = -1.0f;
+		for (int32 Turn = 0; Turn < 3; ++Turn)
+		{
+			Boss->GetWorld()->TimeSeconds += FCataclysmDeathBossAttacks::GraveChannelSeconds + 0.01f;
+			Boss->Tick(0.0f);
+		}
+	}
+
+	/** The seconds its run to the steps takes from the bier, going down on its hands first. */
+	float OutSeconds(ACataclysmDungeonGameMode* Mode)
+	{
+		return ACataclysmGraveGatekeeperCharacter::RunSecondsFor(
+			FVector::Dist2D(BierOf(Mode), BierOf(Mode) + FVector(FCataclysmDeathBossAttacks::ReapingPlaceFromTheBierCm, 0.0, 0.0)),
+			true);
 	}
 
 	/** The Reaping's place: 15 m from the bier towards the mausoleum (R6). */
@@ -8582,16 +8804,16 @@ namespace CataclysmReapingTest
 }
 
 /**
- * THE REAPING BEGINS AT 15% OF THE BOSS'S HEALTH, HOVERS TO THE STEPS AND STRIKES ONCE A SOUL, 2.7 S APART (row 9). Not due
- * at 16%, due at 15%. Begun from the bier with two Souls: half way to the steps at 0.6 s and there at 1.2 s, facing the
- * yard; the doorway lit there, a 2 m by 3 m rectangle on the mausoleum's face, and its 23 m reach marked; two blows, at
- * 4.3 s and 7.0 s, then the doorway and the marker gone; back on the bier at 8.2 s and standing until 10.7 s; the next due
- * 20 s after its start (R2). With the player held past the reach both blows miss, so its Souls go 2, 1, 0; a Reaping begun
- * with none strikes once. Through all of it its brain is held by `IsChannellingItsOwnAttack` and the boss is not passive
- * (R5). Its clips, where the pack is. Prints "REAPING TIMES".
+ * THE REAPING BEGINS AT 15% OF THE BOSS'S HEALTH, RUNS TO THE STEPS AND STRIKES ONCE A SOUL, 2.7 S APART (row 9). Not due at
+ * 16%, due at 15%. Begun from the bier, upright, with two Souls: half a second to go down on its hands, then 15 m at 9 m a
+ * second, so there at 2.17 s; the doorway lit there, a 2 m by 3 m rectangle on the mausoleum's face; its 23 m reach marked
+ * from the first step; two blows, at 5.27 s and 7.97 s, turned to the yard, then the doorway and the marker gone; back on
+ * the bier at 10.13 s and standing until 12.63 s; the next due 20 s after its start (R2). With the player held past the
+ * reach both blows miss, so its Souls go 2, 1, 0; a Reaping begun with none strikes once. Through all of it its brain is
+ * held by `IsChannellingItsOwnAttack` and the boss is not passive (R5). Prints "REAPING TIMES".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorReapingTimesTest,
-	"Cataclysm.BossFloor.TheReapingBeginsAtFifteenPercentHoversToTheStepsAndStrikesOncePerSoulTwoPointSevenSecondsApart",
+	"Cataclysm.BossFloor.TheReapingBeginsAtFifteenPercentRunsToTheStepsAndStrikesOncePerSoulTwoPointSevenSecondsApart",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmBossFloorReapingTimesTest::RunTest(const FString& Parameters)
@@ -8645,10 +8867,14 @@ bool FCataclysmBossFloorReapingTimesTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("**due at 15%**"), Grave->IsReapingDue(Now));
 	Grave->SetSouls(2);
 
-	// BEGUN: THE HOVER.
+	// BEGUN: THE RUN.
+	const float Out = OutSeconds(Mode);
+	TestEqual(TEXT("**half a second down and 15 m at 9 m a second: 2.167 s to the steps**"), Out, 2.1667f, 0.001f);
 	const float Began = static_cast<float>(World->GetTimeSeconds());
+	const CataclysmAbominationSeen::FAnswer Shown(/*bEveryEffectLoads=*/true);
 	Grave->BeginTheReaping();
-	const UAnimSequence* Hovered = Grave->LastPlayedAnimation.Get();
+	TestTrue(TEXT("**it goes down on its hands to run**"), Grave->LastMove() == &Grave_t::Moves::UpGoesDown);
+	TestNotNull(TEXT("**its reach is marked from the first step**"), Grave->ReapingReachMarker());
 	TestTrue(TEXT("**the Reaping has begun**"), Grave->IsReaping());
 	TestEqual(TEXT("**two Souls, two blows**"), Grave->ReapingBlowsToStrike(), 2);
 	TestTrue(TEXT("**its brain is held for it (R5)**"), Grave->IsChannellingItsOwnAttack());
@@ -8669,8 +8895,10 @@ bool FCataclysmBossFloorReapingTimesTest::RunTest(const FString& Parameters)
 	FVector DoorAt = FVector::ZeroVector;
 	float DoorTall = 0.0f;
 	float DoorWide = 0.0f;
-	const UAnimSequence* Lit = nullptr;
-	const UAnimSequence* Swung = nullptr;
+	bool bWentUp = false;
+	bool bBeat = true;
+	// THE MOVEMENT BEFORE EACH BLOW: after the last one it goes down to run back in the same step.
+	const Grave_t::FMove* MoveBefore = nullptr;
 	float BackAt = -1.0f;
 	float StoodUntil = -1.0f;
 	FVector Facing = FVector::ZeroVector;
@@ -8690,7 +8918,7 @@ bool FCataclysmBossFloorReapingTimesTest::RunTest(const FString& Parameters)
 		PutAt(Target, Past);
 		bPassiveSeen = bPassiveSeen || Grave->TakesNoHostileAction();
 		bUnheldSeen = bUnheldSeen || (Grave->IsReaping() && !Grave->IsChannellingItsOwnAttack());
-		if (FMath::IsNearlyEqual(Ran, 0.6f, 0.001f))
+		if (FMath::IsNearlyEqual(Ran, 1.35f, 0.001f))
 		{
 			HalfWay = FVector::Dist2D(Grave->GetActorLocation(), Bier);
 		}
@@ -8698,8 +8926,7 @@ bool FCataclysmBossFloorReapingTimesTest::RunTest(const FString& Parameters)
 		{
 			ThereAt = Ran;
 			ThereCm = FVector::Dist2D(Grave->GetActorLocation(), Place);
-			Facing = Grave->GetActorForwardVector();
-			Lit = Grave->LastPlayedAnimation.Get();
+			bWentUp = Grave->LastMove() == &Grave_t::Moves::CreepGoesUp && Grave->StandsUpright();
 			bGlowInTheLight = Graveyard && Graveyard->IsMausoleumDoorwayLit();
 			bAskedInTheLight = Graveyard && Graveyard->IsMausoleumDoorwayAskedToBeLit();
 			if (const ACataclysmDeviceWire* Door = Grave->ReapingDoorway())
@@ -8719,8 +8946,10 @@ bool FCataclysmBossFloorReapingTimesTest::RunTest(const FString& Parameters)
 		{
 			BlowAt.Add(Ran);
 			SoulsAfter.Add(Grave->SoulsHeld());
-			Swung = Swung ? Swung : Grave->LastPlayedAnimation.Get();
+			bBeat = bBeat && MoveBefore == &Grave_t::Moves::UpBeatsSteps;
+			Facing = BlowAt.Num() == 1 ? Grave->GetActorForwardVector() : Facing;
 		}
+		MoveBefore = Grave->LastMove();
 		if (BackAt < 0.0f && BlowAt.Num() == 2 && FVector::Dist2D(Grave->GetActorLocation(), Bier) < 1.0f)
 		{
 			BackAt = Ran;
@@ -8731,11 +8960,13 @@ bool FCataclysmBossFloorReapingTimesTest::RunTest(const FString& Parameters)
 		}
 	});
 
-	TestEqual(FString::Printf(TEXT("**half way to the steps at 0.6 s: %.0f cm from the bier**"), HalfWay), HalfWay,
-			  Attacks::ReapingPlaceFromTheBierCm * 0.5f, 60.0f);
-	TestEqual(FString::Printf(TEXT("**at the steps at 1.2 s: %.2f s**"), ThereAt), ThereAt, 1.2f, 0.06f);
+	TestEqual(FString::Printf(TEXT("**7.65 m run at 1.35 s: %.0f cm from the bier**"), HalfWay), HalfWay, 765.0f, 60.0f);
+	TestEqual(FString::Printf(TEXT("**at the steps at 2.17 s: %.2f s**"), ThereAt), ThereAt, Out, 0.06f);
+	TestTrue(TEXT("**it goes up on its feet there**"), bWentUp);
+	TestTrue(TEXT("**and beats its arms on the steps at every blow**"), bBeat);
 	TestTrue(FString::Printf(TEXT("**on its place there: %.1f cm off**"), ThereCm), ThereCm >= 0.0f && ThereCm < 1.0f);
-	TestTrue(TEXT("**facing the yard, towards the bier**"), FVector::DotProduct(Facing, FVector(-1.0, 0.0, 0.0)) > 0.99);
+	TestTrue(TEXT("**facing the yard, towards the bier, at its first blow**"),
+			 FVector::DotProduct(Facing, FVector(-1.0, 0.0, 0.0)) > 0.99);
 	TestTrue(TEXT("**the doorway is lit as it arrives**"), bDoorwayInTheLight);
 	TestEqual(TEXT("**on the mausoleum's face, 18 m from the bier**"), static_cast<float>(DoorAt.X - Bier.X),
 			  ACataclysmDungeonFloor::GraveyardInnerHalfLengthCm - ACataclysmDungeonFloor::GraveyardMausoleumDepthCm, 5.0f);
@@ -8746,9 +8977,9 @@ bool FCataclysmBossFloorReapingTimesTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**23 m**"), MarkerCm, Attacks::ReapingReachCm);
 	if (TestEqual(TEXT("**two blows**"), BlowAt.Num(), 2))
 	{
-		TestEqual(FString::Printf(TEXT("**the first 3.1 s after the light, at 4.3 s: %.2f**"), BlowAt[0]), BlowAt[0], 4.3f,
-				  0.06f);
-		TestEqual(FString::Printf(TEXT("**the second 2.7 s later, at 7.0 s: %.2f**"), BlowAt[1]), BlowAt[1], 7.0f, 0.06f);
+		TestEqual(FString::Printf(TEXT("**the first 3.1 s after the light, at 5.27 s: %.2f**"), BlowAt[0]), BlowAt[0],
+				  Out + 3.1f, 0.06f);
+		TestEqual(FString::Printf(TEXT("**the second 2.7 s later, at 7.97 s: %.2f**"), BlowAt[1]), BlowAt[1], Out + 5.8f, 0.06f);
 		TestEqual(TEXT("**the first, striking no player, costs a Soul: 2 to 1**"), SoulsAfter[0], 1);
 		TestEqual(TEXT("**the second too: 1 to 0**"), SoulsAfter[1], 0);
 	}
@@ -8775,14 +9006,23 @@ bool FCataclysmBossFloorReapingTimesTest::RunTest(const FString& Parameters)
 			TEXT("the RPGEnvironmentVFX pack is not here, so the doorway's glow cannot be read"));
 	}
 	TestNull(TEXT("**and the reach marker gone**"), Grave->ReapingReachMarker());
-	TestEqual(FString::Printf(TEXT("**back on the bier 1.2 s after the last blow, at 8.2 s: %.2f**"), BackAt), BackAt, 8.2f,
-			  0.06f);
-	TestEqual(FString::Printf(TEXT("**standing there until 10.7 s: %.2f**"), StoodUntil), StoodUntil,
-			  Attacks::ReapingSecondsFor(2), 0.06f);
+	{
+		const auto Beats = CataclysmAbominationSeen::Of(Shown, FCataclysmAbominationLooks::Steps);
+		TestEqual(TEXT("**stone breaks off the steps at each of its two blows**"), Beats.Num(), 2);
+		for (const FCataclysmEnemyVisuals::FAsked& One : Beats)
+		{
+			TestTrue(TEXT("**before its feet, toward the yard**"), One.At.X < Place.X - 100.0 && FMath::Abs(FRotator::NormalizeAxis(One.Yaw - 180.0f)) < 1.0f);
+		}
+	}
+	// FROM THE STEP THE LAST BLOW FELL IN: the run back begins in it, and a step is 0.05 s.
+	TestEqual(FString::Printf(TEXT("**back on the bier as long after the last blow, at 10.13 s: %.2f**"), BackAt), BackAt,
+			  (BlowAt.Num() == 2 ? BlowAt[1] : 0.0f) + Out, 0.06f);
+	TestEqual(FString::Printf(TEXT("**standing there until 12.63 s: %.2f**"), StoodUntil), StoodUntil,
+			  Attacks::ReapingSecondsFor(2, Out, Out), 0.06f);
 	TestFalse(TEXT("**never passive in all of it (R5)**"), bPassiveSeen);
 	TestFalse(TEXT("**and its brain held through all of it, the stand included (R5)**"), bUnheldSeen);
-	TestEqual(TEXT("**four Souls make it last 16.1 s, leaving 3.9 s before the next (R2)**"),
-			  Attacks::ReapingIntervalSeconds - Attacks::ReapingSecondsFor(4), 3.9f, 0.001f);
+	TestEqual(TEXT("**four Souls make it last 18.03 s, leaving 1.97 s before the next (R2)**"),
+			  Attacks::ReapingIntervalSeconds - Attacks::ReapingSecondsFor(4, Out, Out), 1.967f, 0.001f);
 
 	// A REAPING BEGUN WITH NO SOULS STRIKES ONCE.
 	World->TimeSeconds += 10.0;
@@ -8794,21 +9034,7 @@ bool FCataclysmBossFloorReapingTimesTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("**and it struck it**"), Grave->ReapingBlowsLanded(), 1);
 	TestEqual(TEXT("**its Souls held at 0**"), Grave->SoulsHeld(), 0);
 
-	if (Hovered && Lit && Swung)
-	{
-		TestEqual(TEXT("**hovering, it plays Travel_Mode_Start**"), Hovered->GetName(), FString(Grave_t::ReapingTravelAnimationName));
-		TestEqual(TEXT("**lit, Ultimate_Targeting_Loop**"), Lit->GetName(), FString(Grave_t::ReapingLoopAnimationName));
-		TestEqual(TEXT("**each blow, Ultimate_Swing_120fps**"), Swung->GetName(), FString(TEXT("Ultimate_Swing_120fps")));
-		TestEqual(TEXT("**the hover's clip is the measured 1.2 s**"), Hovered->GetPlayLength(), Attacks::ReapingTravelClipSeconds, 0.01f);
-		TestEqual(TEXT("**the loop the measured 2.233 s**"), Lit->GetPlayLength(), Attacks::ReapingLoopClipSeconds, 0.01f);
-		TestEqual(TEXT("**the blow's the measured 2.633 s**"), Swung->GetPlayLength(), Attacks::ReapingSwingClipSeconds, 0.01f);
-	}
-	else
-	{
-		CataclysmTestSkip::ReportSkippedHalf(*this,
-			TEXT("the Paragon Sevarog pack is not here, so the clips the Reaping plays cannot be read"));
-	}
-	AddInfo(FString::Printf(TEXT("REAPING TIMES: half way %.0f cm at 0.6 s; there at %.2f s (%.1f cm off); doorway at %.0f "
+	AddInfo(FString::Printf(TEXT("REAPING TIMES: %.0f cm run at 1.35 s; there at %.2f s (%.1f cm off); doorway at %.0f "
 								 "from the bier, %.0f tall, %.0f wide; marker %.0f cm; blows at %s; Souls %s; back at %.2f "
 								 "s; stood until %.2f s"),
 							HalfWay, ThereAt, ThereCm, DoorAt.X - Bier.X, DoorTall, DoorWide, MarkerCm,
@@ -8818,43 +9044,18 @@ bool FCataclysmBossFloorReapingTimesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-namespace CataclysmDeathBossClipTest
-{
-	/** The clips `Boss` has started since `Since`, as (name, seconds after `Since`), oldest first. */
-	TArray<TPair<FString, float>> StartedSince(const ACataclysmGatekeeperCharacter* Boss, float Since)
-	{
-		TArray<TPair<FString, float>> Out;
-		for (const ACataclysmGatekeeperCharacter::FStartedClip& Clip : Boss->StartedClips)
-		{
-			if (Clip.AtSeconds + 0.0001f >= Since && Clip.Animation.IsValid())
-			{
-				Out.Emplace(Clip.Animation->GetName(), Clip.AtSeconds - Since);
-			}
-		}
-		return Out;
-	}
-
-	FString Listed(const TArray<TPair<FString, float>>& Clips)
-	{
-		return FString::JoinBy(Clips, TEXT(", "),
-							   [](const TPair<FString, float>& Clip) { return FString::Printf(TEXT("%s at %.2f"), *Clip.Key, Clip.Value); });
-	}
-}
-
 /**
- * GRAVE GRASP'S CLIP WAITS SO ITS RELEASE MEETS THE HAND'S START (the coordinating session's ruling of 2026-12-11). `Cast`
- * releases about 0.574 s in, so in the 1.1 s warning it waits 0.526 s and plays at its made speed. Its wind-up begun, the
- * clip is still waiting half way through that wait and has started once it is over; where the pack is, the clip started
- * is `Cast`, 0.526 s into the wind-up. Until this ruling the clip played as the wind-up began. Prints "GRAVE GRASP CLIP".
+ * THE ARM GOES INTO THE GROUND AS THE HAND STARTS, AND THE BOSS STANDS UNTIL IT IS OUT AGAIN. Its movement begins its own
+ * length before the 1.1 s warning ends; once the hand is out its brain is held for what is left of the movement, 1.1 s on
+ * its hands, and then it may act. Prints "GRAVE GRASP CLIP".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorGraveGraspClipTest,
-	"Cataclysm.BossFloor.TheDeathBosssGraveGraspClipWaitsSoItsReleaseMeetsTheHandsStart",
+	"Cataclysm.BossFloor.TheDeathBosssArmGoesIntoTheGroundAsTheHandStartsAndHoldsItUntilItIsOut",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmBossFloorGraveGraspClipTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmGraveGraspTest;
-	using namespace CataclysmDeathBossClipTest;
 	using Grave_t = ACataclysmGraveGatekeeperCharacter;
 	using Attacks = FCataclysmDeathBossAttacks;
 	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
@@ -8885,72 +9086,35 @@ bool FCataclysmBossFloorGraveGraspClipTest::RunTest(const FString& Parameters)
 	PutAt(Grave, Bier + FVector(-1200.0, 900.0, 0.0));
 	PutAt(Player.Character, Bier + FVector(0.0, 900.0, 0.0));
 
-	// THE FIGURES: A WAIT, THEN ITS MADE SPEED, SO THE RELEASE IS AT THE WARNING'S END.
-	const float Delay = Grave_t::GraveGraspDelaySeconds();
-	const float Rate = Grave_t::GraveGraspPlayRate();
-	TestEqual(TEXT("**its clip waits 0.526 s**"), Delay, 0.526f, 0.001f);
-	TestEqual(TEXT("**and plays at its made speed**"), Rate, 1.0f, 0.0001f);
-	TestEqual(TEXT("**so the release, 0.574 s in, comes as the 1.1 s warning ends**"),
-			  Delay + Attacks::GraspClipReleaseSeconds / Rate, Attacks::WarningSeconds, 0.001f);
+	const float Begins = BeginsBeforeTheBlow(World, Grave, Player.Character, Grave_t::GraveGraspAbility, Attacks::WarningSeconds);
+	TestTrue(TEXT("**its arm goes into the ground**"), Grave->LastMove() == &Grave_t::Moves::CreepArmIn);
+	TestEqual(TEXT("**begun its own length before the hand starts**"), Begins, Grave->BlowOf(Grave_t::Moves::CreepArmIn), 0.015f);
 
-	// AND IT REALLY WAITS.
-	Grave->StartedClips.Reset();
-	Brain->WindingUpAbility = Grave_t::GraveGraspAbility;
-	const float Began = static_cast<float>(World->GetTimeSeconds());
-	Grave->BeginEnemyAbilityWindUp(Grave_t::GraveGraspAbility, Player.Character);
-	TestEqual(TEXT("**begun, its clip is waiting rather than playing**"), Grave->PendingWindUpAbility,
-			  static_cast<int32>(Grave_t::GraveGraspAbility));
-	float StartedAt = -1.0f;
-	for (float Ran = 0.0f; Ran < 1.0f && StartedAt < 0.0f;)
-	{
-		World->TimeSeconds += 0.01;
-		Ran += 0.01f;
-		Grave->StartPendingWindUpClip();
-		if (FMath::IsNearlyEqual(Ran, Delay * 0.5f, 0.006f))
-		{
-			TestEqual(TEXT("**half way through the wait it is still waiting**"), Grave->PendingWindUpAbility,
-					  static_cast<int32>(Grave_t::GraveGraspAbility));
-		}
-		if (Grave->PendingWindUpAbility == INDEX_NONE)
-		{
-			StartedAt = Ran;
-		}
-	}
-	TestEqual(FString::Printf(TEXT("**it starts once the wait is over: %.2f s**"), StartedAt), StartedAt, Delay, 0.015f);
-
-	const TArray<TPair<FString, float>> Clips = StartedSince(Grave, Began);
-	if (Clips.Num() > 0)
-	{
-		TestEqual(TEXT("**one clip started**"), Clips.Num(), 1);
-		TestEqual(TEXT("**Cast**"), Clips[0].Key, FString(Grave_t::GraveGraspAnimationName));
-		TestEqual(FString::Printf(TEXT("**0.526 s into the wind-up: %.3f**"), Clips[0].Value), Clips[0].Value, Delay,
-				  0.015f);
-		TestEqual(TEXT("**at its made speed**"), Grave->StartedClips.Last().Rate, 1.0f, 0.0001f);
-	}
-	else
-	{
-		CataclysmTestSkip::ReportSkippedHalf(*this,
-			TEXT("the Paragon Sevarog pack is not here, so which clip Grave Grasp starts, and when, cannot be read"));
-	}
-	AddInfo(FString::Printf(TEXT("GRAVE GRASP CLIP: wait %.3f s at %.2f; started at %.2f s; clips %s"), Delay, Rate,
-							StartedAt, *Listed(Clips)));
+	// THE HAND STARTS: HELD UNTIL THE ARM IS OUT.
+	TestFalse(TEXT("set-up: nothing holds it before"), Grave->IsBusyWithItsBody());
+	Grave->UseEnemyAbility(Grave_t::GraveGraspAbility, Player.Character, Brain->WindUpAimedAt);
+	TestTrue(TEXT("**the hand runs**"), Grave->IsTheHandRunning());
+	TestTrue(TEXT("**while its arm is in the ground it starts nothing**"), Grave->IsChannellingItsOwnAttack());
+	const float Left = Grave_t::Moves::CreepArmIn.AfterTheBlowSeconds();
+	World->TimeSeconds += Left - 0.02f;
+	TestTrue(TEXT("**until just before it is out**"), Grave->IsChannellingItsOwnAttack());
+	World->TimeSeconds += 0.04;
+	TestFalse(TEXT("**and then it may act**"), Grave->IsChannellingItsOwnAttack());
+	AddInfo(FString::Printf(TEXT("GRAVE GRASP CLIP: begins %.3f s before the hand; held %.2f s after it"), Begins, Left));
 	return true;
 }
 
 /**
- * THE HARVEST'S CLIPS (the coordinating session's ruling of 2026-12-11): `Travel_Mode_Start` as it hovers to the bier,
- * `Ultimate_Targeting_Loop` from its arrival through the wind-up, and `Ultimate_Swing_120fps` started 0.801 s before the
- * blow, at 3.499 s, so its hammer comes down on the blow at 4.3 s. The blow does not move. Where the pack is not, only the
- * figures and the blow's second are checked. Prints "HARVEST CLIPS".
+ * THE HARVEST'S MOVEMENTS: it runs to the bier, opens its chest there, and falls so that its body lands on the blow, 3.1 s
+ * after it arrived; the chest is shut as it falls. Prints "HARVEST CLIPS".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorHarvestClipsTest,
-	"Cataclysm.BossFloor.TheHarvestHoversOnItsTravelClipHoldsItsLoopAndStartsItsSwingSoTheHammerFallsOnTheBlow",
+	"Cataclysm.BossFloor.TheHarvestRunsToTheBierOpensItsChestAndFallsSoItsBodyLandsOnTheBlow",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmBossFloorHarvestClipsTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmGraveHarvestTest;
-	using namespace CataclysmDeathBossClipTest;
 	using Grave_t = ACataclysmGraveGatekeeperCharacter;
 	using Rule = FCataclysmGraveHarvest;
 	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
@@ -8980,86 +9144,51 @@ bool FCataclysmBossFloorHarvestClipsTest::RunTest(const FString& Parameters)
 	ACataclysmPlayerCharacter* Target = Player.Character;
 	Target->SetActorLocation(FVector(Bier.X - 2000.0, Bier.Y, Target->GetActorLocation().Z));
 
-	TestEqual(TEXT("**the swing starts 3.499 s in: the blow's 4.3 s less the strike's 0.801 s**"),
-			  Rule::SwingStartsAtSeconds, 3.499f, 0.001f);
-
-	Grave->StartedClips.Reset();
-	const float Began = static_cast<float>(World->GetTimeSeconds());
+	const float Runs = Grave_t::RunSecondsFor(1500.0, false);
+	TestEqual(TEXT("**15 m at 9 m a second: 1.667 s**"), Runs, 1.6667f, 0.001f);
 	Grave->BeginTheHarvest();
 	float BlowAt = -1.0f;
-	for (float Ran = 0.0f; Ran < 5.0f && BlowAt < 0.0f;)
+	float OpensAt = -1.0f;
+	float FallsAt = -1.0f;
+	bool bOpenAsItFalls = false;
+	for (float Ran = 0.0f; Ran < 6.0f && BlowAt < 0.0f;)
 	{
 		World->TimeSeconds += 0.05;
 		Ran += 0.05f;
 		Grave->Tick(0.05f);
+		OpensAt = OpensAt < 0.0f && Grave->IsTheChestOpen() ? Ran : OpensAt;
+		if (Grave->LastMove() == &Grave_t::Moves::CreepFall)
+		{
+			FallsAt = FallsAt < 0.0f ? Ran : FallsAt;
+			bOpenAsItFalls = bOpenAsItFalls || Grave->IsTheChestOpen();
+		}
 		if (!Grave->IsHarvesting())
 		{
 			BlowAt = Ran;
 		}
 	}
-	TestEqual(FString::Printf(TEXT("**the blow does not move: 4.3 s in, %.2f**"), BlowAt), BlowAt,
-			  Rule::TravelSeconds + Rule::WindUpSeconds, 0.06f);
-
-	const TArray<TPair<FString, float>> Clips = StartedSince(Grave, Began);
-	if (Clips.Num() > 0)
-	{
-		const FString Swing = FString(Grave_t::UltimateAnimationName);
-		const FString Loop = FString(Grave_t::ReapingLoopAnimationName);
-		TestEqual(TEXT("**first, Travel_Mode_Start**"), Clips[0].Key, FString(Grave_t::ReapingTravelAnimationName));
-		TestEqual(TEXT("**as it begins**"), Clips[0].Value, 0.0f, 0.001f);
-		int32 Loops = 0;
-		int32 Swings = 0;
-		float SwungAt = -1.0f;
-		float FirstLoopAt = -1.0f;
-		bool bLoopAfterTheSwing = false;
-		for (const TPair<FString, float>& Clip : Clips)
-		{
-			if (Clip.Key == Loop)
-			{
-				++Loops;
-				FirstLoopAt = FirstLoopAt < 0.0f ? Clip.Value : FirstLoopAt;
-				bLoopAfterTheSwing = bLoopAfterTheSwing || Swings > 0;
-			}
-			if (Clip.Key == Swing)
-			{
-				++Swings;
-				SwungAt = SwungAt < 0.0f ? Clip.Value : SwungAt;
-			}
-		}
-		TestTrue(FString::Printf(TEXT("**Ultimate_Targeting_Loop held through the wind-up: %d times**"), Loops), Loops >= 1);
-		TestEqual(FString::Printf(TEXT("**from its arrival at 1.2 s: %.2f**"), FirstLoopAt), FirstLoopAt,
-				  Rule::TravelSeconds, 0.06f);
-		TestFalse(TEXT("**and not after the swing has started**"), bLoopAfterTheSwing);
-		TestEqual(TEXT("**one swing**"), Swings, 1);
-		TestEqual(FString::Printf(TEXT("**started 3.499 s in: %.2f**"), SwungAt), SwungAt, Rule::SwingStartsAtSeconds,
-				  0.06f);
-		TestEqual(FString::Printf(TEXT("**so its hammer, 0.801 s in, falls on the blow: %.2f to %.2f**"),
-								  SwungAt + Rule::SwingClipStrikeSeconds, BlowAt),
-				  SwungAt + Rule::SwingClipStrikeSeconds, BlowAt, 0.06f);
-	}
-	else
-	{
-		CataclysmTestSkip::ReportSkippedHalf(*this,
-			TEXT("the Paragon Sevarog pack is not here, so which clips the Harvest starts, and when, cannot be read"));
-	}
-	AddInfo(FString::Printf(TEXT("HARVEST CLIPS: blow at %.2f s; clips %s"), BlowAt, *Listed(Clips)));
+	TestEqual(FString::Printf(TEXT("**the blow 3.1 s after it arrived: %.2f**"), BlowAt), BlowAt, Runs + Rule::WindUpSeconds,
+			  0.06f);
+	TestEqual(FString::Printf(TEXT("**its chest opens at the bier: %.2f**"), OpensAt), OpensAt, Runs, 0.06f);
+	TestEqual(FString::Printf(TEXT("**it falls so its body lands on the blow: %.2f**"), FallsAt), FallsAt,
+			  Runs + Rule::WindUpSeconds - Grave->BlowOf(Grave_t::Moves::CreepFall), 0.06f);
+	TestFalse(TEXT("**its chest shut while it falls**"), bOpenAsItFalls);
+	TestTrue(TEXT("**and it lies where it fell**"), Grave->IsLying());
+	AddInfo(FString::Printf(TEXT("HARVEST CLIPS: chest open at %.2f s, falls at %.2f, blow at %.2f"), OpensAt, FallsAt, BlowAt));
 	return true;
 }
 
 /**
- * THE REAPING'S SWINGS FALL ON ITS BLOWS (the coordinating session's ruling of 2026-12-11). Begun with two Souls, its blows
- * stay at 4.3 s and 7.0 s; each blow's `Ultimate_Swing_120fps` starts 0.801 s before it, at 3.499 s and 6.199 s, so the
- * hammer comes down on the blow; `Ultimate_Targeting_Loop` is held from the arrival at 1.2 s and never after the first
- * swing. Where the pack is not, only the blows' seconds are checked. Prints "REAPING CLIPS".
+ * THE REAPING'S ARMS FALL ON ITS BLOWS. Begun with two Souls, each beat on the steps starts its own length before its blow,
+ * so the arms come down on it; before the first it has gone up on its feet. Prints "REAPING CLIPS".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossFloorReapingClipsTest,
-	"Cataclysm.BossFloor.TheReapingStartsEachSwingSoTheHammerFallsOnItsBlow",
+	"Cataclysm.BossFloor.TheReapingBeatsItsArmsSoTheyFallOnItsBlows",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmBossFloorReapingClipsTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmReapingTest;
-	using namespace CataclysmDeathBossClipTest;
 	using Grave_t = ACataclysmGraveGatekeeperCharacter;
 	using Attacks = FCataclysmDeathBossAttacks;
 	const FCataclysmBuiltCataclysmsForTests AsWhenWritten(
@@ -9097,72 +9226,37 @@ bool FCataclysmBossFloorReapingClipsTest::RunTest(const FString& Parameters)
 	LowerTo(Grave, 0.15f);
 	Grave->SetSouls(2);
 
-	TestEqual(TEXT("**the first swing starts 3.499 s in**"), Attacks::ReapingSwingStartsAtSeconds(0), 3.499f, 0.001f);
-	TestEqual(TEXT("**the second 6.199 s in**"), Attacks::ReapingSwingStartsAtSeconds(1), 6.199f, 0.001f);
-
-	Grave->StartedClips.Reset();
-	const float Began = static_cast<float>(World->GetTimeSeconds());
+	const float Out = OutSeconds(Mode);
 	Grave->BeginTheReaping();
 	TArray<float> BlowAt;
+	float GoesUpAt = -1.0f;
+	float BeatsAt = -1.0f;
 	RunTheReaping(World, Grave, 30.0f, 0.05f, [&](float Ran)
 	{
 		PutAt(Target, Past);
+		if (GoesUpAt < 0.0f && Grave->LastMove() == &Grave_t::Moves::CreepGoesUp)
+		{
+			GoesUpAt = Ran;
+		}
+		if (BeatsAt < 0.0f && Grave->LastMove() == &Grave_t::Moves::UpBeatsSteps)
+		{
+			BeatsAt = Ran;
+		}
 		if (Grave->ReapingBlowsLanded() > BlowAt.Num())
 		{
 			BlowAt.Add(Ran);
 		}
 	});
+	TestEqual(FString::Printf(TEXT("**it goes up on its feet as it arrives: %.2f**"), GoesUpAt), GoesUpAt, Out, 0.06f);
 	if (TestEqual(TEXT("**two blows**"), BlowAt.Num(), 2))
 	{
-		TestEqual(FString::Printf(TEXT("**the first does not move: 4.3 s, %.2f**"), BlowAt[0]), BlowAt[0], 4.3f, 0.06f);
-		TestEqual(FString::Printf(TEXT("**nor the second: 7.0 s, %.2f**"), BlowAt[1]), BlowAt[1], 7.0f, 0.06f);
+		TestEqual(FString::Printf(TEXT("**the first 3.1 s after the light: %.2f**"), BlowAt[0]), BlowAt[0], Out + 3.1f, 0.06f);
+		TestEqual(FString::Printf(TEXT("**the second 2.7 s later: %.2f**"), BlowAt[1]), BlowAt[1], Out + 5.8f, 0.06f);
+		TestEqual(FString::Printf(TEXT("**its first beat starts its own length before the blow: %.2f**"), BeatsAt), BeatsAt,
+				  BlowAt[0] - Grave->BlowOf(Grave_t::Moves::UpBeatsSteps), 0.06f);
 	}
-
-	const TArray<TPair<FString, float>> Clips = StartedSince(Grave, Began);
-	if (Clips.Num() > 0)
-	{
-		const FString Swing = FString(Grave_t::UltimateAnimationName);
-		const FString Loop = FString(Grave_t::ReapingLoopAnimationName);
-		TArray<float> SwungAt;
-		float FirstLoopAt = -1.0f;
-		bool bLoopAfterTheSwing = false;
-		for (const TPair<FString, float>& Clip : Clips)
-		{
-			if (Clip.Key == Loop)
-			{
-				FirstLoopAt = FirstLoopAt < 0.0f ? Clip.Value : FirstLoopAt;
-				bLoopAfterTheSwing = bLoopAfterTheSwing || SwungAt.Num() > 0;
-			}
-			if (Clip.Key == Swing)
-			{
-				SwungAt.Add(Clip.Value);
-			}
-		}
-		TestEqual(TEXT("**first, Travel_Mode_Start**"), Clips[0].Key, FString(Grave_t::ReapingTravelAnimationName));
-		TestEqual(FString::Printf(TEXT("**Ultimate_Targeting_Loop from the arrival at 1.2 s: %.2f**"), FirstLoopAt),
-				  FirstLoopAt, Attacks::ReapingTravelSeconds, 0.06f);
-		TestFalse(TEXT("**and never after the first swing has started**"), bLoopAfterTheSwing);
-		if (TestEqual(TEXT("**one swing a blow**"), SwungAt.Num(), 2) && BlowAt.Num() == 2)
-		{
-			for (int32 Blow = 0; Blow < 2; ++Blow)
-			{
-				TestEqual(FString::Printf(TEXT("**swing %d started %.3f s in: %.2f**"), Blow + 1,
-										  Attacks::ReapingSwingStartsAtSeconds(Blow), SwungAt[Blow]),
-						  SwungAt[Blow], Attacks::ReapingSwingStartsAtSeconds(Blow), 0.06f);
-				TestEqual(FString::Printf(TEXT("**so its hammer falls on blow %d: %.2f to %.2f**"), Blow + 1,
-										  SwungAt[Blow] + Attacks::ReapingSwingClipStrikeSeconds, BlowAt[Blow]),
-						  SwungAt[Blow] + Attacks::ReapingSwingClipStrikeSeconds, BlowAt[Blow], 0.06f);
-			}
-		}
-	}
-	else
-	{
-		CataclysmTestSkip::ReportSkippedHalf(*this,
-			TEXT("the Paragon Sevarog pack is not here, so which clips the Reaping starts, and when, cannot be read"));
-	}
-	AddInfo(FString::Printf(TEXT("REAPING CLIPS: blows at %s; clips %s"),
-							*FString::JoinBy(BlowAt, TEXT(", "), [](float S) { return FString::Printf(TEXT("%.2f"), S); }),
-							*Listed(Clips)));
+	AddInfo(FString::Printf(TEXT("REAPING CLIPS: up at %.2f s, first beat at %.2f, blows at %s"), GoesUpAt, BeatsAt,
+							*FString::JoinBy(BlowAt, TEXT(", "), [](float S) { return FString::Printf(TEXT("%.2f"), S); })));
 	return true;
 }
 
@@ -9298,7 +9392,7 @@ bool FCataclysmBossFloorReapingReachTest::RunTest(const FString& Parameters)
 
 /**
  * THE REAPING PULLS THE PLAYER TOWARDS THE STEPS FROM THE MOMENT THE DOORWAY LIGHTS, AND A HEADSTONE HOLDS THEM (row 9,
- * R4). A player standing still 8 m from the bier is not pulled during the 1.2 s hover, and is pulled 3.5 m a second
+ * R4). A player standing still 8 m from the bier is not pulled while it runs there, and is pulled 3.5 m a second
  * towards the steps once the doorway lights. A player walking away at 5.92 m a second gains about 2.4 m a second. A player braced behind
  * a headstone, the stone between them and the steps, is held there. Prints "REAPING PULL".
  */
@@ -9346,18 +9440,19 @@ bool FCataclysmBossFloorReapingPullTest::RunTest(const FString& Parameters)
 	PutAt(Target, Start);
 	Grave->SetSouls(1);
 
-	// STANDING STILL: NOT PULLED IN THE HOVER, PULLED 3.5 M IN THE LIGHT'S FIRST SECOND.
+	// STANDING STILL: NOT PULLED WHILE IT RUNS, PULLED 3.5 M IN THE LIGHT'S FIRST SECOND.
+	const float Out = OutSeconds(Mode);
 	Grave->BeginTheReaping();
 	const float From = FVector::Dist2D(Target->GetActorLocation(), Place);
 	float AtTheLight = -1.0f;
 	float SecondIn = -1.0f;
-	bool bPulledInTheHover = false;
-	RunTheReaping(World, Grave, Attacks::ReapingTravelSeconds + 1.0f, 0.05f, [&](float Ran)
+	bool bPulledWhileItRuns = false;
+	RunTheReaping(World, Grave, Out + 1.0f, 0.05f, [&](float Ran)
 	{
 		const float Now = FVector::Dist2D(Target->GetActorLocation(), Place);
-		if (Ran + 0.001f < Attacks::ReapingTravelSeconds)
+		if (Ran + 0.001f < Out)
 		{
-			bPulledInTheHover = bPulledInTheHover || FMath::Abs(Now - From) > 1.0f;
+			bPulledWhileItRuns = bPulledWhileItRuns || FMath::Abs(Now - From) > 1.0f;
 		}
 		if (AtTheLight < 0.0f && Grave->IsReapingPulling())
 		{
@@ -9365,12 +9460,12 @@ bool FCataclysmBossFloorReapingPullTest::RunTest(const FString& Parameters)
 		}
 		SecondIn = Now;
 	});
-	TestFalse(TEXT("**not pulled during the hover**"), bPulledInTheHover);
+	TestFalse(TEXT("**not pulled while it runs**"), bPulledWhileItRuns);
 	// WHAT ITS PULL OF A SECOND MOVES THIS PLAYER, whose class's crowd control resistance shortens it.
 	const float PullOfASecond =
 		UCataclysmSkillEffects::ShoveAfterCrowdControlResistance(Target, Attacks::ReapingPullCmPerSecond);
 	TestEqual(TEXT("set-up: the pull began as it arrived, one step in"), From - AtTheLight, PullOfASecond * 0.05f, 1.0f);
-	// THE ARRIVAL'S FRAME PULLS TOO, so the run to 2.2 s pulls on 21 steps of 0.05 s: 3.675 m at 3.5 m a second.
+	// THE ARRIVAL'S FRAME PULLS TOO, so the run to 3.2 s pulls on 21 steps of 0.05 s: 3.675 m at 3.5 m a second.
 	const float Pulled = From - SecondIn;
 	TestEqual(FString::Printf(TEXT("**pulled at 3.5 m a second towards the steps from the light: %.0f cm in 1.05 s**"), Pulled),
 			  Pulled, PullOfASecond * 1.05f, 30.0f);
@@ -9381,7 +9476,7 @@ bool FCataclysmBossFloorReapingPullTest::RunTest(const FString& Parameters)
 	PutAt(Grave, Bier);
 	PutAt(Target, Start);
 	Grave->BeginTheReaping();
-	RunTheReaping(World, Grave, Attacks::ReapingTravelSeconds, 0.05f, [&](float) { PutAt(Target, Start); });
+	RunTheReaping(World, Grave, Out, 0.05f, [&](float) { PutAt(Target, Start); });
 	const float WalkFrom = FVector::Dist2D(Target->GetActorLocation(), Place);
 	constexpr float WalkCmPerSecond = 592.0f;
 	RunTheReaping(World, Grave, 1.0f, 0.05f, [&](float)
@@ -9414,7 +9509,7 @@ bool FCataclysmBossFloorReapingPullTest::RunTest(const FString& Parameters)
 	World->TimeSeconds += Attacks::ReapingIntervalSeconds;
 	PutAt(Grave, Bier);
 	Grave->BeginTheReaping();
-	RunTheReaping(World, Grave, Attacks::ReapingTravelSeconds, 0.05f, [&](float) { PutAt(Target, Braced); });
+	RunTheReaping(World, Grave, Out, 0.05f, [&](float) { PutAt(Target, Braced); });
 	const FVector BracedFrom = Target->GetActorLocation();
 	RunTheReaping(World, Grave, 1.0f, 0.05f, [](float) {});
 	const double Moved = FVector::Dist2D(Target->GetActorLocation(), BracedFrom);
@@ -9424,10 +9519,10 @@ bool FCataclysmBossFloorReapingPullTest::RunTest(const FString& Parameters)
 	TestTrue(FString::Printf(TEXT("**against it: %.0f cm from it, touching at %.0f**"), FromStone, Touching),
 			 FromStone <= Touching + 30.0);
 	RunTheReaping(World, Grave, 30.0f, 0.05f, [](float) {});
-	AddInfo(FString::Printf(TEXT("REAPING PULL: in the hover %s; %.0f cm in the light's first second; walking away gained "
+	AddInfo(FString::Printf(TEXT("REAPING PULL: in the run %s; %.0f cm in the light's first second; walking away gained "
 								 "%.0f cm in a second; braced at %s behind the stone at %s, moved %.0f cm (touching %.0f, "
 								 "%.0f from it)"),
-							bPulledInTheHover ? TEXT("pulled") : TEXT("not pulled"), Pulled, Gained,
+							bPulledWhileItRuns ? TEXT("pulled") : TEXT("not pulled"), Pulled, Gained,
 							*Braced.ToCompactString(), *At.ToCompactString(), Moved, Touching, FromStone));
 	return true;
 }
@@ -9477,7 +9572,7 @@ bool FCataclysmHarvestPullImmuneTest::RunTest(const FString& Parameters)
 	PutAt(Target, Bier - FVector(800.0, 0.0, 0.0));
 	System->GrantImmunity(FName(TEXT("CrowdControl")), Grave, 600.0f);
 	Grave->BeginTheHarvest();
-	Pass(World, Grave, Rule::TravelSeconds + 0.05f);
+	Pass(World, Grave, ACataclysmGraveGatekeeperCharacter::LeastRunSeconds + 0.05f);
 	if (!TestTrue(TEXT("set-up: it winds up"), Grave->IsHarvestWindingUp()))
 	{
 		return false;
@@ -9549,7 +9644,7 @@ bool FCataclysmReapingPullImmuneTest::RunTest(const FString& Parameters)
 	PutAt(Target, Bier - FVector(800.0, 0.0, 0.0));
 	System->GrantImmunity(FName(TEXT("CrowdControl")), Grave, 600.0f);
 	Grave->BeginTheReaping();
-	RunTheReaping(World, Grave, Attacks::ReapingTravelSeconds + 0.05f, 0.05f, [](float) {});
+	RunTheReaping(World, Grave, OutSeconds(Mode) + 0.05f, 0.05f, [](float) {});
 	if (!TestTrue(TEXT("set-up: the doorway is lit and it pulls"), Grave->IsReapingPulling()))
 	{
 		return false;
@@ -9575,7 +9670,7 @@ bool FCataclysmReapingPullImmuneTest::RunTest(const FString& Parameters)
 
 /**
  * THE DEATH BOSS'S BRAIN BEGINS THE REAPING WHEN IT IS DUE, AHEAD OF A HARVEST DUE AT THE SAME TIME (R1). At 15% of its
- * health with the Harvest due too, the brain begins the Reaping; while it runs, the hover, the light, the blows and the
+ * health with the Harvest due too, the brain begins the Reaping; while it runs, the run, the light, the blows and the
  * stand, the brain stands and starts nothing; and once the stand ends it begins the Harvest still due. Prints "REAPING
  * BRAIN".
  */
@@ -10264,6 +10359,7 @@ bool FCataclysmBossFloorBossWaitsForAMoveTest::RunTest(const FString& Parameters
 	}
 	const double BossMoved = FVector::Dist2D(Grave->GetActorLocation(), BossAt);
 	TestTrue(TEXT("**after 3 s of the player standing still, it still waits**"), Mode->IsTheCataclysmBossWaiting());
+	TestTrue(TEXT("**it lies as a heap of corpses until then**"), Grave->IsAHeap());
 	TestEqual(TEXT("**its brain has begun no ability**"), Brain->WindingUpAbility, static_cast<int32>(INDEX_NONE));
 	TestTrue(TEXT("**its brain is idle**"), Brain->LastAction == ECataclysmBrainAction::Idle);
 	TestTrue(FString::Printf(TEXT("**it stands where it was placed: moved %.2f cm**"), BossMoved), BossMoved < 1.0);
@@ -10285,6 +10381,14 @@ bool FCataclysmBossFloorBossWaitsForAMoveTest::RunTest(const FString& Parameters
 	const int32 ActiveAfter = InState(Mode, ECataclysmHeadstoneState::Active).Num();
 	TestEqual(TEXT("**then the first two headstones become active**"), ActiveAfter, 2);
 	TestTrue(TEXT("**its first Harvest's clock starts**"), Grave->NextHarvestAtSeconds() > 0.0f);
+	// THE HEAP GETS UP FIRST, 2 S, AND THEN ITS BRAIN ACTS.
+	TestFalse(TEXT("**it is no heap any more**"), Grave->IsAHeap());
+	TestTrue(TEXT("**it gets up**"), Grave->LastMove() == &Grave_t::Moves::HeapGetsUp && Grave->IsBusyWithItsBody());
+	for (float Ran = 0.0f; Ran < Grave_t::Moves::HeapGetsUp.Seconds; Ran += ACataclysmDungeonGameMode::SecondsBetweenWaveChecks)
+	{
+		StepAll(World, Mode, Grave, Brain);
+	}
+	StepAll(World, Mode, Grave, Brain);
 	TestTrue(TEXT("**and its brain acts**"),
 			 Brain->LastAction != ECataclysmBrainAction::Idle || Brain->WindingUpAbility != INDEX_NONE);
 	AddInfo(FString::Printf(TEXT("BOSS WAITS: 3 s still, boss moved %.2f cm, no ability; 40 cm waits, 60 cm wakes; "

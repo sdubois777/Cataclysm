@@ -19,6 +19,7 @@
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmImpBodies.h"
 #include "Character/CataclysmImpCharacter.h"
+#include "Character/CataclysmPlayerCharacter.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -27,6 +28,7 @@
 #include "Dungeon/CataclysmEnemyStrength.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameplayTagContainer.h"
 #include "Player/CataclysmGameMode.h"
@@ -972,6 +974,25 @@ void ACataclysmGatekeeperCharacter::PlayPhaseChangeClip(float Seconds)
 		return;
 	}
 	PlayOneShot(Clip, Seconds);
+}
+
+bool ACataclysmGatekeeperCharacter::FightsSomebody() const
+{
+	const ACataclysmEnemyController* Brain = Cast<ACataclysmEnemyController>(GetController());
+	return Brain && IsValid(Brain->CurrentTarget) && !TakesNoHostileAction();
+}
+
+void ACataclysmGatekeeperCharacter::StepTheFightsCamera()
+{
+	// BEYOND THIS the fight has left it, and the camera comes back.
+	constexpr double FightReachesCm = 2500.0;
+	bool bIsHere = false;
+	for (TActorIterator<ACataclysmPlayerCharacter> It(GetWorld()); It; ++It)
+	{
+		bIsHere |= !UCataclysmSkillEffects::IsDead(*It)
+			&& FVector::Dist2D(It->GetActorLocation(), GetActorLocation()) < FightReachesCm;
+	}
+	KeepTheFightsCamera(bIsHere && FightsSomebody());
 }
 
 bool ACataclysmGatekeeperCharacter::IsPlayingAOneShot() const

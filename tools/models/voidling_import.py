@@ -69,11 +69,12 @@ def pictures(thing="voidling", title="Voidling", third="rough_shade_glow"):
 
 
 def material(made, title="Voidling", moves=5.0, tones=True, dries=False, bones=False, glows=6.0, instances=False,
-             pale=None, light=(0.36, 0.09, 1.0)):
+             pale=None, light=(0.36, 0.09, 1.0), shows=0.0):
     """With `dries` it is the skin of one that let go of the player: from the moment `DriedAt` it turns grey and falls apart.
     With `moves` 0 nothing sways: corners without a colour are white for Unreal, and the whole body would wave.
     `pale` is a grey picture and a strength: where it is white the skin gives back that share of its own colour as light, so that this part
-    is still seen in a wall's shadow. It ends with the creature's life. `light` is the colour of what glows, the Void's violet."""
+    is still seen in a wall's shadow. It ends with the creature's life. `light` is the colour of what glows, the Void's violet.
+    `shows` is the same for the whole picture, less where its own shade lies: teeth are seen in a mouth no light reaches, and black skin stays black."""
     path = f"{HERE}/M_{title}"
     if assets.does_asset_exist(path):
         assets.delete_asset(path)
@@ -170,6 +171,9 @@ def material(made, title="Voidling", moves=5.0, tones=True, dries=False, bones=F
         where = node("TextureSample", texture=pale[0], sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
         shine = two("Multiply", node("ScalarParameter", parameter_name="Pale", default_value=pale[1]), less(since("DiedAt", 0.7)))
         light = two("Add", light, two("Multiply", two("Multiply", skin, where, "", "R"), shine))
+    if shows:
+        shine = two("Multiply", node("ScalarParameter", parameter_name="Shows", default_value=shows), less(since("DiedAt", 0.7)))
+        light = two("Add", light, two("Multiply", two("Multiply", skin, rest, "", "G"), shine))
     out(light, "", into.MP_EMISSIVE_COLOR)
 
     # THE TENTACLES SWAY WITHOUT BONES: the red of a corner's colour says how far it may go, the green when it begins.

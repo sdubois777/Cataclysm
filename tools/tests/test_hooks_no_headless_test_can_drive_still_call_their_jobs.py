@@ -316,7 +316,7 @@ HOOKS = {
             "UCataclysmDropSpawner::PlayerLootStats",
             # WHETHER THIS KILL DROPS GOLD: the character playing has a balance to put it in. Issue #2742.
             "UCataclysmDropSpawner::GoldDropsIn",
-            "UCataclysmEnemyScore::ScoreFor",
+            "UCataclysmEnemyScore::ExperienceForAKill",
             "UCataclysmEnemyScore::FloorIn",
             # A QUESTION AND NOT A JOB, for the same reason `PlayerLootStats` beside
             # it is one: it answers what magic find the drop roll should use, given
@@ -678,6 +678,10 @@ HOOKS = {
                 "Funereal Procession's coffin, which the map shows from the moment the floor begins, issue #3025",
             "UCataclysmFloorMap::SupplyWagonToMark":
                 "Supply Lines' wagon, which the player must come back to wherever they are, 2026-12-23",
+            "UCataclysmFloorMap::MarkedPreyToMark":
+                "the one enemy the empire tree's Marked Prey marks, 2027-01-01",
+            "UCataclysmFloorMap::TheRestToMark":
+                "the floor's last enemies once 80% are dead, the empire tree's Clean Sweep, 2027-01-01",
         },
         # The colours the map is drawn in, from their hex.
         "questions": {

@@ -11,6 +11,7 @@
 #include "Character/CataclysmDroppedEyeCharacter.h"
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmFloorSourceCharacter.h"
+#include "Character/CataclysmAbominationCharacter.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmVoidBodies.h"
@@ -138,7 +139,8 @@ namespace CataclysmWatcherTest
 				DungeonId = Dungeon->DungeonId;
 			}
 			if (!Test.TestTrue(TEXT("set-up: the dungeon was entered"), Made->EnterEmpireDungeon(DungeonId))
-				|| !Test.TestTrue(TEXT("set-up: its last floor"), bTheCataclysms || Made->GoToFloor(2)))
+				|| !Test.TestTrue(TEXT("set-up: its last floor, or a Horde's last wave"),
+								  bTheCataclysms || Made->GoToFloor(Made->ChooseTotalFloors())))
 			{
 				return;
 			}
@@ -873,8 +875,12 @@ CATACLYSM_WATCHER_TEST(FCataclysmWatcherOnFilledFloorsTest, "Cataclysm.Watcher.T
 			return false;
 		}
 		TestTrue(TEXT("CONTROL: a lair"), Lair.Mode->IsALair());
-		TestTrue(TEXT("**holds the Gatekeeper**"), Lair.Boss->GetClass() == ACataclysmGatekeeperCharacter::StaticClass());
-		TestTrue(TEXT("whoever sent it"), Lair.WouldBeTheGatekeeperEvenInTheVoid());
+		TestTrue(TEXT("**holds The Cursed Abomination**"), Lair.Boss->GetClass() == ACataclysmAbominationCharacter::StaticClass());
+		Lair.Mode->DungeonCataclysm = ECataclysmType::Void;
+		TestTrue(TEXT("and no Watcher, whoever sent it"),
+				 Lair.Mode->ClassAtRungHere(ACataclysmDungeonGameMode::ClassFor(ECataclysmDungeonCreature::Gatekeeper),
+											ACataclysmEnemyCharacter::FirstBossRarityStep)
+					 == ACataclysmAbominationCharacter::StaticClass());
 	}
 	{
 		const FAFilledBossFloor Arena(*this, ECataclysmType::Void, ECataclysmDungeonType::Cataclysm, ECataclysmDungeonSubType::None);

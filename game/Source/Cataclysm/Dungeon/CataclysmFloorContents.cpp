@@ -2,6 +2,7 @@
 
 #include "Dungeon/CataclysmFloorContents.h"
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmBladeEyes.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmReaperSoul.h"
 #include "AbilitySystem/CataclysmSkillModel.h"
@@ -15,6 +16,7 @@
 #include "AbilitySystem/CataclysmGroundLook.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmModelLook.h"
+#include "AbilitySystem/CataclysmVoidDaggerLook.h"
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
@@ -282,8 +284,12 @@ int32 UCataclysmFloorContents::ClearTheFloor(UWorld& World, bool bCarryFollowers
 	// stairs. THE VERY LAST, because a look may hang on a creature, a zone or anything else above, and goes when that is gone; asked before,
 	// it would close by itself for half a second on the new floor. 2026-12-23.
 	Destroyed += ACataclysmModelLook::EndWithTheFloor(World);
+	// AND WHAT THE VOID'S DAGGER SHOWS, which holds such looks and a coat on a body.
+	Destroyed += FCataclysmVoidDaggerLook::EndWithTheFloor(World);
 	// AND WAR'S PLANK SHIELDS AND IRON TIPS round a machine or a trap that is gone, for the same reason: they folded down and rose on the new floor.
 	Destroyed += ACataclysmSpearPiece::EndWithTheFloor(World);
+	// AND THE EYES ON A BLADE, which belong to no model of their own.
+	Destroyed += ACataclysmBladeEyes::EndWithTheFloor(World);
 
 	return Destroyed;
 }

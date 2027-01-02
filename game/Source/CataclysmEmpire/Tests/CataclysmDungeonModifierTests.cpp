@@ -1056,22 +1056,22 @@ bool FCataclysmEdictsAlreadyActiveTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEdictStrengthTest,
-	"Cataclysm.DungeonModifiers.AnEdictIsATenthStrongerAFloorAndHalfAgainWhileTheCoreStands",
+	"Cataclysm.DungeonModifiers.AnEdictIsAQuarterStrongerAFloorAndHalfAgainWhileTheCoreStands",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmEdictStrengthTest::RunTest(const FString& Parameters)
 {
 	using Rules = UCataclysmDungeonModifierRules;
 
-	TestEqual(TEXT("a tenth a floor, the owner's"), Rules::EdictStrongerPerFloor, 0.10f, 0.000001f);
+	TestEqual(TEXT("a quarter a floor"), Rules::EdictStrongerPerFloor, 0.25f, 0.000001f);
 	TestEqual(TEXT("half again while the Core stands"), Rules::EdictStrongerWhileTheCoreStands, 1.5f, 0.000001f);
 
 	TestEqual(TEXT("floor 1 is the base"), Rules::EdictStrengthOn(1, false), 1.0f, 0.0001f);
-	TestEqual(TEXT("floor 2 is a tenth stronger"), Rules::EdictStrengthOn(2, false), 1.1f, 0.0001f);
-	TestEqual(TEXT("floor 6 half again"), Rules::EdictStrengthOn(6, false), 1.5f, 0.0001f);
-	TestEqual(TEXT("floor 70, the deepest Quest dungeon's last, 7.9 times"), Rules::EdictStrengthOn(70, false), 7.9f,
+	TestEqual(TEXT("floor 2 is a quarter stronger"), Rules::EdictStrengthOn(2, false), 1.25f, 0.0001f);
+	TestEqual(TEXT("floor 3 half again"), Rules::EdictStrengthOn(3, false), 1.5f, 0.0001f);
+	TestEqual(TEXT("floor 15, the deepest Quest dungeon's last, 4.5 times"), Rules::EdictStrengthOn(15, false), 4.5f,
 			  0.0001f);
-	TestEqual(TEXT("floor 70 with its Core standing, half again"), Rules::EdictStrengthOn(70, true), 11.85f, 0.001f);
+	TestEqual(TEXT("floor 15 with its Core standing, half again"), Rules::EdictStrengthOn(15, true), 6.75f, 0.001f);
 	TestEqual(TEXT("floor 1 with a Core standing on it"), Rules::EdictStrengthOn(1, true), 1.5f, 0.0001f);
 	TestEqual(TEXT("a floor below 1 is read as floor 1"), Rules::EdictStrengthOn(0, false), 1.0f, 0.0001f);
 

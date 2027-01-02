@@ -20,7 +20,6 @@
 #include "Character/CataclysmCryptSkeletonCharacter.h"
 #include "Character/CataclysmDiverCharacter.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
-#include "Character/CataclysmGraveGatekeeperCharacter.h"
 #include "Character/CataclysmGraveRisenCharacter.h"
 #include "Character/CataclysmGunnerCharacter.h"
 #include "Character/CataclysmHellhoundBodies.h"
@@ -52,7 +51,8 @@
  * feet ran 2.07 times too fast over the floor.
  *
  * The Brute and the Corrupted Stalker, whose legs an animation Blueprint moves, have a test of their own below. NOT HERE: the Wraith,
- * which hovers; the Angler, which another change works on; and every creature that stands still.
+ * which hovers; the Angler, which another change works on; The Cursed Abomination, whose model grows and not the creature
+ * (CataclysmAbominationLairsTests.cpp); and every creature that stands still.
  */
 namespace CataclysmStepsFitTheSizeTest
 {
@@ -89,7 +89,6 @@ namespace CataclysmStepsFitTheSizeTest
 			{ACataclysmLegionaryCharacter::StaticClass(), ACataclysmLegionaryCharacter::MeasuredJogCmPerSecond},
 			{ACataclysmShieldbearerCharacter::StaticClass()},
 			{ACataclysmGatekeeperCharacter::StaticClass()},
-			{ACataclysmGraveGatekeeperCharacter::StaticClass()},
 			{ACataclysmPsykerCharacter::StaticClass()},
 			{ACataclysmPsykerBodyCharacter::StaticClass()},
 			{ACataclysmWarlordCharacter::StaticClass()},

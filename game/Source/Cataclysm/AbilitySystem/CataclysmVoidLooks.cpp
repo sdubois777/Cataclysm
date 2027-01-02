@@ -23,7 +23,8 @@ namespace CataclysmVoidLooksFile
 	bool IsOnAnEnemy(EMoment Moment)
 	{
 		return Moment == EMoment::Hit || Moment == EMoment::Wound || Moment == EMoment::Dragged || Moment == EMoment::Eaten
-			|| Moment == EMoment::Cursed || Moment == EMoment::Pinned || Moment == EMoment::HandedOn || Moment == EMoment::ThrownOut || Moment == EMoment::Mad;
+			|| Moment == EMoment::Cursed || Moment == EMoment::Pinned || Moment == EMoment::HandedOn || Moment == EMoment::ThrownOut || Moment == EMoment::Mad
+			|| Moment == EMoment::Phantom;
 	}
 
 	/** One that is shown, and since which frame. */
@@ -142,6 +143,7 @@ namespace CataclysmVoidLooksFile
 			{
 				Forms.AddUnique(Row.Form);
 				Forms.AddUnique(Row.AndForm);
+				Forms.AddUnique(Row.AlsoForm);
 			}
 		}
 		TArray<FString> Files = FCataclysmVoidForms::FilesOf(Forms);

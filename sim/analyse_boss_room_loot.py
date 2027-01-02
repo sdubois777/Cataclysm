@@ -67,6 +67,19 @@ TODAY = dict(SPAWN_WEIGHTS)
 BEFORE_3047 = {**{rarity: 0.0 for rarity in SPAWN_WEIGHTS}, **dict(scoring.DUNGEON_SCORE_MIX)}
 
 
+#: THE HOARD KEEPS ITS SIZE OF 2026-12-02. A kill pays a third more since 2027-01-01 to make up for the floors a campaign
+#: of short dungeons does not walk; the boss dungeon's arenas did not change, and what a boss is sure to drop stayed
+#: (docs/DECISIONS.md, 2027-01-01). So the floors are counted here at the pay before that third.
+def gear_of(enemy: str) -> float:
+    """Gear a kill of this rarity drops, without the third of 2027-01-01."""
+    return loot.expected_gear_drops(enemy) / loot.SHORT_DUNGEON_PAY
+
+
+def materials_of(enemy: str) -> float:
+    """Crafting materials a kill of this rarity drops, without the third of 2027-01-01."""
+    return loot.expected_material_drops(enemy) / loot.SHORT_DUNGEON_PAY
+
+
 def kills(spawn: dict[str, float], kill_share: float = 1.0) -> dict[str, float]:
     """Creatures killed over the whole dungeon, by enemy rarity."""
     return {rarity: CREATURES_PER_FLOOR * FLOORS * weight * kill_share for rarity, weight in spawn.items()}
@@ -78,7 +91,7 @@ def floor_gear(tier: int, spawn: dict[str, float], kill_share: float = 1.0) -> d
     for enemy, killed in kills(spawn, kill_share).items():
         if killed <= 0.0:
             continue
-        dropped = killed * loot.expected_gear_drops(enemy)
+        dropped = killed * gear_of(enemy)
         for rarity, share in loot.rarity_distribution(tier, loot.magic_find_from(enemy)).items():
             out[rarity] += dropped * share
     return out
@@ -86,7 +99,7 @@ def floor_gear(tier: int, spawn: dict[str, float], kill_share: float = 1.0) -> d
 
 def floor_materials(spawn: dict[str, float], kill_share: float = 1.0) -> float:
     """Crafting materials the floors drop."""
-    return sum(killed * loot.expected_material_drops(enemy)
+    return sum(killed * materials_of(enemy)
                for enemy, killed in kills(spawn, kill_share).items() if killed > 0.0)
 
 

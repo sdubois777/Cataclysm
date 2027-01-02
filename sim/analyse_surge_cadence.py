@@ -16,35 +16,24 @@ copy of the config for the length of one batch, exactly as
 `analyse_siege_dose.py` does, and the recommendation lives on the issue where
 the owner can rule on it.
 
-**`surge_count_max` SILENTLY CAPS THE COUNT AXIS AT 14, AND THIS FILE LIFTS IT.**
+**`surge_count_max` SILENTLY CAPS THE COUNT AXIS, AND THIS FILE LIFTS IT.**
 `Simulation.surge_count` applies `min(n, surge_count_max)` to the base count and
-not only to the escalation growth it reads as, and `surge_count_max` is 14
-(`MostDungeonsPerSurge` on the game side). So a knob of 20, 30 or 40 spawns
-exactly what a knob of 14 spawns:
+not only to the escalation growth it reads as. It is 42 since 2027-01-01
+(`MostDungeonsPerSurge` on the game side) and was 14 before, when a knob of 20,
+30 or 40 spawned exactly what a knob of 14 spawned:
 
     knob    4    5   10   14   20   30   40
     fires   4    5   10   14   14   14   14
 
-Measured by calling `surge_count()` directly; `test_analysis_scripts.py` holds
-that table. A sweep that did not lift the cap would print three identical rows
-and would never once measure the number in the owner's question.
-`base_config` therefore raises `surge_count_max` to the knob whenever the knob is
-higher, which is the only way the axis means what its label says.
+Measured by calling `surge_count()` directly. `base_config` therefore raises
+`surge_count_max` to the knob whenever the knob is higher, which is the only way
+the axis means what its label says; `test_analysis_scripts.py` holds both halves.
+The cap was 14 by the owner's ruling of 2026-09-06, "Leave it, document it",
+until every count of a surge was tripled.
 
-**THE OWNER RULED ON 2026-09-06: "Leave it, document it".** The cap stays at 14.
-So this is the documentation, and it is written here because this is the file a
-future sweeper of the surge count will open:
-
-    ASKING FOR MORE THAN 14 DUNGEONS A SURGE SILENTLY GIVES 14.
-    It does not warn, error, or print anything different. A sweep whose count
-    axis runs past 14 measures the same cell repeatedly and reports it as a
-    trend. This file lifts the cap so its own axis means something; NOTHING
-    ELSE DOES, and nothing that ships may exceed 14 without moving
-    `surge_count_max` here and `MostDungeonsPerSurge` in `CataclysmSurge.h`
-    together.
-
-The axis keeps one value above the cap -- 20, the number in the owner's question
--- so the grid can show what the ruling costs rather than merely asserting it.
+**AND NO SURGE BRINGS MORE THAN `surge_new_dungeons_most`, 30**, the same day.
+That limit is applied after the number of Cataclysms and is not lifted here, so
+both tables of section 2 hold it.
 
 THE OWNER'S FLOOR RANGES WERE NOT THE SHIPPED ONES when this was written, and the
 difference was not cosmetic. An earlier form of the question described three
@@ -58,7 +47,8 @@ city tiers, and only the middle one matched:
     (none)                  Pillar         40-60
 
 SINCE ISSUE #2749 (B9, 2026-11-19) THE OUTPOST ROW IS 5-10, so the first layer
-matches too. The measurements recorded on issue #1090 were taken on the 8-15
+matched too, UNTIL 2027-01-01: the rows are 3-5, 6-10, 11-15 and 15-20 since, by the
+owner's order, and none is the question's. The measurements recorded on issue #1090 were taken on the 8-15
 row; `section_1_walk_days` prints the shipped rows as they are when it runs.
 
 Whether the question proposes those ranges, misremembers the table, or counts
@@ -122,30 +112,13 @@ where the branch's own is 60, and **none of the branch's five depth nodes**.
 [#1399] repaired the preset, which now carries 60 flat days and +40 floors and
 really is the whole branch. So the two worlds here are:
 
-  * **Explorer whole** -- `TREE_EXPLORER_AS_DESIGNED` as it now ships. Its
-    dungeons are deep enough that sixty days no longer collapses them, so depth
-    still costs time.
-  * **Explorer speed** -- `TREE_EXPLORER_DAY_NODES_ONLY`, which `config.py` ships
-    since issue [#1420]: the same speed nodes with the depth nodes left unbought.
-    A real and cheap
-    build, whose dungeons all collapse to the one-day floor. **Every "Explorer
-    maxed" figure this project published before #1399 describes this one**, so
-    it is kept in the grid to make those figures comparable.
+  * **Explorer** -- `TREE_EXPLORER_AS_DESIGNED`, which since 2027-01-01 is the
+    branch's run time alone: 40% of a dungeon's floors off its walk.
 
-**THE FLOOR BONUS IS +40 AND NOT +50.** #1386's node table sums to +40 --
-20 + 10 + 20 + 0 - 10 -- while its prose said +50, and
-`sim/analyse_explorer_shape.py` measured #1383 at +50. That was raised on #1386
-and #1399 settled on +40, which is what the preset now carries and what this
-file measures. **A figure here and a figure on #1383 therefore differ by ten
-floors of investment** and are not interchangeable.
-
-**Neither world is the shape the branch is about to have.** [#1383] measured
-what shape the walk-time reduction should be, and the owner has ruled that the
-four unconditional nodes become a percentage of run time rather than a fixed
-subtraction. **The per-point numbers are not settled and nothing is
-implemented**, so nothing here measures it, and a cadence chosen on this grid
-will be read against a tree that is changing. When that shape lands, this grid
-has to be re-run.
+**THE SECOND EXPLORER WORLD, THE SPEED NODES WITHOUT THE DEPTH NODES, WENT THAT
+DAY**, because no node adds a floor any more and the two were the same build.
+Every figure recorded before it with an "Explorer speed" label was measured on
+that sub-build.
 
 **`surge_dungeon_count` IS STILL NOT THE NUMBER OF DUNGEONS A SURGE SPAWNS**,
 even with the cap lifted. `Simulation.trigger_surge` spawns
@@ -194,7 +167,7 @@ from types import SimpleNamespace
 from cataclysm_sim import policies
 from cataclysm_sim.config import (TREE_ARCHITECT_AS_DESIGNED,
                                   TREE_EXPLORER_AS_DESIGNED,
-                                  TREE_EXPLORER_DAY_NODES_ONLY, TREE_NONE,
+                                  TREE_NONE,
                                   CityTier, DungeonType, SurgeMode, TuningConfig)
 from cataclysm_sim.engine import Simulation, active_cataclysms_for
 from cataclysm_sim.patterns import DEFAULT as PATTERN_DEFAULT, PATTERNS
@@ -278,13 +251,10 @@ SHIPPED_OPENING = TuningConfig().surge_opening_count
 SHIPPED_COUNT_CAP = TuningConfig().surge_count_max
 
 #: The count axis. 5 is what the balance report and the design document's
-#: figures run at; the shipped size is `SHIPPED_COUNT`, read from the config (8
-#: since 2026-10-16); 10 brackets them; 14 is `surge_count_max` -- the most the
-#: shipped game will ever spawn, which the owner ruled on 2026-09-06 stays where
-#: it is. 20 is the number in the owner's question and is the one value here that
-#: CANNOT SHIP without moving that cap; it is measured so the grid shows what the
-#: ruling costs. See the module docstring. (4, which shipped until 2026-10-13,
-#: left the axis on issue #2396.)
+#: figures run at; the shipped size is `SHIPPED_COUNT`, read from the config (24
+#: since 2027-01-01, 8 before); 20 is the number in the owner's question of
+#: 2026-09-06. None is above `surge_count_max`, 42. (4, which shipped until
+#: 2026-10-13, left the axis on issue #2396.)
 COUNTS = _axis("CATACLYSM_SURGE_CADENCE_COUNTS",
                tuple(sorted({5, SHIPPED_COUNT, 10, 14, 20})), SMOKE,
                keep=(SHIPPED_COUNT, 20))
@@ -317,21 +287,8 @@ ACTIVE = 1
 #: the knob axis meaningless -- a knob of 40 there is 176 dungeons in one wave --
 #: and a no-tree player is already at the floor at every cell there, so it could
 #: say nothing about what the answer costs an uninvested player.
-#:
-#: **THE SUB-BUILD WORLD IS A SHIPPED PRESET AND IS NO LONGER DEFINED HERE.**
-#: `TREE_EXPLORER_DAY_NODES_ONLY` was `replace(TREE_EXPLORER_AS_DESIGNED, ...)`
-#: in this file until issue [#1420] moved it into `sim/cataclysm_sim/config.py`,
-#: where every one of its twelve fields is written out. `dataclasses.replace`
-#: carries across every field it is not told to change, so the copy silently
-#: gained a fifth day-removal node and +20 floors at difficulty tier 1 when
-#: issue [#1397] added those fields to the preset it copied -- and separately,
-#: `sim/analyse_board_empty_surge.py` could not measure this build at all,
-#: because using it would have meant copying a definition rather than importing
-#: one. Both problems were about where it lived; neither was about what it is
-#: worth, and no value moved when it moved.
 WORLDS = (
     ("no tree, tier 1", TREE_NONE, 1),
-    ("Explorer speed, t1", TREE_EXPLORER_DAY_NODES_ONLY, 1),
     ("no tree, tier 4", TREE_NONE, 4),
     ("Explorer whole, t4", TREE_EXPLORER_AS_DESIGNED, 4),
     ("Explorer whole, t1", TREE_EXPLORER_AS_DESIGNED, 1),
@@ -356,8 +313,8 @@ JOBS = int(os.environ.get("CATACLYSM_SURGE_CADENCE_JOBS", "1"))
 WORKER_CELL = os.environ.get("CATACLYSM_SURGE_CADENCE_CELL", "").strip()
 
 #: The layers an earlier form of the owner's question described, against the
-#: tiers this model ships. See the module docstring: the middle one matched, and
-#: the Outpost's matches too since issue #2749 made its row 5-10.
+#: tiers this model ships. See the module docstring: two matched until 2027-01-01,
+#: and none does since the owner's order of that day.
 OWNER_LAYERS = ((5, 10), (15, 25), (30, 50))
 
 CITY_TIERS = (CityTier.OUTPOST, CityTier.BULWARK,
@@ -369,8 +326,8 @@ def base_config(tier: int = 1, count: int | None = None,
     """The settings every row runs under. See the module docstring.
 
     THE `surge_count_max` LINE IS NOT HOUSEKEEPING. `Simulation.surge_count`
-    caps the base count at it, so without this line every knob above 14 is a
-    knob of 14 and the top half of the count axis measures nothing. It is raised
+    caps the base count at it, so without this line every knob above it is a
+    knob of that size. It is raised
     only when the knob asks for more, so the shipped cap still applies at every
     cell that does not exceed it.
 
@@ -422,8 +379,8 @@ def surge_count_for(tier: int, count: int, cap: int | None = None) -> int:
     """
     # THE OPENING SIZE IS THE KNOB TOO. Since 2026-10-16 `surge_count` reads
     # `surge_opening_count` at wave index 0, which is the index asked here, so
-    # without this line every knob would report the shipped opening wave of
-    # 12. This table is about the knob, and every figure it printed before
+    # without this line every knob would report the shipped opening wave.
+    # This table is about the knob, and every figure it printed before
     # that day was `surge_dungeon_count`'s, so the two are held equal.
     cfg = replace(base_config(tier=tier, count=count),
                   surge_opening_count=count)
@@ -612,36 +569,18 @@ def walk_day_table(tree) -> dict:
     cannot be reduced" -- so it is the one kind of dungeon an Explorer's
     reduction does not touch, at a spawn weight of 7 in 100.
 
-    **THE DEPTH AND THE DAYS ARE BOTH READ PER TIER**, through
-    `EmpireTree.floors_added` and `EmpireTree.days_removed`. Three nodes in
-    `docs/Empire_Development_Tree_Final.json` pay per active Cataclysm type, so
-    the plain fields behind those two accessors are each only half an answer,
-    and `tools/tests/test_the_tree_is_read_per_tier.py` fails on a production
-    file that reads either of them directly. Issue #1397.
+    The depth is the row's own: nothing adds a floor since 2027-01-01.
     """
     cfg = base_config(tree=tree)
     sim = Simulation(cfg, seed=0)
     out = {}
     for (dtype, tier), spec in cfg.DUNGEON_SPECS.items():
-        # THE TREE'S FLOOR DELTA IS PART OF THE DEPTH, and `_make_dungeon`
-        # applies it to the spec range before anything asks how long the walk
-        # is. A table that read the bare spec would understate the Explorer
-        # branch's real dungeons and would make the walk look shorter than the
-        # campaigns below actually ran. Issue [#1386].
-        #
-        # **THROUGH `floors_added` AND NOT OFF `floor_delta`.** Since issue
-        # #1397 that field is only the tier-INDEPENDENT half: the Explorer
-        # branch's `Infinite Depths` pays +2 floors per point per ACTIVE
-        # CATACLYSM TYPE, so the branch adds +40 floors at tier 1 and +180 at
-        # tier 8. Reading the bare field would put this table 20 floors short
-        # at the tier 4 this file runs at.
-        added = tree.floors_added(cfg.active_cataclysm_count())
-        lo, hi = (max(1, int(round(f + added))) for f in spec.floors)
+        lo, hi = spec.floors
         out[(dtype, tier)] = {
             "floors": (lo, hi),
             "walk": (sim.run_days_for(lo), sim.run_days_for(hi)),
-            "cow": (sim._walk_days(lo, "Cow Level"),
-                    sim._walk_days(hi, "Cow Level")),
+            "cow": (sim._walk_days(lo, "Cow Level", 0),
+                    sim._walk_days(hi, "Cow Level", 0)),
         }
     return out
 
@@ -670,20 +609,10 @@ def section_1_walk_days() -> dict:
     print("  the model and the game implement. Which set is wanted is a design "
           "question.")
 
-    # AT THIS FILE'S OWN TIER, WHICH IS NOT 1. `Sovereign's Haste` pays per
-    # active Cataclysm type, so "flat days removed" is a per-tier figure since
-    # issue #1397, and a label without the tier is wrong at seven tiers out of
-    # eight. Read off `base_config` rather than written down, so it follows the
-    # tier this file runs at if that ever moves.
-    active = base_config().active_cataclysm_count()
-
     tables = {}
-    for tree in (TREE_NONE, TREE_EXPLORER_AS_DESIGNED,
-                 TREE_EXPLORER_DAY_NODES_ONLY):
+    for tree in (TREE_NONE, TREE_EXPLORER_AS_DESIGNED):
         tables[tree.name] = walk_day_table(tree)
-        print(f"\n  {tree.name}  (flat days removed at {active} active "
-              f"Cataclysm types: {tree.days_removed(active):g}, walk "
-              f"multiplier x{tree.run_days_mult:.4f})")
+        print(f"\n  {tree.name}  (run time removed: {tree.run_time_removed:.0%})")
         print(f"    {'kind':<12}{'tier':<11}{'floors':>10}{'walk days':>12}"
               f"{'as a Cow Level':>17}")
         for (dtype, tier), cell in sorted(
@@ -693,7 +622,7 @@ def section_1_walk_days() -> dict:
             wl, wh = cell["walk"]
             cl, ch = cell["cow"]
             print(f"    {dtype.value:<12}{tier.value:<11}{f'{lo}-{hi}':>10}"
-                  f"{f'{wl}-{wh}':>12}{f'{cl}-{ch}':>17}")
+                  f"{f'{wl:g}-{wh:g}':>12}{f'{cl:g}-{ch:g}':>17}")
     return tables
 
 
@@ -707,8 +636,7 @@ def realised_size_table(seeds: int = 400) -> dict:
     TWO NUMBERS PER CELL AND THE DIFFERENCE BETWEEN THEM IS THE POINT.
     `uncapped` is what the knob would spawn if `surge_count_max` did not exist;
     `shipped_cap` is what it spawns under the cap this repository ships. They
-    part company above a knob of 14, and a sweep that only printed the first
-    would be describing a game nobody can play. `lifted` is what this file
+    part company above that cap. Both hold `surge_new_dungeons_most`. `lifted` is what this file
     actually measures, which is the first, because `base_config` raises the cap.
 
     `Simulation.trigger_surge` spawns `round(surge_count() * volume)`, and
@@ -726,9 +654,11 @@ def realised_size_table(seeds: int = 400) -> dict:
         volume = statistics.fmean(volumes)
         capped, lifted = {}, {}
         for c in COUNTS:
-            capped[c] = round(surge_count_for(tier, c, SHIPPED_COUNT_CAP)
-                              * volume)
-            lifted[c] = round(surge_count_for(tier, c) * volume)
+            capped[c] = min(cfg.surge_new_dungeons_most,
+                            round(surge_count_for(tier, c, SHIPPED_COUNT_CAP)
+                                  * volume))
+            lifted[c] = min(cfg.surge_new_dungeons_most,
+                            round(surge_count_for(tier, c) * volume))
         out[tier] = {"volume": volume, "shipped_cap": capped, "lifted": lifted}
     return out
 
@@ -1027,11 +957,6 @@ def section_5_noise_floor(measured: dict[str, dict]) -> dict:
 def settings_lines() -> list[str]:
     cfg = base_config()
 
-    #: THE TIER THIS FILE RUNS AT, as a number of active Cataclysm types. Two
-    #: of the figures below vary with it since issue #1397, so quoting either
-    #: without it says nothing.
-    ACTIVE = cfg.active_cataclysm_count()
-
     return [
         "  policy                          triage",
         f"  surge mode                      {cfg.surge_mode.value}",
@@ -1041,24 +966,8 @@ def settings_lines() -> list[str]:
         f"  days per craft                  {cfg.craft_days}",
         f"  tier width gained per craft     {cfg.craft_power_gain_frac:.2f}",
         f"  lethality mode                  {cfg.lethality_mode.value}",
-        # THE WHOLE BRANCH IS A PER-TIER FIGURE SINCE ISSUE #1397 and this
-        # file measures at tiers 1 and 4, so both are stated. Quoting one
-        # would describe half the grid.
-        f"  Explorer whole branch           days removed="
-        f"{TREE_EXPLORER_AS_DESIGNED.days_removed(1):g} at tier 1 and "
-        f"{TREE_EXPLORER_AS_DESIGNED.days_removed(4):g} at tier 4, walk "
-        f"x{TREE_EXPLORER_AS_DESIGNED.run_days_mult:.4f}, floors "
-        f"{TREE_EXPLORER_AS_DESIGNED.floors_added(1):+g} and "
-        f"{TREE_EXPLORER_AS_DESIGNED.floors_added(4):+g} -- what config.py "
-        "ships since #1399, per tier since #1397, a multiplier since #1383",
-        # THE SUB-BUILD IS THE SAME AT EVERY TIER, deliberately: it holds none
-        # of the branch's per-active-type nodes, which is what makes it
-        # comparable between the tier 1 and tier 4 worlds.
-        f"  Explorer day nodes only         days removed="
-        f"{TREE_EXPLORER_DAY_NODES_ONLY.days_removed(ACTIVE):g}, walk "
-        f"x{TREE_EXPLORER_DAY_NODES_ONLY.run_days_mult:.4f}, floors "
-        f"{TREE_EXPLORER_DAY_NODES_ONLY.floors_added(ACTIVE):+g} at every "
-        "tier -- the 56-point sub-build, issue #1386",
+        f"  Explorer branch                 run time removed "
+        f"{TREE_EXPLORER_AS_DESIGNED.run_time_removed:.0%}",
         f"  surge_count_max                 raised to the knob (ships at "
         f"{SHIPPED_COUNT_CAP})",
         f"  campaigns per block             {TRIALS}",
@@ -1117,36 +1026,18 @@ def main() -> None:
     print("WHAT THE RUN SAYS")
     print("=" * 118)
 
-    speed = walk[TREE_EXPLORER_DAY_NODES_ONLY.name]
-    whole = walk[TREE_EXPLORER_AS_DESIGNED.name]
-    speed_basics = [speed[(DungeonType.BASIC, t)]["walk"] for t in CITY_TIERS]
-    whole_basics = [whole[(DungeonType.BASIC, t)]["walk"] for t in CITY_TIERS]
-    clamped = all(w == (1, 1) for w in speed_basics)
-    print("\n1. THE TWO INVESTED PLAYERS WALK A SURGE AT COMPLETELY DIFFERENT "
-          "SPEEDS.")
-    print("   THE SPEED SUB-BUILD, which config.py ships as "
-          "'Explorer maxed', walks every Basic")
-    print(f"   dungeon at every city tier in "
-          f"{'exactly 1 day' if clamped else 'the days above'}, from an "
-          "8-floor Outpost to a 60-floor Pillar.")
-    print("   Depth stops meaning time at all, so a bigger dungeon is not a "
-          "longer one -- it is")
-    print("   the same one day for more reward.")
-    print(f"   THE WHOLE BRANCH does not clamp: its Basic dungeons walk "
-          f"{whole_basics[0][0]}-{whole_basics[0][1]} days on an")
-    print(f"   Outpost and {whole_basics[2][0]}-{whole_basics[2][1]} on a "
-          "Sanctuary, because its fifty extra floors outrun the")
-    print("   sixty days it removes. Issue #1386: these are different players "
-          "and every figure")
-    print("   below says which one it describes.")
-    cow = speed[(DungeonType.BASIC, CityTier.OUTPOST)]["cow"]
-    print(f"   THE COW LEVEL IS THE EXCEPTION FOR BOTH, at 7 in 100: it walks "
-          f"{cow[0]}-{cow[1]} days on an Outpost")
-    print("   for the speed sub-build because its doubling cannot be reduced.")
-    deep = [(k, v) for k, v in speed.items() if v["walk"][1] > 1]
-    print(f"   NOT EVERYTHING CLAMPS EVEN FOR THE SUB-BUILD: {len(deep)} of "
-          f"{len(speed)} (kind, tier) pairs still")
-    print("   cost more than a day at their deepest -- the endgame dungeons.")
+    invested = walk[TREE_EXPLORER_AS_DESIGNED.name]
+    bare = walk[TREE_NONE.name]
+    print("\n1. WHAT AN INVESTED PLAYER'S WALKS COST, in days, for an ordinary "
+          "dungeon at each city tier:")
+    for tier in CITY_TIERS:
+        key = (DungeonType.BASIC, tier)
+        (a, b), (c, d) = bare[key]["walk"], invested[key]["walk"]
+        print(f"   {tier.value:<11} {a:g}-{b:g} without a tree, {c:g}-{d:g} "
+              "with the Explorer branch")
+    cow = invested[(DungeonType.BASIC, CityTier.OUTPOST)]["cow"]
+    print(f"   A COW LEVEL IS THE EXCEPTION: {cow[0]:g}-{cow[1]:g} days on an "
+          "Outpost, because its doubling cannot be reduced.")
 
     print("\n2. THE DIFFICULTY TIER IS ALREADY A DUNGEONS-PER-SURGE LEVER, AND "
           "A LARGER ONE.")

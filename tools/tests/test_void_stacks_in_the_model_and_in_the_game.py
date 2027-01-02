@@ -20,12 +20,8 @@ WHAT IS COMPARED, AND HOW EACH CHECK FAILS:
   ordinary row and every depth from below the row to above it. Fails when any
   of those numbers changes on either side, and
   `test_the_thirds_comparison_sees_a_changed_number` shows it does.
-  **THE MODEL IS ASKED WITH A MULTIPLIER OF ONE.** It reads the thirds of the
-  row's range times the sender's `floors_mult`, 1.25 for the Void; the game
-  rolls the Void's depths from the plain row, because no Cataclysm's depth
-  multiplier is ported (#53), and reads the thirds of that. Ruled by the
-  coordinating session on 2026-10-22. So the comparison is of the rule, asked
-  of a dungeon whose sender has no multiplier.
+  Until 2027-01-01 the model's sender had a depth multiplier and the game did
+  not, and the model was asked without it; neither has one since.
 - **The pull.** The game's `VoidTargetPullAtFull` and the cap in
   `TargetWeightForSender` against `patterns._void`, at every stack count from
   0 to 20. Fails when either side's size or cap moves, and
@@ -116,7 +112,7 @@ def python_code_of(function) -> str:
 # ---------------------------------------------------------------------------
 
 def the_games_thirds(source: str):
-    """`VoidStacksItAdds` read out of the source, as a function of the natural
+    """`VoidStacksItAdds` read out of the source, as a function of the
     floors and the row's two ends."""
     code = cpp_code_of(source, STACKS_FOR)
     where = "FCataclysmDungeon::VoidStacksItAdds"
@@ -125,12 +121,9 @@ def the_games_thirds(source: str):
         f"{where} no longer measures the row as most less least floors")
     guard = re.search(r"if \(Span <= 0\) \{ return (\d+); \}", code)
     assert guard, f"{where} no longer answers a single-depth row on its own"
-    assert "const int32 Natural = Floors - UpgradeFloors;" in code, (
-        f"{where} no longer reads the natural floors, Floors less UpgradeFloors, "
-        "so a city's floor upgrades would move the stacks")
     third = re.search(
-        r"const int32 Third = (\d+) \* \(Natural - Spec\.LeastFloors\) / Span;", code)
-    assert third, f"{where} no longer works the third out as N x (natural - least) / span"
+        r"const int32 Third = (\d+) \* \(Floors - Spec\.LeastFloors\) / Span;", code)
+    assert third, f"{where} no longer works the third out as N x (floors - least) / span"
     answer = re.search(r"return (\d+) \+ FMath::Clamp\(Third, (\d+), (\d+)\);", code)
     assert answer, f"{where} no longer answers base + clamp(third, low, high)"
 
@@ -138,24 +131,24 @@ def the_games_thirds(source: str):
     parts = int(third.group(1))
     base, low, high = (int(answer.group(i)) for i in (1, 2, 3))
 
-    def stacks(natural: int, least: int, most: int) -> int:
+    def stacks(depth: int, least: int, most: int) -> int:
         span = most - least
         if span <= 0:
             return single
         # C++ whole-number division cuts towards nought, as `int()` does.
-        return base + min(high, max(low, int(parts * (natural - least) / span)))
+        return base + min(high, max(low, int(parts * (depth - least) / span)))
 
     return stacks
 
 
-def the_models_thirds(natural: int, least: int, most: int, tier, dtype) -> int:
+def the_models_thirds(depth: int, least: int, most: int, tier, dtype) -> int:
     """`Simulation._void_stacks_for` for a dungeon whose sender has no depth
     multiplier, on a row of these two ends."""
     from cataclysm_sim.engine import Simulation
 
     owner = SimpleNamespace(
         cfg=SimpleNamespace(spec=lambda _t, _c: SimpleNamespace(floors=(least, most))))
-    dungeon = SimpleNamespace(dtype=dtype, city_tier=tier, natural_floors=natural,
+    dungeon = SimpleNamespace(dtype=dtype, city_tier=tier, floors=depth,
                               source="")
     return Simulation._void_stacks_for(owner, dungeon)
 
@@ -169,22 +162,13 @@ def disagreements(game) -> list[str]:
     # AND A ROW OF ONE DEPTH, which no table holds, for the guard.
     rows.append((CityTier.OUTPOST, 9, 9))
     for tier, least, most in rows:
-        for natural in range(least - 3, most + 4):
-            model = the_models_thirds(natural, least, most, tier, DungeonType.BASIC)
-            ours = game(natural, least, most)
+        for depth in range(least - 3, most + 4):
+            model = the_models_thirds(depth, least, most, tier, DungeonType.BASIC)
+            ours = game(depth, least, most)
             if model != ours:
-                found.append(f"{tier.name} {least}-{most} at {natural}: "
+                found.append(f"{tier.name} {least}-{most} at {depth}: "
                              f"model {model}, game {ours}")
     return found
-
-
-def test_the_model_is_asked_with_no_depth_multiplier() -> None:
-    """The sender `the_models_thirds` names, nobody, has a multiplier of one, so
-    the model reads the plain row as the game does."""
-    from cataclysm_sim.patterns import DEFAULT, PATTERNS
-
-    assert "" not in PATTERNS
-    assert DEFAULT.floors_mult == 1.0
 
 
 def test_the_games_thirds_are_the_models() -> None:
@@ -199,7 +183,7 @@ def test_the_thirds_comparison_sees_a_changed_number() -> None:
     """**THE CONTROL ON THE TEST ABOVE**: the same reading of a source whose
     thirds are halves disagrees with the model."""
     source = read(SURGE_CPP)
-    anchor = "const int32 Third = 3 * (Natural - Spec.LeastFloors) / Span;"
+    anchor = "const int32 Third = 3 * (Floors - Spec.LeastFloors) / Span;"
     assert source.count(anchor) == 1, "the control's anchor is gone"
     halves = source.replace(anchor, anchor.replace("3 *", "2 *"))
     assert disagreements(the_games_thirds(halves)), (

@@ -23,8 +23,6 @@ class Pattern:
     blurb: str
     # Relative number of dungeons this Cataclysm contributes to a wave.
     count_mult: float = 1.0
-    # Relative depth of the dungeons it spawns.
-    floors_mult: float = 1.0
     #: NO PATTERN LANDS BEHIND THE FRONT LINE, since 2026-11-19 (#2749). Every
     #: Cataclysm's wave draws from `Empire.exposed_cities`, as the game's
     #: `UCataclysmSurgeScheduler` does for every sender. Demonic alone had an
@@ -46,7 +44,7 @@ def _tier_weight(c: City) -> float:
 
 # --- Death ------------------------------------------------------------------
 # "Cursed Abominations spawn as cities fall, growing stronger with each loss."
-# A swarm: many shallow dungeons smeared across the whole rim, which then pours
+# A swarm: many dungeons smeared across the whole rim, which then pours
 # through any hole the moment one opens.
 def _death(e: Empire, c: City) -> float:
     w = 6.0 if c.ring == 3 else 1.0
@@ -100,7 +98,7 @@ def _famine(e: Empire, c: City) -> float:
 
 # --- Celestial --------------------------------------------------------------
 # "Celestial gates open and angelic armies pour through." Few strikes, each one
-# a judgement -- deep and aimed at what matters.
+# a judgement, aimed at what matters.
 def _celestial(e: Empire, c: City) -> float:
     return {CityTier.OUTPOST: 1.0, CityTier.BULWARK: 3.0,
             CityTier.SANCTUARY: 5.0, CityTier.PILLAR: 0.0}[c.tier]
@@ -137,29 +135,29 @@ def _void(e: Empire, c: City) -> float:
 
 PATTERNS: dict[str, Pattern] = {
     "Death": Pattern(
-        "Death", "swarms the rim with shallow dungeons, then funnels into breaches",
-        count_mult=1.8, floors_mult=0.55, weight=_death),
+        "Death", "swarms the rim with many dungeons, then funnels into breaches",
+        count_mult=1.8, weight=_death),
     "Demonic": Pattern(
         "Demonic", "uniform pressure on the front line, weighted by tier; its Rifts are not modelled",
-        count_mult=0.9, floors_mult=1.0, weight=_demonic),
+        count_mult=0.9, weight=_demonic),
     "War": Pattern(
         "War", "attacks the strongest standing city rather than the weakest",
-        count_mult=1.0, floors_mult=1.15, weight=_war),
+        count_mult=1.0, weight=_war),
     "Pestilence": Pattern(
         "Pestilence", "spreads from whatever it has already damaged",
-        count_mult=1.3, floors_mult=0.8, weight=_pestilence),
+        count_mult=1.3, weight=_pestilence),
     "Famine": Pattern(
         "Famine", "targets population centres and starves the loot supply",
-        count_mult=0.9, floors_mult=1.1, weight=_famine),
+        count_mult=0.9, weight=_famine),
     "Celestial": Pattern(
         "Celestial", "few strikes, aimed deep at the inner rings",
-        count_mult=0.6, floors_mult=1.6, weight=_celestial),
+        count_mult=0.6, weight=_celestial),
     "Chaos": Pattern(
         "Chaos", "no pattern whatsoever",
-        count_mult=1.0, floors_mult=1.0, weight=_chaos),
+        count_mult=1.0, weight=_chaos),
     "Void": Pattern(
         "Void", "fixates on what it has already hurt; what it takes is erased",
-        count_mult=0.8, floors_mult=1.25, erases_cities=True, weight=_void),
+        count_mult=0.8, erases_cities=True, weight=_void),
 }
 
 DEFAULT = Pattern("Generic", "uniform pressure on the frontier", weight=lambda e, c: _tier_weight(c))

@@ -102,12 +102,11 @@ bool FCataclysmEmpireRunBeginTest::RunTest(const FString& Parameters)
 
 	TestEqual(TEXT("the first day is day 1"), First.Day, 1);
 	TestTrue(TEXT("and it surged"), First.bSurged);
-	// THE OPENING WAVE, `OpeningDungeonsPerSurge`: 12 since 2026-10-20, and
-	// 5 until then, when the first wave was the size of every other.
-	TestEqual(TEXT("bringing twelve dungeons"), First.Spawned.Num(), 12);
-	TestEqual(TEXT("which are now standing"), Run->DungeonCount(), 12);
-	TestEqual(TEXT("and the clock is counting all twelve down"),
-			  Run->Clock->Timers.Num(), 12);
+	// THE OPENING WAVE, `OpeningDungeonsPerSurge`: 24 since 2027-01-01.
+	TestEqual(TEXT("bringing twenty-four dungeons"), First.Spawned.Num(), 24);
+	TestEqual(TEXT("which are now standing"), Run->DungeonCount(), 24);
+	TestEqual(TEXT("and the clock is counting all twenty-four down"),
+			  Run->Clock->Timers.Num(), 24);
 
 	// AND THEY ALL LANDED ON THE FRONTIER, which on day 1 is the twelve rim
 	// Outposts.
@@ -252,10 +251,10 @@ bool FCataclysmEmpireRunOpeningSurgeTest::RunTest(const FString& Parameters)
 	// ON DAY 0, WITH THE CLOCK NOT MOVED.
 	TestEqual(TEXT("the opening surge is reported on day 0"), Opening.Day, 0);
 	TestTrue(TEXT("and it surged"), Opening.bSurged);
-	TestEqual(TEXT("bringing the opening wave's twelve"), Opening.Spawned.Num(),
+	TestEqual(TEXT("bringing the opening wave's twenty-four"), Opening.Spawned.Num(),
 			  UCataclysmSurgeScheduler::OpeningDungeonsPerSurge);
-	TestEqual(TEXT("which stand on the map"), OnDayZero->DungeonCount(), 12);
-	TestEqual(TEXT("with a timer each"), OnDayZero->Clock->Timers.Num(), 12);
+	TestEqual(TEXT("which stand on the map"), OnDayZero->DungeonCount(), 24);
+	TestEqual(TEXT("with a timer each"), OnDayZero->Clock->Timers.Num(), 24);
 	TestEqual(TEXT("and the run is still on day 0"), OnDayZero->Day(), 0);
 	TestEqual(TEXT("one surge has fired"), OnDayZero->Surges->SurgesFired, 1);
 	TestEqual(TEXT("recorded on day 0"), OnDayZero->Surges->LastSurgeDay, 0);
@@ -264,7 +263,7 @@ bool FCataclysmEmpireRunOpeningSurgeTest::RunTest(const FString& Parameters)
 
 	// CONTROL: the run whose wave lands on day 1, as the model's does.
 	TestTrue(TEXT("CONTROL: the day-1 run surged on day 1"), DayOne.bSurged);
-	TestEqual(TEXT("CONTROL: with twelve"), DayOne.Spawned.Num(), 12);
+	TestEqual(TEXT("CONTROL: with twenty-four"), DayOne.Spawned.Num(), 24);
 	TestEqual(TEXT("CONTROL: and its next is due on day 91"), OnDayOne->Surges->NextSurgeDay,
 			  1.0f + UCataclysmSurgeScheduler::IntervalDays, 0.001f);
 
@@ -298,14 +297,14 @@ bool FCataclysmEmpireRunOpeningSurgeTest::RunTest(const FString& Parameters)
 	const FCataclysmDayReport Again = OnDayZero->FireOpeningSurge();
 	TestFalse(TEXT("a second call does not surge"), Again.bSurged);
 	TestEqual(TEXT("and lands nothing"), Again.Spawned.Num(), 0);
-	TestEqual(TEXT("so twelve still stand"), OnDayZero->DungeonCount(), 12);
+	TestEqual(TEXT("so twenty-four still stand"), OnDayZero->DungeonCount(), 24);
 	TestEqual(TEXT("and one surge has fired"), OnDayZero->Surges->SurgesFired, 1);
 
 	// DAY 1: NO SECOND OPENING WAVE FROM THE CLOCK, and the two runs agree.
 	const FCataclysmDayReport AfterTheOpening = OnDayZero->AdvanceDay();
 	TestEqual(TEXT("the first day advanced is day 1"), AfterTheOpening.Day, 1);
 	TestFalse(TEXT("and does not surge again"), AfterTheOpening.bSurged);
-	TestEqual(TEXT("so twelve stand on day 1"), OnDayZero->DungeonCount(), 12);
+	TestEqual(TEXT("so twenty-four stand on day 1"), OnDayZero->DungeonCount(), 24);
 	for (const FCataclysmDungeon& Early : OnDayZero->Dungeons)
 	{
 		TestEqual(FString::Printf(TEXT("dungeon %d's timer on day 1 is the day-1 run's"), Early.DungeonId),
@@ -329,12 +328,12 @@ bool FCataclysmEmpireRunOpeningSurgeTest::RunTest(const FString& Parameters)
 	UCataclysmEmpireRun* NotBegun = NewObject<UCataclysmEmpireRun>();
 	TestFalse(TEXT("and a run never begun fires nothing"), NotBegun->FireOpeningSurge().bSurged);
 
-	// HERETIC OPENS WITH trunc(12 x 1.25) = 15, AND ALL OF THEM LAND.
+	// HERETIC OPENS WITH trunc(24 x 1.25) = 30, WHICH IS ALSO THE MOST ONE SURGE BRINGS, AND ALL OF THEM LAND.
 	UCataclysmEmpireRun* Heretic = MakeRun(/* Seed */ 7, ECataclysmSurgeMode::Accelerating, /* Heretic */ 2);
 	const int32 HereticDue = Heretic->Surges->DungeonsInNextSurge();
 	const FCataclysmDayReport HereticOpening = Heretic->FireOpeningSurge();
-	TestEqual(TEXT("a Heretic run's opening wave is fifteen"), HereticDue, 15);
-	TestEqual(TEXT("and all fifteen land on day 0"), HereticOpening.Spawned.Num(), 15);
+	TestEqual(TEXT("a Heretic run's opening wave is thirty"), HereticDue, 30);
+	TestEqual(TEXT("and all thirty land on day 0"), HereticOpening.Spawned.Num(), 30);
 	return true;
 }
 
@@ -948,10 +947,24 @@ bool FCataclysmEmpireRunSeedTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the two empires look identical"),
 			  Again->Map->Render(), First->Map->Render());
 
+	// EVERY DUNGEON THAT STANDS, BY KIND, SUB-TYPE, FLOORS, CITY AND THE DAY IT CAME, since 2027-01-01: with 24 dungeons a
+	// surge and nobody clearing one, every city but the Pillar has fallen after three hundred days for either seed, so
+	// the map's picture is the same for both seeds and only what stands on it tells them apart.
+	const auto StandingOn = [](const UCataclysmEmpireRun& Run)
+	{
+		FString Text;
+		for (const FCataclysmDungeon& Each : Run.Dungeons)
+		{
+			Text += FString::Printf(TEXT("%d/%d, %d floors on %d since %d; "), static_cast<int32>(Each.Type),
+									static_cast<int32>(Each.SubType), Each.Floors, Each.CityId, Each.SpawnedDay);
+		}
+		return Text;
+	};
+	TestEqual(TEXT("with the same dungeons on them"), StandingOn(*Again), StandingOn(*First));
+
 	// A DIFFERENT SEED IS A DIFFERENT RUN. Without this the checks above would
 	// pass on a run that ignored its seed entirely.
-	TestNotEqual(TEXT("a different seed gives a different empire"),
-				 Other->Map->Render(), First->Map->Render());
+	TestNotEqual(TEXT("a different seed gives a different empire"), StandingOn(*Other), StandingOn(*First));
 
 	return true;
 }
@@ -1020,8 +1033,8 @@ bool FCataclysmEmpireRunClearTest::RunTest(const FString& Parameters)
 
 	const FCataclysmDayReport First = Run->AdvanceDay();
 
-	// THE OPENING WAVE OF 12, since 2026-10-20; 5 until then.
-	if (!TestEqual(TEXT("twelve dungeons are standing"), Run->DungeonCount(), 12))
+	// THE OPENING WAVE.
+	if (!TestEqual(TEXT("twenty-four dungeons are standing"), Run->DungeonCount(), 24))
 	{
 		return false;
 	}
@@ -1050,9 +1063,9 @@ bool FCataclysmEmpireRunClearTest::RunTest(const FString& Parameters)
 	TestNull(TEXT("it is off the map"), Run->FindDungeon(DungeonId));
 	TestEqual(TEXT("and off the clock"),
 			  Run->Clock->DaysUntilResolveFor(DungeonId), -1.0f);
-	TestEqual(TEXT("eleven are left"), Run->DungeonCount(), 11);
-	TestEqual(TEXT("and the clock is counting eleven down"),
-			  Run->Clock->Timers.Num(), 11);
+	TestEqual(TEXT("twenty-three are left"), Run->DungeonCount(), 23);
+	TestEqual(TEXT("and the clock is counting twenty-three down"),
+			  Run->Clock->Timers.Num(), 23);
 
 	// AND THE RUN COUNTED IT. Which of the two other counters moved depends on
 	// what a surge rolled, so the kind is read off the dungeon rather than
@@ -2086,8 +2099,8 @@ bool FCataclysmEmpireRunFallenCityTest::RunTest(const FString& Parameters)
 			TestEqual(TEXT("it is a Fallen City"), Left->Type,
 					  ECataclysmDungeonType::FallenCity);
 
-			// AS DEEP AS THE SIEGE THAT TOOK THE CITY, OR THE TIER'S MINIMUM.
-			// The design's rule, and the minimum is the spec's shallow end.
+			// AS DEEP AS WHAT THE CITY ABSORBED, WITHIN ITS TIER'S FEWEST AND
+			// MOST FLOORS.
 			const FCataclysmDungeonSpec Spec =
 				UCataclysmSurgeScheduler::SpecFor(
 					ECataclysmDungeonType::FallenCity, City->Tier);
@@ -2095,11 +2108,11 @@ bool FCataclysmEmpireRunFallenCityTest::RunTest(const FString& Parameters)
 			if (bCountsReadable)
 			{
 				++CountsChecked;
+				const int32 Deep = FMath::Clamp(WasCarrying, Spec.LeastFloors, Spec.MostFloors);
 				TestEqual(FString::Printf(
 					TEXT("%s fell carrying %d, so its dungeon is %d deep"),
-					*City->Name, WasCarrying,
-					FMath::Max(WasCarrying, Spec.LeastFloors)),
-					Left->Floors, FMath::Max(WasCarrying, Spec.LeastFloors));
+					*City->Name, WasCarrying, Deep),
+					Left->Floors, Deep);
 			}
 
 			// ONE BOSS PER DUNGEON THAT WAS STANDING AND WAS ABSORBED. The
@@ -2115,8 +2128,8 @@ bool FCataclysmEmpireRunFallenCityTest::RunTest(const FString& Parameters)
 											 "fall, %d arrived that day and were absorbed; %d bosses"),
 										Report.Day, *City->Name, StoodBefore, HitAndLeft,
 										Report.Fallen.Num() == 1 ? ArrivedAndAbsorbed : 0, Left->Bosses));
-				TestEqual(TEXT("and one boss per dungeon that was standing and was absorbed, and at least one"),
-						  Left->Bosses, FMath::Max(1, WasCarrying));
+				TestEqual(TEXT("and one boss per dungeon that was standing and was absorbed, at least one and at most five"),
+						  Left->Bosses, FMath::Clamp(WasCarrying, 1, UCataclysmSurgeScheduler::MostFallenCityBosses));
 			}
 
 			// AND IT TAKES NOTHING MORE FROM THE CITY, EVER.
@@ -3770,7 +3783,7 @@ namespace CataclysmEmpireRunTest
 	 * city falls in one day -- and the clock's next surge 90 days off.
 	 *
 	 * THE BOARD IT LEAVES IS EMPTY AND THE LAST SURGE WAS DAY 1, so a run left
-	 * with no ORDINARY dungeon standing is sent a wave of 12 at the end of the
+	 * with no ORDINARY dungeon standing is sent a wave of 30 at the end of the
 	 * next day it advances: since issue #2865 (the owner's rulings of 2026-11-23
 	 * and 2026-11-24) a Quest dungeon, a Fallen City and a Cataclysm dungeon do
 	 * not count and no least interval holds it back. From issue #1414 until then
@@ -3810,7 +3823,10 @@ namespace CataclysmEmpireRunTest
 					 *Run.Map->Find(Run.Map->PillarId), 10000.0f);
 	}
 
-	/** Puts a dungeon on a city with a timer, exactly as a surge would. */
+	/**
+	 * Puts a dungeon on a city with a timer, exactly as a surge would, `bShortDepth` included, so that a death in it does
+	 * not cut it. Its twenty floors are five times an Outpost's usual four, and so is what it hits with.
+	 */
 	void PlaceDungeon(UCataclysmEmpireRun& Run, int32 DungeonId,
 					  ECataclysmDungeonType Type,
 					  ECataclysmDungeonSubType SubType,
@@ -3823,6 +3839,7 @@ namespace CataclysmEmpireRunTest
 		Dungeon.CityId = City.CityId;
 		Dungeon.CityTier = City.Tier;
 		Dungeon.Floors = 20;
+		Dungeon.bShortDepth = true;
 		Dungeon.ResolveDays = ResolveDays;
 		Dungeon.SpawnedDay = Run.Day();
 
@@ -4251,7 +4268,8 @@ bool FCataclysmEmpireRunDeathResolvesTest::RunTest(const FString& Parameters)
 
 	PlaceDungeon(*Run, DiedIn, ECataclysmDungeonType::Basic,
 				 ECataclysmDungeonSubType::None, *Run->Map->Find(CityId), FullTimer);
-	GiveDamageAndDaysLeft(*Run, DiedIn, 100.0f, 40.0f, DaysLeft);
+	// 50 POINTS BEFORE SCALING, so 250 of the Outpost's 1,000: a hit it can pay twice.
+	GiveDamageAndDaysLeft(*Run, DiedIn, 50.0f, 20.0f, DaysLeft);
 
 	// THE PLAYER IS INSIDE IT, which is what the game mode tells the clock.
 	Run->Clock->EnterDungeon(DiedIn);
@@ -4640,15 +4658,15 @@ bool FCataclysmEmpireRunDeathFellsTheCityTest::RunTest(const FString& Parameters
 
 	// ASKED BEFORE THE FALL, because the fall's own surge moves the counts. This death is on day 1, the day of the
 	// opening wave, and since the owner's ruling of 2026-11-24 on issue #2865, verbatim "surges from cities falling should happen regardless",
-	// its fall fires a surge all the same: the run's second, four dungeons since issue #3018 (2026-12-03), where the
-	// clock's second wave would be eight. From issue #2380 until 2026-11-24 a fall's surge waited 25 days on the last,
+	// its fall fires a surge all the same: the run's second, twelve dungeons, where the
+	// clock's second wave would be twenty-four. From issue #2380 until 2026-11-24 a fall's surge waited 25 days on the last,
 	// none was due here, and this test asserted that none came.
 	const int32 SurgesBefore = Run->Surges->SurgesFired;
 	const int32 WaveDue = Run->Surges->DungeonsInNextSurge(/* bFromEmptyBoard */ false, /* bFromCityFall */ true);
 	TestTrue(TEXT("set-up: a fall's surge is due on day 1, the day of the opening wave"),
 			 Run->Surges->IsDueOnCityFall(Run->Day()));
-	TestEqual(TEXT("set-up: and a fall's wave would be four"), WaveDue, 4);
-	TestEqual(TEXT("CONTROL: where the clock's second wave would be eight"), Run->Surges->DungeonsInNextSurge(), 8);
+	TestEqual(TEXT("set-up: and a fall's wave would be twelve"), WaveDue, 12);
+	TestEqual(TEXT("CONTROL: where the clock's second wave would be twenty-four"), Run->Surges->DungeonsInNextSurge(), 24);
 	const FCataclysmDayReport Report = Run->ResolveDungeonOnDeath(DiedIn);
 
 	// THE CITY FELL TO THE RESOLVE.
@@ -4785,15 +4803,15 @@ namespace CataclysmEmpireRunTest
  * standing. CONTROL: one ordinary dungeon standing answers no on the same days. Until then each of those days answered
  * no until 25 days after the last surge.
  *
- * AND ITS WAVE IS FOUR LARGER, the ruling of 2026-11-24, "Flat +4, no stacking": `DungeonsInNextSurge(true)` adds
+ * AND ITS WAVE IS LARGER, the ruling of 2026-11-24, no stacking: `DungeonsInNextSurge(true)` adds
  * `ExtraDungeonsOnEmptyBoard` before the cap and the lethality multiplier (the coordinating session's judgement that
- * day). The opening wave's 12 + 4 is held at the cap of 14; a later wave is 8 + 4 = 12; Heretic's is (8 + 4) x 1.25 =
- * 15. CONTROL: each from the clock, 12, 8 and 10.
+ * day). Since 2027-01-01 it is twelve, and every such surge is held at the 30 that is the most one brings. CONTROL: each
+ * from the clock.
  *
  * NO ACTOR AND NO WORLD. Every figure is a day number or a count written by hand.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireRunEmptyBoardIsDueTest,
-	"Cataclysm.EmpireRun.TheSchedulerAnswersAnEmptyBoardWithNoLeastIntervalAndFourMoreDungeons",
+	"Cataclysm.EmpireRun.TheSchedulerAnswersAnEmptyBoardWithNoLeastIntervalAndThirtyDungeons",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmEmpireRunEmptyBoardIsDueTest::RunTest(const FString& Parameters)
@@ -4804,9 +4822,9 @@ bool FCataclysmEmpireRunEmptyBoardIsDueTest::RunTest(const FString& Parameters)
 			 Scheduler->IsDueOnEmptyBoard(1, 0));
 	TestFalse(TEXT("CONTROL: day 1 with one ordinary dungeon standing is not"),
 			  Scheduler->IsDueOnEmptyBoard(1, 1));
-	TestEqual(TEXT("the opening wave from an empty board: 12 + 4, held at the cap of 14"),
-			  Scheduler->DungeonsInNextSurge(/* bFromEmptyBoard */ true), 14);
-	TestEqual(TEXT("CONTROL: the opening wave from the clock: 12"), Scheduler->DungeonsInNextSurge(), 12);
+	TestEqual(TEXT("the opening wave from an empty board: 24 + 12, held at the limit of 30"),
+			  Scheduler->DungeonsInNextSurge(/* bFromEmptyBoard */ true), 30);
+	TestEqual(TEXT("CONTROL: the opening wave from the clock: 24"), Scheduler->DungeonsInNextSurge(), 24);
 
 	Scheduler->RecordSurge(100);
 
@@ -4816,16 +4834,16 @@ bool FCataclysmEmpireRunEmptyBoardIsDueTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("CONTROL: day 101 with one ordinary dungeon standing is not"),
 			  Scheduler->IsDueOnEmptyBoard(101, 1));
 	TestFalse(TEXT("day 1000 with three standing is not"), Scheduler->IsDueOnEmptyBoard(1000, 3));
-	TestEqual(TEXT("a later wave from an empty board: 8 + 4 = 12"),
-			  Scheduler->DungeonsInNextSurge(/* bFromEmptyBoard */ true), 12);
-	TestEqual(TEXT("CONTROL: a later wave from the clock: 8"), Scheduler->DungeonsInNextSurge(), 8);
+	TestEqual(TEXT("a later wave from an empty board: 24 + 12, held at 30"),
+			  Scheduler->DungeonsInNextSurge(/* bFromEmptyBoard */ true), 30);
+	TestEqual(TEXT("CONTROL: a later wave from the clock: 24"), Scheduler->DungeonsInNextSurge(), 24);
 
 	UCataclysmSurgeScheduler* Heretic = NewObject<UCataclysmSurgeScheduler>();
 	Heretic->LethalityRung = 2;
 	Heretic->RecordSurge(100);
-	TestEqual(TEXT("at Heretic, the multiplier after the four: (8 + 4) x 1.25 = 15"),
-			  Heretic->DungeonsInNextSurge(/* bFromEmptyBoard */ true), 15);
-	TestEqual(TEXT("CONTROL: at Heretic from the clock, 8 x 1.25 = 10"), Heretic->DungeonsInNextSurge(), 10);
+	TestEqual(TEXT("at Heretic too: (24 + 12) x 1.25 held at 30"),
+			  Heretic->DungeonsInNextSurge(/* bFromEmptyBoard */ true), 30);
+	TestEqual(TEXT("CONTROL: at Heretic from the clock, 24 x 1.25 = 30"), Heretic->DungeonsInNextSurge(), 30);
 
 	return true;
 }
@@ -4899,10 +4917,10 @@ bool FCataclysmEmpireRunEmptyBoardSurgeTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("day 31 surged on the emptied board"), After.bSurged);
 	TestTrue(TEXT("and the report says the empty board caused it"),
 			 After.bSurgedOnEmptyBoard);
-	// THE RUN'S SECOND WAVE, AT `SurgeIndex` 1, SO `DungeonsPerSurge` 8 AND FOUR MORE BECAUSE THE BOARD EMPTIED: the
-	// owner's "Flat +4, no stacking" of 2026-11-24, issue #2865. 8 until then. The board was empty, so all of it stands.
-	TestEqual(TEXT("the wave brought twelve dungeons, eight and four for the empty board"), After.Spawned.Num(), 12);
-	TestEqual(TEXT("twelve dungeons stand after it"), Cleared->DungeonCount(), 12);
+	// THE RUN'S SECOND WAVE, AT `SurgeIndex` 1, SO `DungeonsPerSurge` 24 AND TWELVE MORE BECAUSE THE BOARD EMPTIED,
+	// HELD AT THIRTY: the owner's "Flat +4, no stacking" of 2026-11-24, issue #2865, tripled on 2027-01-01. The board was empty, so all of it stands.
+	TestEqual(TEXT("the wave brought thirty dungeons, twenty-four and more for the empty board"), After.Spawned.Num(), 30);
+	TestEqual(TEXT("thirty dungeons stand after it"), Cleared->DungeonCount(), 30);
 	TestEqual(TEXT("the run counts one surge from an empty board"),
 			  Cleared->SurgesFromEmptyBoard, 1);
 	TestEqual(TEXT("and two surges in all"), Cleared->Surges->SurgesFired, 2);
@@ -4947,8 +4965,8 @@ bool FCataclysmEmpireRunEmptyBoardSurgeTest::RunTest(const FString& Parameters)
  * "The 25-day minimum gap (LeastIntervalDays) does not apply to a surge fired by an empty board."
  *
  * THE DAYS, BY HAND. The opening wave fires on day 1 and is taken off the same day (`MakeEmptyRun`), so the board is
- * empty from day 1 and the last surge is day 1. Day 2 is one day after it, and surges with the wave four larger: the
- * run's second, so 8 + 4 = 12. Until the ruling days 2 to 25 waited, and this test was named
+ * empty from day 1 and the last surge is day 1. Day 2 is one day after it, and surges with the larger wave: the
+ * run's second, 24 + 12 held at 30. Until the ruling days 2 to 25 waited, and this test was named
  * `ABoardEmptiedInsideTheLeastIntervalWaitsUntilItHasPassed`.
  *
  * CONTROL: a run from the same seed with one ordinary dungeon standing, with a timer that never runs out, brings
@@ -4980,7 +4998,7 @@ bool FCataclysmEmpireRunEmptyBoardWaitsTest::RunTest(const FString& Parameters)
 
 	TestEqual(TEXT("the next day is day 2"), Report.Day, 2);
 	TestTrue(TEXT("day 2, one day after the last surge, surges on the empty board"), Report.bSurgedOnEmptyBoard);
-	TestEqual(TEXT("bringing twelve dungeons, eight and four for the empty board"), Report.Spawned.Num(), 12);
+	TestEqual(TEXT("bringing thirty dungeons, twenty-four and more for the empty board"), Report.Spawned.Num(), 30);
 	TestEqual(TEXT("and the run counts one surge from an empty board"), Run->SurgesFromEmptyBoard, 1);
 	TestEqual(TEXT("the last surge is now day 2"), Run->Surges->LastSurgeDay, 2);
 
@@ -4999,10 +5017,10 @@ bool FCataclysmEmpireRunEmptyBoardWaitsTest::RunTest(const FString& Parameters)
  * THE RUN, BY HAND, static surges of 90 days, no least interval for an empty board since issue #2865 (2026-11-23):
  *
  *   day 1    the opening wave, from the clock. Taken off at once. Clock: 91.
- *   day 2    the empty board brings a wave of 8 + 4 = 12. Clock moves to 92. The player clears all of it.
+ *   day 2    the empty board brings a wave of 30. Clock moves to 92. The player clears all of it.
  *   day 3    the empty board again. Clock moves to 93. The player clears all of it and one ORDINARY dungeon that never
  *            runs out is put down.
- *   day 93   the clock's surge, 8 dungeons. Nothing came on days 4 to 92 because an ordinary dungeon stood. Clock moves
+ *   day 93   the clock's surge, 24 dungeons. Nothing came on days 4 to 92 because an ordinary dungeon stood. Clock moves
  *            to 183.
  *
  * UNTIL ISSUE #2865 the dungeon put down was a Quest dungeon, and the waves came on days 26 and 51. A Quest dungeon no
@@ -5029,7 +5047,7 @@ bool FCataclysmEmpireRunEmptyBoardClockTest::RunTest(const FString& Parameters)
 	const FCataclysmDayReport First = Run->AdvanceDay();
 	TestEqual(TEXT("the next day is day 2"), First.Day, 2);
 	TestTrue(TEXT("day 2 surges on the empty board"), First.bSurgedOnEmptyBoard);
-	TestEqual(TEXT("with twelve dungeons"), First.Spawned.Num(), 12);
+	TestEqual(TEXT("with thirty dungeons"), First.Spawned.Num(), 30);
 	TestEqual(TEXT("the clock's next surge moved from day 91 to day 92"), Run->Surges->NextSurgeDay, 92.0f, 0.001f);
 	TestEqual(TEXT("the escalation counter advanced to 2"), Run->Surges->SurgeIndex, 2);
 
@@ -5061,8 +5079,8 @@ bool FCataclysmEmpireRunEmptyBoardClockTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the next day is day 93"), Scheduled.Day, 93);
 	TestTrue(TEXT("day 93 surges, from the clock"), Scheduled.bSurged);
 	TestFalse(TEXT("and not from an empty board"), Scheduled.bSurgedOnEmptyBoard);
-	// THE RUN'S FOURTH WAVE, AT `SurgeIndex` 3 IN A STATIC RUN: the clock's 8, with nothing added.
-	TestEqual(TEXT("the clock's wave brought eight dungeons"), Scheduled.Spawned.Num(), 8);
+	// THE RUN'S FOURTH WAVE, AT `SurgeIndex` 3 IN A STATIC RUN: the clock's 24, with nothing added.
+	TestEqual(TEXT("the clock's wave brought twenty-four dungeons"), Scheduled.Spawned.Num(), 24);
 	TestEqual(TEXT("still two surges from an empty board"), Run->SurgesFromEmptyBoard, 2);
 	TestEqual(TEXT("four surges in all: days 1, 2, 3 and 93"), Run->Surges->SurgesFired, 4);
 	TestEqual(TEXT("and the clock's next surge is day 183"), Run->Surges->NextSurgeDay, 183.0f, 0.001f);
@@ -5079,7 +5097,7 @@ bool FCataclysmEmpireRunEmptyBoardClockTest::RunTest(const FString& Parameters)
  *
  * SIX RUNS FROM ONE SEED TO DAY 2. Five have one dungeon on the first Outpost with a timer that never runs out: an
  * ordinary one, which holds the board, and a Quest dungeon, a Fallen City, a Cataclysm dungeon and a bonus dungeon,
- * each of which leaves it empty, so day 2 surges with the empty board's 12. The sixth has nothing and is the control.
+ * each of which leaves it empty, so day 2 surges with the empty board's 30. The sixth has nothing and is the control.
  * Until the ruling every kind held the board and this test was named
  * `EveryKindOfDungeonKeepsTheBoardFromBeingEmpty`.
  */
@@ -5126,15 +5144,15 @@ bool FCataclysmEmpireRunEmptyBoardKindsTest::RunTest(const FString& Parameters)
 		{
 			TestTrue(FString::Printf(TEXT("**%s alone: the board counts as empty and day 2 surges**"), KindNames[Index]),
 					 Report.bSurgedOnEmptyBoard);
-			TestEqual(FString::Printf(TEXT("%s alone: the empty board's twelve dungeons"), KindNames[Index]),
-					  Report.Spawned.Num(), 12);
+			TestEqual(FString::Printf(TEXT("%s alone: the empty board's thirty dungeons"), KindNames[Index]),
+					  Report.Spawned.Num(), 30);
 		}
 	}
 
 	UCataclysmEmpireRun* Empty = MakeEmptyRun(1);
 	const FCataclysmDayReport Control = Empty->AdvanceDay();
 	TestTrue(TEXT("CONTROL: with nothing standing, day 2 surges on the empty board"), Control.bSurgedOnEmptyBoard);
-	TestEqual(TEXT("CONTROL: with twelve dungeons"), Control.Spawned.Num(), 12);
+	TestEqual(TEXT("CONTROL: with thirty dungeons"), Control.Spawned.Num(), 30);
 
 	return true;
 }
@@ -5245,9 +5263,8 @@ namespace CataclysmEmpireRunTest
 
 	/**
 	 * The lowest dungeon number these tests place by hand. A surge numbers its
-	 * dungeons upwards from nought and no run here lands more than a few dozen
-	 * -- the opening wave of 12 and a wave of 8 or two after it, since
-	 * 2026-10-20 -- so a dungeon numbered below this that is not a Dungeon
+	 * dungeons upwards from nought and no run here lands more than a hundred or
+	 * so -- the opening wave of 24 and two or three after it -- so a dungeon numbered below this that is not a Dungeon
 	 * City was rolled by a surge.
 	 */
 	const int32 FallSurgeFirstHandId = 9500;
@@ -5545,8 +5562,8 @@ bool FCataclysmEmpireRunFallSurgeIsDueTest::RunTest(const FString& Parameters)
  * was named `ACityFallingInsideTheLeastIntervalStillFallsAndBringsNoWave` and asserted that no wave came.
  *
  * THE RUN, BY HAND, from `FellTheFirstOutpostOn`: the last surge is day 1, an ordinary dungeon on the Pillar holds
- * the board, and the first Outpost falls on day 25, 24 days after it. The wave is the run's second, four dungeons (a
- * fall's wave since issue #3018, 2026-12-03; eight until then). It
+ * the board, and the first Outpost falls on day 25, 24 days after it. The wave is the run's second, twelve dungeons (a
+ * fall's wave, issue #3018). It
  * moves the clock's next surge from day 91 to day 115 and advances the escalation counter.
  *
  * CONTROL: THE SAME RUN TO THE SAME DAY WITH NO FALL. The feller is not given its last day, so nothing falls on day 25
@@ -5586,12 +5603,12 @@ bool FCataclysmEmpireRunFallSurgeInsideTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the last surge is now day 25"), Inside.LastSurgeDayAfter, 25);
 	TestEqual(TEXT("the clock's next surge moved from day 91 to day 115"),
 			  Inside.NextSurgeDayAfter, 115.0f, 0.001f);
-	// THE RUN'S SECOND WAVE, AT `SurgeIndex` 1: four, a fall's wave since issue #3018 (eight until 2026-12-03). It lands
+	// THE RUN'S SECOND WAVE, AT `SurgeIndex` 1: twelve, a fall's wave (issue #3018). It lands
 	// after the fall, so none of it on the fallen city.
-	TestEqual(TEXT("the wave brought four dungeons"), Inside.Report.SurgeDungeons, 4);
-	TestEqual(TEXT("five arrived on day 25, the wave and the Dungeon City"), Inside.Report.Spawned.Num(), 5);
-	TestEqual(TEXT("six stand after it, with the dungeon holding the board on the Pillar"),
-			  Inside.DungeonsStandingAfter, 6);
+	TestEqual(TEXT("the wave brought twelve dungeons"), Inside.Report.SurgeDungeons, 12);
+	TestEqual(TEXT("thirteen arrived on day 25, the wave and the Dungeon City"), Inside.Report.Spawned.Num(), 13);
+	TestEqual(TEXT("fourteen stand after it, with the dungeon holding the board on the Pillar"),
+			  Inside.DungeonsStandingAfter, 14);
 
 	// AND THE CITY STILL FELL, WITH EVERYTHING A FALL DOES.
 	TestTrue(TEXT("the city has fallen"), Inside.bCityFell);
@@ -5692,14 +5709,13 @@ bool FCataclysmEmpireRunFallSurgeAtIntervalTest::RunTest(const FString& Paramete
 			  AtTheInterval.LastSurgeDayAfter, 26);
 	TestEqual(TEXT("the clock's next surge moved from day 91 to day 116"),
 			  AtTheInterval.NextSurgeDayAfter, 116.0f, 0.001f);
-	// THE RUN'S SECOND WAVE, at `SurgeIndex` 1, and a fall's: 4 since issue
-	// #3018 (2026-12-03), the scheduled 8 from 2026-10-20 and 5 before that.
+	// THE RUN'S SECOND WAVE, at `SurgeIndex` 1, and a fall's, 12.
 	// The wave lands after the fall, so none of it lands on the fallen city and
 	// all of it stands beside the Dungeon City.
-	TestEqual(TEXT("five dungeons arrived on day 26, a wave of four and the Dungeon City"),
-			  AtTheInterval.Report.Spawned.Num(), 5);
-	TestEqual(TEXT("and six stand after it, with the dungeon holding the board on the Pillar"),
-			  AtTheInterval.DungeonsStandingAfter, 6);
+	TestEqual(TEXT("thirteen dungeons arrived on day 26, a wave of twelve and the Dungeon City"),
+			  AtTheInterval.Report.Spawned.Num(), 13);
+	TestEqual(TEXT("and fourteen stand after it, with the dungeon holding the board on the Pillar"),
+			  AtTheInterval.DungeonsStandingAfter, 14);
 	TestEqual(TEXT("the Dungeon City has one boss for each of the two dungeons the city carried"),
 			  AtTheInterval.DungeonCityBosses, 2);
 	TestEqual(TEXT("no further surge on days 27 to 30"),
@@ -5732,8 +5748,8 @@ bool FCataclysmEmpireRunFallSurgeAtIntervalTest::RunTest(const FString& Paramete
  * off and a feller and a bystander on each of the first two Outposts.
  *
  *   SameDay    both fellers resolve on day 26. Each city's fall fires a wave:
- *              the run's second and third, four dungeons each (a fall's
- *              wave since issue #3018, 2026-12-03; eight until then).
+ *              the run's second and third, twelve dungeons each (a fall's
+ *              wave, issue #3018).
  *   DaysApart  the control. The first city falls on day 26 and fires a wave,
  *              which the player clears that day. The second falls on day 51
  *              and fires a second.
@@ -5823,11 +5839,10 @@ bool FCataclysmEmpireRunFallSurgeTwoCitiesTest::RunTest(const FString& Parameter
 	TestEqual(TEXT("and the day's report counts two"), Both.Surges, 2);
 	TestEqual(TEXT("the escalation counter advanced for each fall's surge"),
 			  SameDay->Surges->SurgeIndex - IndexOnDay25, 2 * EscalatedBy);
-	// THE RUN'S SECOND AND THIRD WAVES, at `SurgeIndex` 1 and 2 in a static run, both a fall's: four each since issue
-	// #3018 (2026-12-03), eight until then.
-	TestEqual(TEXT("the two waves brought eight dungeons"), Both.SurgeDungeons, 8);
-	TestEqual(TEXT("ten arrived on day 26: two waves of four and the two Dungeon Cities"),
-			  Both.Spawned.Num(), 10);
+	// THE RUN'S SECOND AND THIRD WAVES, at `SurgeIndex` 1 and 2 in a static run, both a fall's: twelve each (issue #3018).
+	TestEqual(TEXT("the two waves brought twenty-four dungeons"), Both.SurgeDungeons, 24);
+	TestEqual(TEXT("twenty-six arrived on day 26: two waves of twelve and the two Dungeon Cities"),
+			  Both.Spawned.Num(), 26);
 	TestEqual(TEXT("the last surge is day 26"),
 			  SameDay->Surges->LastSurgeDay, 26);
 	TestEqual(TEXT("and the clock's next surge is day 116"),
@@ -5842,8 +5857,8 @@ bool FCataclysmEmpireRunFallSurgeTwoCitiesTest::RunTest(const FString& Parameter
 				   FirstFall.Fallen.Num(), 1)
 		|| !TestEqual(TEXT("CONTROL: and its fall fired a surge, the second of the run"),
 					  DaysApart->Surges->SurgesFired, 2)
-		|| !TestEqual(TEXT("CONTROL: set-up: the player cleared the four dungeons of that wave on day 26"),
-					  ClearWhatASurgeRolled(*DaysApart), 4)
+		|| !TestEqual(TEXT("CONTROL: set-up: the player cleared the twelve dungeons of that wave on day 26"),
+					  ClearWhatASurgeRolled(*DaysApart), 12)
 		|| !TestEqual(TEXT("CONTROL: set-up: no surge on days 27 to 50"),
 					  SurgesWhileAdvancingTo(*DaysApart, 50), 0))
 	{
@@ -5864,10 +5879,9 @@ bool FCataclysmEmpireRunFallSurgeTwoCitiesTest::RunTest(const FString& Parameter
 			 SecondFall.bSurged);
 	TestEqual(TEXT("CONTROL: the same two falls 25 days apart fired two surges, three in all"),
 			  DaysApart->Surges->SurgesFired, 3);
-	// THE RUN'S THIRD WAVE, at `SurgeIndex` 2 in a static run, and a fall's: 4
-	// since issue #3018 (2026-12-03), 8 from 2026-10-20 and 5 before that.
-	TestEqual(TEXT("CONTROL: five dungeons arrived on day 51, a wave of four and the Dungeon City"),
-			  SecondFall.Spawned.Num(), 5);
+	// THE RUN'S THIRD WAVE, at `SurgeIndex` 2 in a static run, and a fall's, 12.
+	TestEqual(TEXT("CONTROL: thirteen dungeons arrived on day 51, a wave of twelve and the Dungeon City"),
+			  SecondFall.Spawned.Num(), 13);
 	TestEqual(TEXT("so the same two falls fired as many surges on one day as 25 days apart"),
 			  SameDay->Surges->SurgesFired, DaysApart->Surges->SurgesFired);
 
@@ -5965,7 +5979,8 @@ bool FCataclysmEmpireRunHitsOnceAndLeavesTest::RunTest(const FString& Parameters
 	PlaceDungeon(*Run, OrdinaryId, ECataclysmDungeonType::Basic,
 				 ECataclysmDungeonSubType::None, *Run->Map->Find(Outposts[0]),
 				 FullTimer);
-	GiveDamageAndDaysLeft(*Run, OrdinaryId, 100.0f, 40.0f, 1.0f);
+	// 50 POINTS BEFORE SCALING, so 250 of the Outpost's 1,000: a hit it can pay three times.
+	GiveDamageAndDaysLeft(*Run, OrdinaryId, 50.0f, 20.0f, 1.0f);
 
 	PlaceDungeon(*Run, QuestId, ECataclysmDungeonType::Quest,
 				 ECataclysmDungeonSubType::None, *Run->Map->Find(Outposts[1]),
@@ -5978,7 +5993,7 @@ bool FCataclysmEmpireRunHitsOnceAndLeavesTest::RunTest(const FString& Parameters
 	GiveDamageAndDaysLeft(*Run, DungeonCityId, 100.0f, 40.0f, 1.0f);
 
 	// THE BOARD HELD: the ordinary dungeon hits and leaves on day 2, which since issue #2865 would leave only the Quest
-	// and the Dungeon City standing and bring a wave of 12 that day. Before any pointer into the dungeons is taken.
+	// and the Dungeon City standing and bring a wave of 30 that day. Before any pointer into the dungeons is taken.
 	HoldTheBoard(*Run, 9704);
 
 	const FCataclysmDungeon* Placed = Run->FindDungeon(OrdinaryId);
@@ -7305,10 +7320,10 @@ bool FCataclysmEmpireRunWalkedQuestMovesTest::RunTest(const FString& Parameters)
 // stays damage, and a city that falls with fewer than ten can be retaken.
 //
 // EVERY TEST BELOW STARTS FROM `MakeEmptyRun` AND STOPS BY DAY 2. Since issue
-// #2865 a day that ends with no ordinary dungeon standing brings a wave of 12 at
+// #2865 a day that ends with no ordinary dungeon standing brings a wave of 30 at
 // its end, after the day's hits and stacks, which nothing these tests read is
 // changed by. AN ERASURE IS A FALL, and since the owner's ruling of 2026-11-24
-// every fall brings a wave of 8 at the moment it falls; the erasure test counts
+// every fall brings a wave at the moment it falls; the erasure test counts
 // that wave in the map's dungeons and holds the board as well
 // (`HoldTheBoard`). Swept on 2026-11-24. Each has a control: the same dungeon
 // sent by nobody.
@@ -7350,8 +7365,8 @@ bool FCataclysmEmpireRunVoidAddsStacksTest::RunTest(const FString& Parameters)
 	// TWO RUNS FROM ONE SEED, THE SAME DUNGEON ON THE SAME OUTPOST, IN THE MIDDLE
 	// THIRD OF THE OUTPOST ROW'S DEPTH, ITS TIMER ONE DAY FROM RUNNING OUT. In
 	// `Run` the Void sent it; in `Control` nobody did. THE DEPTH IS READ FROM
-	// `SpecFor` AND NOT WRITTEN: least plus half the span, which is 7 of 5 to 10
-	// (3 x 2 / 5 is 1) and was 11 of 8 to 15 (3 x 3 / 7 is 1). It was the literal
+	// `SpecFor` AND NOT WRITTEN: least plus half the span, which is 4 of 3 to 5
+	// (3 x 1 / 2 is 1). It was the literal
 	// 11 until issue #2749 (B9) moved the row and left 11 above it, adding 3;
 	// ruled by the coordinating session on 2026-11-19 so the next range does
 	// not break it the same way.
@@ -7448,15 +7463,15 @@ bool FCataclysmEmpireRunVoidThirdsTest::RunTest(const FString& Parameters)
 		ECataclysmDungeonType::Basic, ECataclysmCityTier::Outpost);
 
 	if (!TestEqual(TEXT("set-up: the map has three Outposts standing"), Outposts.Num(), 3)
-		|| !TestEqual(TEXT("set-up: an ordinary Outpost dungeon is 5 floors at least"), Row.LeastFloors, 5)
-		|| !TestEqual(TEXT("set-up: and 10 at most"), Row.MostFloors, 10))
+		|| !TestEqual(TEXT("set-up: an ordinary Outpost dungeon is 3 floors at least"), Row.LeastFloors, 3)
+		|| !TestEqual(TEXT("set-up: and 5 at most"), Row.MostFloors, 5))
 	{
 		return false;
 	}
 
-	// THE SHALLOWEST, ONE IN THE MIDDLE THIRD, AND THE DEEPEST, of the Outpost row of 5 to 10 since issue #2749 (B9);
-	// they were 8, 12 and 15 of 8 to 15. 8 floors is in the middle third: 3 x 3 / 5 is 1.
-	const int32 Floors[] = { 5, 8, 10 };
+	// THE SHALLOWEST, ONE IN THE MIDDLE THIRD, AND THE DEEPEST, of the Outpost row of 3 to 5. 4 floors is in the
+	// middle third: 3 x 1 / 2 is 1.
+	const int32 Floors[] = { 3, 4, 5 };
 	const int32 Expected[] = { 1, 2, 3 };
 
 	for (int32 Index = 0; Index < 3; ++Index)
@@ -7530,7 +7545,7 @@ bool FCataclysmEmpireRunVoidErasesTest::RunTest(const FString& Parameters)
 					 ECataclysmDungeonSubType::None, Host, EmptyBoardNeverDays);
 		GiveDamageAndDaysLeft(*Each, BystanderId, 100.0f, 40.0f, EmptyBoardNeverDays);
 		// THE BOARD HELD: the erasure absorbs both dungeons and leaves no Dungeon City. The erasure is a fall, so it
-		// brings its own wave of 8 (the owner's ruling of 2026-11-24), which holds the board too; the dungeon on the
+		// brings its own wave (the owner's ruling of 2026-11-24), which holds the board too; the dungeon on the
 		// Pillar keeps an empty-board wave out even if that wave were all Quest dungeons.
 		HoldTheBoard(*Each, 9923);
 	}
@@ -7570,11 +7585,10 @@ bool FCataclysmEmpireRunVoidErasesTest::RunTest(const FString& Parameters)
 	TestNull(TEXT("no Dungeon City stands on an erased city"), DungeonCityOn(*Erased, CityId));
 	TestEqual(TEXT("so nothing is left on the erased city"), Erased->DungeonsOn(CityId).Num(), 0);
 	// AND THE ERASURE IS A FALL, SO IT BRINGS ITS WAVE: since the owner's ruling of 2026-11-24 on issue #2865 every
-	// fall through `CityFell` fires one, 4 since issue #3018 (2026-12-03; until then 8, the scheduled size at the
-	// escalation after the opening wave). None of it lands on the erased city (asserted above), and no empty-board
+	// fall through `CityFell` fires one, of 12. None of it lands on the erased city (asserted above), and no empty-board
 	// wave follows it.
 	TestTrue(TEXT("the erasure brought a wave, as every fall does"), Report.bSurged);
-	TestEqual(TEXT("of four"), Report.SurgeDungeons, 4);
+	TestEqual(TEXT("of twelve"), Report.SurgeDungeons, 12);
 	TestFalse(TEXT("and no empty-board wave followed it"), Report.bSurgedOnEmptyBoard);
 	TestEqual(TEXT("so the map holds the dungeon holding the board on the Pillar and that wave"),
 			  Erased->DungeonCount(), 1 + Report.SurgeDungeons);
@@ -7669,9 +7683,9 @@ bool FCataclysmEmpireRunVoidSiegeBitesTest::RunTest(const FString& Parameters)
 //
 // EVERY TEST BELOW STARTS FROM `MakeEmptyRun` AND STOPS WELL BEFORE DAY 26. Since
 // issue #2865 a day that ends with only Quest dungeons standing brings a wave of
-// 12 at its end, and a Hollow's erasing hit, which is a fall, brings a wave of 8
+// 30 at its end, and a Hollow's erasing hit, which is a fall, brings a wave of 12
 // at the moment it falls (the owner's ruling of 2026-11-24). Either wave lands
-// after the hit and the Hollow's move, no timer of it runs out before day 18,
+// after the hit and the Hollow's move, no timer of it runs out before day 15,
 // and no Siege of it can fell a city in these days, so nothing these tests read
 // is changed by it. The one whose watched city a Siege could reach holds the
 // board instead (`HoldTheBoard`). Swept on 2026-11-24. Each has a control.
@@ -7851,6 +7865,75 @@ bool FCataclysmEmpireRunOldHollowsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("CONTROL: a Horde carrying the field keeps its floors"), Run->FindDungeon(HordeId)->Floors, 20);
 	TestEqual(TEXT("asked again it changes nothing"), Run->GiveOldHollowsFourFloors().Num(), 0);
 
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireRunOldSiegesTest,
+	"Cataclysm.EmpireRun.AQuestDungeonOfWarOfAnOldRunIsGivenTheSiegesEightFloors",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * `GiveOldSiegesEightFloors`: one of 30 floors with 60 days left becomes the siege, and one with 3 days left keeps them. CONTROLS: a
+ * siege made today and Death's are as they were; asked again, nothing changes. 2027-01-01.
+ */
+bool FCataclysmEmpireRunOldSiegesTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmEmpireRunTest;
+
+	constexpr int32 WalkedId = 9965;
+	constexpr int32 WaitingId = 9966;
+	constexpr int32 NewId = 9967;
+	constexpr int32 DeathsId = 9968;
+	UCataclysmEmpireRun* Run = MakeEmptyRun(1);
+	const int32 CityId = FirstStandingOutpost(*Run);
+	if (!TestTrue(TEXT("set-up: the map has an Outpost standing"), CityId != INDEX_NONE))
+	{
+		return false;
+	}
+	auto Timer = [Run](int32 Id)
+	{
+		return Run->Clock->Timers.FindByPredicate([Id](const FCataclysmDungeonTimer& One) { return One.DungeonId == Id; });
+	};
+	for (const int32 Id : {WalkedId, WaitingId, NewId, DeathsId})
+	{
+		PlaceDungeon(*Run, Id, ECataclysmDungeonType::Quest, ECataclysmDungeonSubType::Siege, *Run->Map->Find(CityId), 60.0f);
+		SendFrom(*Run, Id, Id == DeathsId ? ECataclysmType::Death : ECataclysmType::War, 30);
+		Arrange(*Run, Id)->WalkDays = 30.0f;
+	}
+	Arrange(*Run, WalkedId)->UpgradeFloors = 3;
+	Arrange(*Run, NewId)->Place = ECataclysmDungeonPlace::WarField;
+	Timer(WaitingId)->DaysUntilResolve = 3.0f;
+	Run->Clock->EnterDungeon(WalkedId);
+	Run->OwedDays = 10;
+
+	const TArray<int32> Changed = Run->GiveOldSiegesEightFloors();
+	TestTrue(TEXT("the two old ones are changed and no other"),
+			 Changed.Num() == 2 && Changed.Contains(WalkedId) && Changed.Contains(WaitingId));
+	const float Longest = UCataclysmDayClock::WholeDays(UCataclysmDayClock::ResolveDaysFor(8));
+	for (const int32 Id : {WalkedId, WaitingId})
+	{
+		const FCataclysmDungeon& Now = *Run->FindDungeon(Id);
+		TestEqual(TEXT("**eight floors**"), Now.Floors, 8);
+		TestEqual(TEXT("none added by an upgrade"), Now.UpgradeFloors, 0);
+		TestTrue(TEXT("on the battlefield"), Now.Place == ECataclysmDungeonPlace::WarField);
+		TestEqual(TEXT("a walk of eight days"), Now.WalkDays, 8.0f, 0.001f);
+		TestEqual(TEXT("the timer of eight floors"), Now.ResolveDays, Longest, 0.001f);
+		TestEqual(TEXT("on the clock as well"), Timer(Id)->ResolveDays, Longest, 0.001f);
+		TestEqual(TEXT("with eight floors there"), Timer(Id)->Floors, 8);
+	}
+	TestTrue(TEXT("set-up: that timer is shorter than 60 days"), Longest < 60.0f);
+	TestEqual(TEXT("the walked one had 60 days left and has those of eight floors"), Timer(WalkedId)->DaysUntilResolve, Longest, 0.001f);
+	TestEqual(TEXT("**the other had 3 and keeps them**"), Timer(WaitingId)->DaysUntilResolve, 3.0f, 0.001f);
+	TestEqual(TEXT("**floor 6 of 30 goes on at floor 2**"), UCataclysmEmpireRun::FloorOfAnOldSiege(6, 30), 2);
+	TestEqual(TEXT("the first floor is the first"), UCataclysmEmpireRun::FloorOfAnOldSiege(1, 50), 1);
+	TestEqual(TEXT("ten of twenty done is floor 5"), UCataclysmEmpireRun::FloorOfAnOldSiege(11, 20), 5);
+	TestEqual(TEXT("**the last floor is the last of the weapons, never the commander's**"), UCataclysmEmpireRun::FloorOfAnOldSiege(30, 30), 7);
+	TestEqual(TEXT("and none is past it"), UCataclysmEmpireRun::FloorOfAnOldSiege(5, 1), 7);
+	TestEqual(TEXT("the days the walk owes are untouched"), Run->OwedDays, 10);
+
+	TestEqual(TEXT("CONTROL: a siege made today keeps its timer"), Timer(NewId)->ResolveDays, 60.0f, 0.001f);
+	TestEqual(TEXT("CONTROL: and Death's its floors"), Run->FindDungeon(DeathsId)->Floors, 30);
+	TestEqual(TEXT("asked again it changes nothing"), Run->GiveOldSiegesEightFloors().Num(), 0);
 	return true;
 }
 
@@ -8148,7 +8231,7 @@ bool FCataclysmEmpireRunNotAHollowTest::RunTest(const FString& Parameters)
 //
 // EVERY TEST BELOW STARTS FROM `MakeEmptyRun` AND KEEPS SOMETHING STANDING. Since
 // issue #2865 only an ordinary dungeon keeps the board from being empty, so the
-// test that keeps only an Ascendant (a Quest dungeon) standing gets a wave of 12
+// test that keeps only an Ascendant (a Quest dungeon) standing gets a wave of 30
 // at the end of day 2, after the day's hit; nothing it reads is changed by it.
 // Swept on 2026-11-24.
 

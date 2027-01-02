@@ -11,12 +11,13 @@ from dataclasses import replace
 
 from cataclysm_sim.config import TREE_NONE, CityTier, DungeonType, TuningConfig
 from cataclysm_sim.engine import Simulation
-from cataclysm_sim.modifiers import HORDE_NEVER_DRAWS, MODIFIERS
+from cataclysm_sim.modifiers import HORDE_NEVER_DRAWS, MODIFIERS, SIEGE_NEVER_DRAWS
 
 
 def test_a_horde_draws_none_of_them_and_a_cataclysm_dungeon_nothing() -> None:
     """Every row of the pool drawn at once. CONTROL: War's Quest dungeon, which
-    is no Horde, draws all of them from the same pool."""
+    is no Horde, draws the others of them from the same pool: since 2027-01-01
+    it is the siege, which leaves out some rows of its own."""
     pool = [row for name in ("Celestial", "Chaos", "Death", "Demonic", "Pestilence", "Void", "War")
             for row in MODIFIERS[name]]
     cfg = replace(TuningConfig(), tier=1, surge_on_city_fall=False,
@@ -41,4 +42,7 @@ def test_a_horde_draws_none_of_them_and_a_cataclysm_dungeon_nothing() -> None:
     assert len(names) >= len(pool) - len(HORDE_NEVER_DRAWS)
     assert "The Reaper" in names, "the owner, 2026-12-09: a Reaper in a Horde is allowed"
     assert not drawn["Cataclysm"].modifier_names, "the last boss's arenas hold no modifier"
-    assert set(HORDE_NEVER_DRAWS) <= set(drawn["War"].modifier_names)
+    of_war = set(drawn["War"].modifier_names)
+    assert len(set(HORDE_NEVER_DRAWS) - set(SIEGE_NEVER_DRAWS)) >= 5
+    assert set(HORDE_NEVER_DRAWS) - set(SIEGE_NEVER_DRAWS) <= of_war
+    assert not set(SIEGE_NEVER_DRAWS) & of_war

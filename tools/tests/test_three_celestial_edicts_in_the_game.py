@@ -171,7 +171,7 @@ def leech_problems(source: str) -> list[str]:
 
 def caller_problems(mode: str) -> list[str]:
     code = code_lines(mode)
-    calls = re.findall(r"PlayerEffectsFor\(\s*([^;]*?)\)", code)
+    calls = re.findall(r"PlayerEffectsFor\(\s*((?:[^;()]|\([^()]*\))*)\)", code)
     problems = []
     if len(calls) != 3:
         problems.append(f"the game mode calls PlayerEffectsFor {len(calls)} times, not three")
@@ -257,7 +257,7 @@ def test_every_game_caller_passes_the_edict_strength() -> None:
 def test_the_caller_check_sees_a_caller_left_at_the_default() -> None:
     """**THE CONTROL.** The log line's call with its strength taken away is noticed."""
     mode = read(MODE_CPP)
-    call = "FloorBrief.Modifiers, FloorBrief.FloorNumber, FloorBrief.RuleOfChaosChange, EdictStrengthHere()));"
+    call = "FloorsDown(FloorBrief.FloorNumber), FloorBrief.RuleOfChaosChange, EdictStrengthHere()));"
     assert mode.count(call) == 1, "the log line's call is not written as this control expects"
-    assert caller_problems(mode.replace(call, "FloorBrief.Modifiers, FloorBrief.FloorNumber, "
+    assert caller_problems(mode.replace(call, "FloorsDown(FloorBrief.FloorNumber), "
                                               "FloorBrief.RuleOfChaosChange));"))

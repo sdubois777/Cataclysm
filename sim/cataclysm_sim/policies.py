@@ -169,15 +169,21 @@ def siege_daily_damage(sim, d, city) -> float:
     `_roll_subtype` runs for every `_make_dungeon` but a surge's Quest
     dungeon, and since 2026-10-16 that one takes its Cataclysm's fixed
     sub-type (`TuningConfig.QUEST_SUBTYPE_BY_CATACLYSM`), which for War is the
-    Siege, at most two made a day. Measured on 2026-12-30 over 10,000
-    campaigns (seeds 0 to 9999, 773,697 dungeons, each recorded when it was
+    Siege, at most two made a day. Measured on 2027-01-01 over 10,000
+    campaigns (seeds 0 to 9999, 1,348,500 dungeons, each recorded when it was
     made) at the settings `siege_urgency` names below, by the method of
     `sim/tests/test_the_siege_prose_in_policies_is_true.py`, with an ordinary
     dungeon leaving after it hits its city (`dungeon_persists_after_resolve`
-    False), the 47,689 Sieges that reached the map were 98% Basic, 0% Quest,
-    2% Fallen City and 0% Cataclysm, about 4.77 a campaign. That is why the
+    False), the 80,610 Sieges that reached the map were 98% Basic, 0% Quest,
+    2% Fallen City and 0% Cataclysm, about 8.06 a campaign. That is why the
     callers below apply this in all three scoring branches instead of only the
     ordinary one.
+    UNTIL 2027-01-01 THIS SAID 47,689 Sieges at 98 / 0 / 2 / 0 and 4.77 a
+    campaign, over 773,697 dungeons, measured on 2026-12-30. Dungeons became
+    short on 2027-01-01, and a campaign makes three quarters more of them.
+    BOTH ARE OF THE TWO CATACLYSMS THE TESTS HOLD, Demonic and Death. With the
+    four that are built, War among them, whose Quest dungeons are Sieges, the
+    same campaigns gave 101,175 Sieges at 63 / 36 / 1 / 0, 10.12 a campaign.
     UNTIL 2026-12-30 THIS SAID 58,731 Sieges at the same shares and 5.87 a
     campaign, over 925,528 dungeons, measured on 2026-12-04 before every surge
     brought a Quest dungeon.
@@ -327,7 +333,15 @@ def siege_urgency(sim, d, city, fatal_mult: float) -> float:
     Since that day `TuningConfig.dungeon_persists_after_resolve` is False: an
     ordinary dungeon hits its city once when its timer runs out and leaves the
     map, and the Siege it carries leaves with it. Its timer is rolled from its
-    depth and can be shorter than the days above. Measured on 2026-10-12: one
+    depth and can be shorter than the days above. SINCE 2027-01-01 IT ALWAYS IS,
+    because dungeons became short: measured that day over 4,000 dungeons for
+    each size, at the shipped defaults, the timers were 12 to 20 days on an
+    Outpost, 16 to 29 on a Bulwark and 23 to 39 on a Sanctuary, the city stood
+    in every case, and it kept 45%, 51% and 50% of its defence in the middle
+    case. So one ordinary Siege no longer empties a city that was whole; two
+    after each other, or one beside other dungeons, still can.
+
+    WHAT IT WAS BEFORE THAT. Measured on 2026-10-12: one
     ordinary dungeon carrying a Siege on a city at full defence, nothing else
     on the city, nobody entering, no tree, 10,000 dungeons for each city size
     (seeds 0 to 9999), each day driven through `_apply_siege_damage` and then
@@ -368,15 +382,19 @@ def siege_urgency(sim, d, city, fatal_mult: float) -> float:
 
     WHY THE DISTINCTION STILL MATTERS NOW THAT THE MARGIN IS NOT TIGHT. At
     difficulty tier 1 -- one active Cataclysm -- with no empire tree, `triage`,
-    and static surges of five dungeons every 120 days, the median walk is 6
-    days to an Outpost, 9 to a Bulwark, 4 to a Sanctuary and 125 to the
+    and static surges of five dungeons every 120 days, the median walk is 4
+    days to an Outpost, 8 to a Bulwark, 13 to a Sanctuary and 125 to the
     Pillar. Against the 25 / 39 / 55 days a fresh Siege leaves those three
-    sizes, the slack is 19 / 30 / 51 days. Measured on 2026-12-30 over 10,000
-    campaigns (seeds 0 to 9999) and 773,697 dungeons, by the method below, with
-    every surge bringing a Quest dungeon (`surge_always_holds_a_quest`). THE
-    BULWARK'S FELL BECAUSE MORE OF ITS DUNGEONS ARE NOW DEMONIC'S FOUR-DAY
-    RIFTS: 48.97% walk in 4 days, none in 5 to 7 and 2.87% in 8 or 9, so its
-    median sits in that hole and is the least certain of the four.
+    sizes, the slack is 21 / 31 / 42 days. Measured on 2027-01-01 over 10,000
+    campaigns (seeds 0 to 9999) and 1,348,500 dungeons, by the method below,
+    with the short dungeons of that day: 3 to 5 floors on an Outpost, 6 to 10
+    on a Bulwark and 11 to 15 on a Sanctuary. So each median is now an ordinary
+    dungeon's of its own ring. Over ten disjoint blocks of 640 campaigns (seeds
+    0 to 6399) the Outpost's was 4 and the Bulwark's 8 in every block, the
+    Sanctuary's 12 or 13 and the Pillar's 122 to 126.
+    UNTIL 2027-01-01 THIS SAID 6 / 9 / 4 / 125 AND A SLACK OF 19 / 30 / 51,
+    measured on 2026-12-30 over 773,697 dungeons with every surge bringing a
+    Quest dungeon (`surge_always_holds_a_quest`).
     UNTIL 2026-12-30 THIS SAID 6 / 15 / 4 / 125 AND A SLACK OF 19 / 24 / 51.
     Measured again on 2026-12-23, over
     the same 10,000 campaigns and 916,275 dungeons, after issue #3028 made
@@ -444,8 +462,8 @@ def siege_urgency(sim, d, city, fatal_mult: float) -> float:
     2026-10-12 measurement (47.3% and 54.9% on 2026-09-16) -- so the median was
     a coin flip between two adjacent days, and a block of 320 campaigns landed
     on either side of it at random. SINCE ISSUE #2749 THE OUTPOST'S MEDIAN DAY
-    HOLDS FEWER WALKS THAN EITHER NEIGHBOUR: 46.99% of Outpost dungeons walk in
-    8 days or fewer and 55.83% in 9 or fewer, and day 9 holds 8.85% of walks
+    HELD FEWER WALKS THAN EITHER NEIGHBOUR: 46.99% of Outpost dungeons walked in
+    8 days or fewer and 55.83% in 9 or fewer, and day 9 held 8.85% of walks
     against 11.87% on day 8 and 10.74% on day 10, in the 2026-11-19
     measurement above. The Outpost median was 9 in all ten disjoint blocks of
     320 campaigns (seeds 0 to 3199); the Bulwark's ran 24 to 27, the
@@ -458,8 +476,11 @@ def siege_urgency(sim, d, city, fatal_mult: float) -> float:
     8.59% against 11.77% and 10.51%. That is how this file
     came to state 12 / 20 / 33 while issue #1364 measured 14 / 22 / 33 on the
     same code: neither was reproducible, and neither was wrong by much.
+    SINCE 2027-01-01 AN OUTPOST'S WALKS ARE THREE EVEN DAYS: 27.42% of Outpost
+    dungeons walk in 3 days or fewer, 58.35% in 4 or fewer and 85.55% in 5 or
+    fewer.
     `tests/test_the_siege_prose_in_policies_is_true.py` re-measures all four and
-    allows a day either way.
+    allows a day either way, four for the Pillar.
 
     IT MOVED WHILE THIS PARAGRAPH WAS BEING WRITTEN, WHICH IS THE ARGUMENT FOR
     THE GUARD. Issue #1369 put the Cow Level spawn weight back to 7 from the 7.6

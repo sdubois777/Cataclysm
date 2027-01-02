@@ -1,5 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
+#include "AbilitySystem/CataclysmEffectPlacement.h"
+#include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillVisualRows.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -46,6 +48,14 @@ namespace CataclysmSkillVisualsVoidFile
 	 *  thirty a second at the least. */
 	constexpr const TCHAR* GoesOut = TEXT("/Game/Effects/Systems/Skills/NS_Void_GoesOut.NS_Void_GoesOut");
 	constexpr float CreasesLengthCm = 400.0f;
+	/** AND THE DAGGER'S (`tools/generate_void_dagger.py`): slime that shoots from body to body, one that bursts out of a back, one out of a stabbed body's far side, and the
+	 *  smear of Slip Out with what makes it longer. */
+	constexpr const TCHAR* Slips = TEXT("/Game/Effects/Systems/Skills/NS_Void_Slips.NS_Void_Slips");
+	constexpr const TCHAR* BackBursts = TEXT("/Game/Effects/Systems/Skills/NS_Void_BackBursts.NS_Void_BackBursts");
+	constexpr const TCHAR* Spurts = TEXT("/Game/Effects/Systems/Skills/NS_Void_Spurts.NS_Void_Spurts");
+	constexpr const TCHAR* SmearIt = TEXT("/Game/Effects/Systems/Skills/NS_Void_Smear.NS_Void_Smear");
+	constexpr const TCHAR* SmearOn = TEXT("/Game/Effects/Systems/Skills/NS_Void_SmearOn.NS_Void_SmearOn");
+	constexpr float SlipsLengthCm = 400.0f;
 	constexpr float SplashBodyCm = 180.0f;
 	/** For a blow that comes several times a second: the same, smaller. */
 	constexpr float QuietSplashBodyCm = 260.0f;
@@ -53,6 +63,13 @@ namespace CataclysmSkillVisualsVoidFile
 	constexpr float StainLengthCm = 400.0f;
 	constexpr float RippleRadiusCm = 1500.0f;
 	constexpr float HoldsRadiusCm = 800.0f;
+	/** THE GREATSWORD'S THREE: a ball that turns inside out, the one streak a falling drop leaves, and the light of four eyes breaking out along the floor. */
+	constexpr const TCHAR* TurnsOut = TEXT("/Game/Effects/Systems/Skills/NS_Void_TurnsOut.NS_Void_TurnsOut");
+	constexpr const TCHAR* DropTail = TEXT("/Game/Effects/Systems/Skills/NS_Void_DropTail.NS_Void_DropTail");
+	constexpr const TCHAR* EyesBreak = TEXT("/Game/Effects/Systems/Skills/NS_Void_EyesBreak.NS_Void_EyesBreak");
+	constexpr float TurnsOutRadiusCm = 400.0f;
+	constexpr float EyesBreakRadiusCm = 600.0f;
+	constexpr float DropTailBodyCm = 180.0f;
 
 	FCataclysmVoidFormAsk Form(EForm Which, const FVector& At, const FVector& Toward, float LengthCm, float SizeCm, float Seconds, float LateSeconds = 0.0f)
 	{
@@ -880,6 +897,149 @@ namespace CataclysmSkillVisualsVoidFile
 		TearRound(Scene, Parts, 360.0f);
 	}
 
+	// ---------------------------------------------------------------- the Greatsword: it cuts and crushes what is there
+
+	/** A tear as long as the blade's way, low and near the end of its reach. It closes from both ends. */
+	void LongTear(const FScene& Scene, FParts& Parts, float Degrees, float Seconds)
+	{
+		TearRound(Scene, Parts, Degrees);
+		Parts.Last().Asks.Last().Seconds = Seconds;
+	}
+	/** Erasure: as far round as it strikes (`Angle=140` in its row; `tools/tests/test_void_greatsword_look.py` holds the two together). */
+	constexpr float ErasureDegrees = 140.0f;
+	/** WHAT IS LARGE IN THE AIR IS GONE IN 0.6 SECONDS, as every tear of the Void, so that it hides no warning. */
+	constexpr float ErasureSeconds = 0.6f;
+	void ErasureCuts(const FScene& Scene, FParts& Parts)
+	{
+		LongTear(Scene, Parts, ErasureDegrees, ErasureSeconds);
+	}
+	void ErasureCutsHalfRound(const FScene& Scene, FParts& Parts)
+	{
+		LongTear(Scene, Parts, 180.0f, ErasureSeconds);
+	}
+	void ErasureCutsAllRound(const FScene& Scene, FParts& Parts)
+	{
+		LongTear(Scene, Parts, 360.0f, ErasureSeconds);
+	}
+
+	/** ERASURE'S CUT STAYS (its enchantment): a slit where the tear was, exactly as far round as it goes on cutting, until it does no more. */
+	void TheSlitStays(const FScene& Scene, FParts& Parts)
+	{
+		constexpr float HighCm = 6.0f;
+		TearRound(Scene, Parts, Scene.Place.Degrees > 0.0f ? Scene.Place.Degrees : ErasureDegrees);
+		Parts.Last().Asks.Last().SizeCm = HighCm;
+		Parts.Last().Asks.Last().Seconds = 0.0f;
+	}
+	/** And it opens wide at each enemy it cuts: level, along the slit, on the side of the body the camera sees. */
+	void TheSlitOpens(const FScene& Scene, FParts& Parts)
+	{
+		const FVector Out = (Scene.Place.At - Scene.Place.Toward).GetSafeNormal2D(UE_SMALL_NUMBER, Scene.User.GetActorForwardVector());
+		const double Half = FMath::Clamp(RadiusOf(Scene.Place.Body) * 2.2, 70.0, 150.0);
+		const FVector Middle = Scene.Place.At + FCataclysmVoidForms::TowardTheCamera(Scene.World) * RadiusOf(Scene.Place.Body) * 0.9;
+		const FVector Along = (FVector::UpVector ^ Out) * Half;
+		Parts.AddDefaulted_GetRef().Asks.Add(Form(EForm::Tear, Middle, Middle + Along, static_cast<float>(Half * 2.0), static_cast<float>(Half * 0.62), 0.45f));
+	}
+
+	/** Collapse: the floor itself is drawn into folds toward the sword, from as far as it strikes. IT MOVES THE PICTURE OF THE FLOOR ALONE (`CLOTH_TAKES` in
+	 *  `tools/void_staff_texts.py`). */
+	void TheFloorIsDrawnIn(const FScene& Scene, FParts& Parts)
+	{
+		Parts.AddDefaulted_GetRef().Asks.Add(Form(EForm::Cloth, Scene.Place.At, Scene.Place.At, 0.0f, Scene.Place.RadiusCm * 2.0f, 0.9f));
+	}
+	/** COLLAPSE LEAVES A HOLE (its enchantment): deep, as narrow as it may be for one to stand beside it, and crumbs that creep in from as far as it draws. */
+	void AHoleStaysOpen(const FScene& Scene, FParts& Parts)
+	{
+		constexpr float HoleCm = 180.0f;
+		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
+		Part.Asks.Add(Form(EForm::Hole, Scene.Place.At, Scene.Place.At, /*deep*/ 420.0f, HoleCm, /*Seconds=*/0.0f));
+		Part.Asks.Add(Form(EForm::Stones, Scene.Place.At, Scene.Place.At, Scene.Place.RadiusCm, HoleCm, /*Seconds=*/0.0f));
+	}
+	/** What is drawn by a place has threads to it, EVERYBODY WHO IS, out of the body as it is seen. Made anew twice a second. */
+	constexpr float ThreadsAgainEverySeconds = 0.5f;
+	void ThreadsFromTheDrawn(const FScene& Scene, FParts& Parts)
+	{
+		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
+		for (const AActor* const One : UCataclysmTargeting::FindEnemiesInSphere(&Scene.World, &Scene.User, Scene.Place.At, Scene.Place.RadiusCm))
+		{
+			const FVector From = FCataclysmBodySlide::SeenAt(*One);
+			// NOT FROM ONE THAT IS THERE ALREADY.
+			if (FVector::DistSquared2D(From, Scene.Place.At) > FMath::Square(60.0))
+			{
+				Part.Asks.Add(Form(EForm::Threads, From, Scene.Place.At, 0.0f, 8.0f, ThreadsAgainEverySeconds + 0.12f));
+			}
+		}
+	}
+
+	/** FALL INWARD: its user is a black drop while it falls. WITH THE HIPS, WHEREVER THE MOVEMENT TAKES THEM: held by the body's own middle, the head stood out of it as the body curled up
+	 *  (2027-01-01). A third higher than it is wide (`CLOT`), its middle a little over the hips, so that head and feet are in it. Only the user's own body is one. */
+	void TheDropRoundTheBody(const FScene& Scene, FParts& Parts)
+	{
+		const ACharacter* const Body = Cast<ACharacter>(&Scene.User);
+		USkeletalMeshComponent* const Mesh = Body ? Body->GetMesh() : nullptr;
+		if (!Mesh || Scene.Place.bFromADevice || Scene.Place.bFromACopy)
+		{
+			return;
+		}
+		constexpr float DropCm = 150.0f;
+		constexpr double OverTheHipsCm = 12.0;
+		const FName Middle(TEXT("pelvis"));
+		const bool bHasHips = Mesh->DoesSocketExist(Middle);
+		const FVector At = (bHasHips ? Mesh->GetSocketLocation(Middle) : Body->GetActorLocation()) + FVector(0.0, 0.0, OverTheHipsCm);
+		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
+		FCataclysmVoidFormAsk& Drop = Part.Asks.Add_GetRef(Form(EForm::Clot, At, At + Body->GetActorForwardVector() * 100.0, 0.0f, DropCm, /*Seconds=*/0.0f));
+		Drop.Clot = ECataclysmVoidClot::Drops;
+		Part.Holds.On = Mesh;
+		Part.Holds.Bone = bHasHips ? Middle : NAME_None;
+		Part.Holds.bKeepsItsDirection = true;
+	}
+	/** And the floor dips where it comes down, as far as it drags. */
+	void TheFloorDips(const FScene& Scene, FParts& Parts)
+	{
+		Parts.AddDefaulted_GetRef().Asks.Add_GetRef(Form(EForm::Cloth, Scene.Place.At, Scene.Place.At, 0.0f, Scene.Place.RadiusCm * 2.0f, 0.6f)).bDips = true;
+	}
+
+	/** DARK STAR: a heavy, lumpy ball that rolls and drips, and the floor round it is bent. Not the Staff's ball, which is smooth, small and stands in a disc of dust. */
+	constexpr float StarCm = 80.0f;
+	void StarIn(FCataclysmVoidPart& Part, const FVector& At, const FVector& Flies, ECataclysmVoidClot Does)
+	{
+		Part.Asks.Add_GetRef(Form(EForm::Clot, At, At + Flies * 100.0, 0.0f, StarCm, /*Seconds=*/0.0f)).Clot = Does;
+		Part.Asks.Add_GetRef(Form(EForm::Lens, At, At + Flies * 100.0, StarCm, StarCm * 2.9f, /*Seconds=*/0.0f)).bBendsAlone = true;
+	}
+	void TheStarFlies(const FScene& Scene, FParts& Parts)
+	{
+		const FVector Flies = Scene.On ? Scene.On->GetForwardVector() : (Scene.Place.Toward - Scene.Place.At).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+		FCataclysmVoidPart& Star = Parts.AddDefaulted_GetRef();
+		StarIn(Star, Scene.Place.At, Flies, ECataclysmVoidClot::Stays);
+		Star.Holds.On = Scene.On;
+		// WHAT DRIPS OFF IT FALLS DOWN and not the way it flies.
+		FCataclysmVoidPart& Drops = Parts.AddDefaulted_GetRef();
+		const FVector Under = Scene.Place.At - FVector(0.0, 0.0, StarCm * 0.42);
+		Drops.Asks.Add_GetRef(Form(EForm::Drips, Under, Under, /*LengthCm=*/70.0f, /*SizeCm=*/9.0f, /*Seconds=*/0.0f)).bFalls = true;
+		Drops.Holds.On = Scene.On;
+		Drops.Holds.bKeepsItsDirection = true;
+	}
+	/** DARK STAR HANGS (its enchantment): the same ball, which was there already, sinks to knee height and turns there. Knee height over the floor under it. */
+	void TheStarHangs(const FScene& Scene, FParts& Parts)
+	{
+		FCataclysmVoidPart& Star = Parts.AddDefaulted_GetRef();
+		StarIn(Star, Scene.Place.At, FVector::ForwardVector, ECataclysmVoidClot::IsThere);
+		Star.DrawnTo = CataclysmEffectPlacement::OnTheFloor(&Scene.World, Scene.Place.At) + FVector(0.0, 0.0, ACataclysmProjectile::HangsSeenOverTheFloorCm);
+		Star.DrawnWithinSeconds = 0.45f;
+	}
+	/** It bursts: it swells, its violet inside comes through the skin, and the rest is the effect's (`TurnsOut`). WITH THE ENCHANTMENT THAT DRAGS TO ITS OWN MIDDLE a core
+	 *  is left there, so that it is seen where everybody goes. */
+	void TheStarTurnsOut(const FScene& Scene, FParts& Parts)
+	{
+		FCataclysmVoidPart& Part = Parts.AddDefaulted_GetRef();
+		Part.Asks.Add_GetRef(Form(EForm::Clot, Scene.Place.At, Scene.Place.At + FVector::ForwardVector * 100.0, StarCm, StarCm * 1.55f, 0.28f)).Clot = ECataclysmVoidClot::Bursts;
+		if (Scene.Place.bDragsToItself)
+		{
+			constexpr float CoreCm = 42.0f, LongerSeconds = 0.35f;
+			Part.Asks.Add_GetRef(Form(EForm::Clot, Scene.Place.At, Scene.Place.At + FVector::ForwardVector * 100.0, 0.0f, CoreCm, 0.28f + LongerSeconds + 0.33f)).Clot =
+				ECataclysmVoidClot::IsThere;
+		}
+	}
+
 	/** The ghost of a blade: a small slanting tear opens in the enemy and shuts, across the way from the user. NO VOID SKILL'S OWN: any blow may have it. */
 	void CutInTheBody(const FScene& Scene, FParts& Parts)
 	{
@@ -934,6 +1094,35 @@ namespace CataclysmSkillVisualsVoidFile
 		{TEXT("Void_Staff_Ultimate"), EMoment::Hit, Splash, ESize::Body, SplashBodyCm, StruckAtOnce},
 		{TEXT("Void_Staff_Movement"), EMoment::Hit, Splash, ESize::Body, QuietSplashBodyCm, StruckAtOnce},
 		{TEXT("Void_Staff_Movement"), EMoment::Way, Creases, ESize::Length, CreasesLengthCm, 4},
+
+		// THE GREATSWORD. The eyes on its blade are a kind of look of their own (`CataclysmBladeEyes.h`).
+		{TEXT("Void_Greatsword_Support"), EMoment::StoreBursts, EyesBreak, ESize::Radius, EyesBreakRadiusCm, 2},
+		{TEXT("Void_Greatsword_Heavy"), EMoment::Hit, Splash, ESize::Body, SplashBodyCm, StruckAtOnce},
+		{TEXT("Void_Greatsword_Ultimate"), EMoment::Way, Thud, ESize::Body, ThudBodyCm, 2, /*KeptByTag=*/nullptr, /*bOnTheFloor=*/true},
+		{TEXT("Void_Greatsword_Ultimate"), EMoment::Hit, Splash, ESize::Body, QuietSplashBodyCm, StruckAtOnce},
+		{TEXT("Void_Greatsword_Movement"), EMoment::InTheAir, DropTail, ESize::Body, DropTailBodyCm, 2},
+		{TEXT("Void_Greatsword_Movement"), EMoment::Arrive, Thud, ESize::Body, ThudBodyCm, 2, /*KeptByTag=*/nullptr, /*bOnTheFloor=*/true},
+		{TEXT("Void_Greatsword_Special"), EMoment::Arrive, TurnsOut, ESize::Radius, TurnsOutRadiusCm, 4},
+		{TEXT("Void_Greatsword_Special"), EMoment::Hit, Splash, ESize::Body, SplashBodyCm, StruckAtOnce},
+		// THE DAGGER. What else it shows is a kind of look of its own (`CataclysmVoidDaggerLook.h`).
+		{TEXT("Void_Dagger_Support"), EMoment::OpensAgain, Splash, ESize::Body, QuietSplashBodyCm, StruckAtOnce},
+		{TEXT("Void_Dagger_Heavy"), EMoment::Hit, Splash, ESize::Body, QuietSplashBodyCm, StruckAtOnce},
+		{TEXT("Void_Dagger_Heavy"), EMoment::Hit, Spurts, ESize::Body, SplashBodyCm, StruckAtOnce},
+		{TEXT("Void_Dagger_Heavy"), EMoment::AlsoCut, Splash, ESize::Body, QuietSplashBodyCm, StruckAtOnce},
+		{TEXT("Void_Dagger_Ultimate"), EMoment::GoesInside, Slips, ESize::Length, SlipsLengthCm, 4},
+		{TEXT("Void_Dagger_Ultimate"), EMoment::ComesOutside, BackBursts, ESize::Radius, BurstRadiusCm, 4},
+		{TEXT("Void_Dagger_Ultimate"), EMoment::Hit, Splash, ESize::Body, SplashBodyCm, StruckAtOnce},
+		{TEXT("Void_Dagger_Movement"), EMoment::Carried, SmearIt, ESize::Body, SplashBodyCm, 3},
+		{TEXT("Void_Dagger_Movement"), EMoment::Fed, SmearOn, ESize::Body, SplashBodyCm, 3},
+		{TEXT("Void_Dagger_Movement"), EMoment::Hit, Splash, ESize::Body, QuietSplashBodyCm, StruckAtOnce},
+		{TEXT("Void_Dagger_Movement"), EMoment::Eaten, Slips, ESize::Length, SlipsLengthCm, 6},
+		{TEXT("Void_Dagger_Special"), EMoment::Hit, Splash, ESize::Body, SplashBodyCm, StruckAtOnce},
+		// THE SPEAR. What else it shows is a kind of look of its own (`CataclysmVoidSpearLook.h`).
+		{TEXT("Void_Spear_Heavy"), EMoment::Hit, Splash, ESize::Body, QuietSplashBodyCm, StruckAtOnce},
+		{TEXT("Void_Spear_Ultimate"), EMoment::Arrive, Thud, ESize::Body, ThudBodyCm, 2, /*KeptByTag=*/nullptr, /*bOnTheFloor=*/true},
+		{TEXT("Void_Spear_Ultimate"), EMoment::Hit, Splash, ESize::Body, QuietSplashBodyCm, StruckAtOnce},
+		{TEXT("Void_Spear_Movement"), EMoment::Hit, Splash, ESize::Body, QuietSplashBodyCm, StruckAtOnce},
+		{TEXT("Void_Spear_Special"), EMoment::Hit, Splash, ESize::Body, SplashBodyCm, StruckAtOnce},
 
 		// THE AURA, with any weapon.
 		// ALL ELSE OF FEEDING DARK IS SEEN BY ITS OWN KIND OF LOOK (`CataclysmFeedingDarkLook.h`).
@@ -1002,6 +1191,33 @@ namespace CataclysmSkillVisualsVoidFile
 		{TEXT("Void_Staff_Movement"), EMoment::Way, &TheFloorFolds, EForm::Fold},
 		{TEXT("Void_Staff_Movement"), EMoment::Dragged, &ThreadsOverTheWay, EForm::Threads},
 		{TEXT("Void_Staff_Movement"), EMoment::ChangesPlaces, &TheFloorTurnsOver, EForm::Page},
+
+		{TEXT("Void_Greatsword_Heavy"), EMoment::Way, &ErasureCuts, EForm::Tear},
+		{TEXT("Void_Greatsword_Heavy"), EMoment::HalfRound, &ErasureCutsHalfRound, EForm::Tear},
+		{TEXT("Void_Greatsword_Heavy"), EMoment::AllRound, &ErasureCutsAllRound, EForm::Tear},
+		{TEXT("Void_Greatsword_Heavy"), EMoment::HoldsAPlace, &TheSlitStays, EForm::Tear},
+		{TEXT("Void_Greatsword_Heavy"), EMoment::Phantom, &TheSlitOpens, EForm::Tear},
+		{TEXT("Void_Greatsword_Heavy"), EMoment::Wound, &ShardsInTheBody, EForm::Shards},
+		{TEXT("Void_Greatsword_Ultimate"), EMoment::Way, &TheFloorIsDrawnIn, EForm::Cloth},
+		{TEXT("Void_Greatsword_Ultimate"), EMoment::Dragged, &ThreadsOverTheWay, EForm::Threads},
+		{TEXT("Void_Greatsword_Ultimate"), EMoment::LeftBehind, &AHoleStaysOpen, EForm::Hole, EForm::Stones},
+		{TEXT("Void_Greatsword_Ultimate"), EMoment::HoldsAPlace, &ThreadsFromTheDrawn, EForm::Threads, EForm::Count, ThreadsAgainEverySeconds},
+		{TEXT("Void_Greatsword_Ultimate"), EMoment::Wound, &ShardsInTheBody, EForm::Shards},
+		{TEXT("Void_Greatsword_Movement"), EMoment::Leave, &StrandsFromTheBody, EForm::Drips},
+		{TEXT("Void_Greatsword_Movement"), EMoment::InTheAir, &TheDropRoundTheBody, EForm::Clot},
+		{TEXT("Void_Greatsword_Movement"), EMoment::Arrive, &TheFloorDips, EForm::Cloth},
+		{TEXT("Void_Greatsword_Movement"), EMoment::Dragged, &ThreadsOverTheWay, EForm::Threads},
+		{TEXT("Void_Greatsword_Special"), EMoment::Flight, &TheStarFlies, EForm::Clot, EForm::Lens, /*AgainEverySeconds=*/0.0f, EForm::Drips},
+		{TEXT("Void_Greatsword_Special"), EMoment::Hangs, &TheStarHangs, EForm::Clot, EForm::Lens},
+		{TEXT("Void_Greatsword_Special"), EMoment::HoldsAPlace, &ThreadsFromTheDrawn, EForm::Threads, EForm::Count, ThreadsAgainEverySeconds},
+		{TEXT("Void_Greatsword_Special"), EMoment::Arrive, &TheStarTurnsOut, EForm::Clot},
+		{TEXT("Void_Greatsword_Special"), EMoment::Dragged, &ThreadsOverTheWay, EForm::Threads},
+		{TEXT("Void_Greatsword_Special"), EMoment::Wound, &ShardsInTheBody, EForm::Shards},
+		{TEXT("Void_Dagger_Heavy"), EMoment::Wound, &ShardsInTheBody, EForm::Shards},
+		{TEXT("Void_Dagger_Special"), EMoment::Wound, &ShardsInTheBody, EForm::Shards},
+		{TEXT("Void_Spear_Ultimate"), EMoment::Cursed, &HoldOnToTheSlowed, EForm::Arm},
+		{TEXT("Void_Spear_Ultimate"), EMoment::Dragged, &ThreadsOverTheWay, EForm::Threads},
+		{TEXT("Void_Spear_Special"), EMoment::Dragged, &ThreadsOverTheWay, EForm::Threads},
 	};
 }
 

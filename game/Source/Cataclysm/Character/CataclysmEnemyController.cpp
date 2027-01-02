@@ -37,6 +37,7 @@
 #include "Character/CataclysmMinionThreat.h"
 // The player's body, which every melee reach is designed against. Issue #2706.
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmSiegeWeaponCharacter.h"
 #include "Character/CataclysmTargetCandidates.h"
 #include "Character/CataclysmTimerSpread.h"
 #include "Character/CataclysmWarCreatureCharacter.h"
@@ -779,7 +780,8 @@ AActor* ACataclysmEnemyController::ChooseFromWhatIsThere() const
 		const UCataclysmMinionThreat* Threat = Defended ? UCataclysmMinionThreat::In(GetWorld()) : nullptr;
 		const auto MayTake = [&](const AActor* Attacker)
 		{
-			return Attacker != Driven && !IsNowhere(Attacker) && UCataclysmTargeting::IsHostileTo(Attacker, Driven);
+			return Attacker != Driven && !IsNowhere(Attacker) && UCataclysmTargeting::IsHostileTo(Attacker, Driven)
+				&& !UCataclysmMinionThreat::IsAWeaponTooFarFrom(Attacker, Defended);
 		};
 		if (AActor* Attacker =
 				Threat ? Threat->RetaliationTargetFor(Defended, Driven, CurrentTarget.Get(), MayTake) : nullptr)
@@ -1041,8 +1043,9 @@ AActor* ACataclysmEnemyController::ChooseByThreat(const ACataclysmCharacterBase*
 	};
 	const auto MayFight = [&](const AActor* Enemy)
 	{
+		// NOR A SIEGE WEAPON FAR FROM THE PLAYER, by any of the ways below (`IsAWeaponTooFarFrom`).
 		return IsValid(Enemy) && Enemy != Driven && !UCataclysmSkillEffects::IsDead(Enemy)
-			&& UCataclysmTargeting::IsHostileTo(Enemy, Driven);
+			&& UCataclysmTargeting::IsHostileTo(Enemy, Driven) && !UCataclysmMinionThreat::IsAWeaponTooFarFrom(Enemy, Player);
 	};
 	const auto Eligible = [&](const AActor* Enemy)
 	{
@@ -1070,7 +1073,11 @@ AActor* ACataclysmEnemyController::ChooseByThreat(const ACataclysmCharacterBase*
 		{
 			return Candidates->NearestHostile(
 				Driven, Middle, RadiusCm,
-				[&](const ACataclysmCharacterBase& Whom) { return !bPlacesCount || !IsFull(&Whom); }, &DrivenAt);
+				[&](const ACataclysmCharacterBase& Whom)
+				{
+					return !UCataclysmMinionThreat::IsAWeaponTooFarFrom(&Whom, Player) && (!bPlacesCount || !IsFull(&Whom));
+				},
+				&DrivenAt);
 		};
 		AActor* Fresh = NearestToItOfThoseRound(PlayerAt, NearThePlayerCm);
 		const bool bFreshIsNearThePlayer = Fresh != nullptr;
@@ -1523,6 +1530,31 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 		bHasRoamTarget = false;
 		StopMovement();
 		LastAction = ECataclysmBrainAction::Idle;
+		return LastAction;
+	}
+
+	// CHOSEN BY THE CURSED ABOMINATION'S FEED, it lets go of whatever it does and runs there, by its own feet and as fast as
+	// they are. After the stun and the fear, which keep it from arriving.
+	if (ACataclysmEnemyCharacter* Food = Cast<ACataclysmEnemyCharacter>(Driven); Food && Food->RunsToItsEater.IsValid())
+	{
+		Food->CancelCharge();
+		CancelWindUp();
+		CurrentTarget = nullptr;
+		bHasRoamTarget = false;
+		if (UCataclysmSkillEffects::IsPinned(Driven))
+		{
+			StopMovement();
+			LastAction = ECataclysmBrainAction::Idle;
+			return LastAction;
+		}
+		FaceTravelDirection(Driven);
+		FAIMoveRequest Request = MakeChaseMoveRequest(Food->RunsToItsEater.Get(), 0.0f);
+		if (MoveTo(Request) == EPathFollowingRequestResult::Failed)
+		{
+			Request.SetUsePathfinding(false);
+			MoveTo(Request);
+		}
+		LastAction = ECataclysmBrainAction::Guiding;
 		return LastAction;
 	}
 
@@ -2297,6 +2329,16 @@ FVector ACataclysmEnemyController::AimPointFor(
 							  + Forward * Ability.MaxRangeCm);
 	}
 
+	// A SHOT THAT FLIES ITS WHOLE RANGE is aimed through its target at that range's end, and its lane is drawn there.
+	if (Ability.Shape == ECataclysmSkillShape::Projectile && Ability.bFliesItsWholeRange && Target)
+	{
+		const FVector Along = (Target->GetActorLocation() - Driven->GetActorLocation()).GetSafeNormal2D();
+		if (!Along.IsNearlyZero())
+		{
+			return FloorUnder(Driven, Driven->GetActorLocation() + Along * Ability.MaxRangeCm);
+		}
+	}
+
 	// ON THE FLOOR, NOT AT THE TARGET'S MIDDLE. Issue #471. A character's actor
 	// location is its capsule centre, which for the player is 96 cm up, and this
 	// value is BOTH what the marker is drawn at and what the shot is aimed at.
@@ -2334,7 +2376,7 @@ void ACataclysmEnemyController::ShowWindUpMarker(
 	if (Ability.bDrawsNoMarker)
 	{
 		// AN ATTACK WITH A WIND-UP OF ITS OWN SAYS SO ITSELF, begun beside this. 2026-12-23.
-		if (!FCataclysmEnemyVisuals::HasOwn(FCataclysmEnemyVisuals::OwnerOf(Driven), Ability.Name, ECataclysmEnemyMoment::WindUp))
+		if (!Ability.bDrawsNoCastFlare && !FCataclysmEnemyVisuals::HasOwn(FCataclysmEnemyVisuals::OwnerOf(Driven), Ability.Name, ECataclysmEnemyMoment::WindUp))
 		{
 			UCataclysmCastEffect::PlayFor(Driven, WindUpAimedAt - Driven->GetActorLocation(),
 				UCataclysmSkillEffects::DamageTypeOf(Driven), Ability.MarkerRadiusCm);
@@ -3220,10 +3262,10 @@ float ACataclysmEnemyController::ReachAgainstCm(const ACataclysmCharacterBase* A
 		const ACataclysmMinion* Minion = Cast<ACataclysmMinion>(Attacker);
 		if (Minion && UCataclysmDetonation::IsALivingBomb(Minion))
 		{
-			return Designed + UCataclysmTargeting::BodyRadiusOf(Minion) + UCataclysmTargeting::BodyRadiusOf(Target);
+			return Designed + UCataclysmTargeting::BodyRadiusOf(Minion) + UCataclysmTargeting::BodyRadiusToward(Target, Minion->GetActorLocation());
 		}
 		// AND TO THE EDGE OF A THING A RULE PLACED, which is as wide as it looks, as `HostilesWithinReach` does.
-		return Designed + FCataclysmPlacedThingRoom::SolidRadiusOf(Target);
+		return Designed + FCataclysmPlacedThingRoom::SolidRadiusToward(Target, Attacker->GetActorLocation());
 	}
 
 	// A RANGE IS LEFT AS IT IS TOO: the Gatekeeper's sweep, the Succubus's and the Sentinel's bolt, a Stalker's
@@ -3241,6 +3283,12 @@ float ACataclysmEnemyController::ReachAgainstCm(const ACataclysmCharacterBase* A
 	// and its blow starts that much further out. Asked of `BodyGrowthCm`, the one measure of it, which a lobbed
 	// attack's minimum range asks too (issue #2716). Never shortened.
 	Reach += Creature->BodyGrowthCm();
+
+	// A WEAPON OF WAR'S SIEGE, which the player's thralls fight, is long and not round.
+	if (Cast<ACataclysmSiegeWeaponCharacter>(Target))
+	{
+		return Reach + UCataclysmTargeting::BodyRadiusToward(Target, Attacker->GetActorLocation());
+	}
 
 	// THE TARGET'S BODY AS IT STANDS, scaled with it, so a rarer creature's wider body counts. A character's root is
 	// its capsule; anything without one has no width to read and adds nothing.
@@ -3269,6 +3317,19 @@ bool ACataclysmEnemyController::IsInReach(const ACataclysmCharacterBase* Attacke
 FAIMoveRequest ACataclysmEnemyController::MakeChaseMoveRequest(
 	AActor* Target, float ReachCm) const
 {
+	// A WEAPON OF WAR'S SIEGE STANDS WHERE IT IS AND HAS NO FLOOR UNDER ITS MIDDLE, where the engine would look for the end of a path
+	// and refuse the walk: the follower would press against the bank of its pit. So the walk goes to the ground before its edge.
+	if (const ACataclysmSiegeWeaponCharacter* const Weapon = Cast<ACataclysmSiegeWeaponCharacter>(Target); Weapon && Body())
+	{
+		FAIMoveRequest ToItsEdge(Weapon->GroundBefore(Body()->GetActorLocation()));
+		ToItsEdge.SetAcceptanceRadius(BeforeAnEdgeWithinCm);
+		ToItsEdge.SetUsePathfinding(true);
+		ToItsEdge.SetProjectGoalLocation(false);
+		ToItsEdge.SetReachTestIncludesAgentRadius(false);
+		ToItsEdge.SetReachTestIncludesGoalRadius(false);
+		return ToItsEdge;
+	}
+
 	// MOVETOACTOR RATHER THAN MOVETOLOCATION, because the target moves. A
 	// location is where the target was when the order was given; an actor is
 	// re-followed as it walks.

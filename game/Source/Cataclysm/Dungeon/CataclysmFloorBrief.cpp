@@ -5,6 +5,8 @@
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
+#include "Empire/CataclysmSeedMix.h"
+#include "Empire/CataclysmSurge.h"
 #include "Math/RandomStream.h"
 
 const TCHAR* FCataclysmDungeonFloorRules::UnstableDimensionsKey =
@@ -194,7 +196,17 @@ bool FCataclysmDungeonFloorRules::BossAtTheExit(
 			return true;
 		}
 	}
-	return false;
+
+	// AND LORDS OF THE DEEP, the empire tree's, 2027-01-01: every other floor has its chance, drawn from the dungeon's own
+	// seed and the floor's number, so a floor loaded again ends as it did. NOT IN A QUEST DUNGEON, whose floors end with a
+	// goal of their own, nor in a Horde, whose floors are waves in one arena with no way down between them. The Cataclysm
+	// boss dungeon and the Elite one have a boss on every floor and were answered above.
+	if (Dungeon.FloorBossChance <= 0.0f || Dungeon.bQuest || Dungeon.SubType == ECataclysmDungeonSubType::Horde)
+	{
+		return false;
+	}
+	const int32 Seed = Dungeon.EdictSeed != 0 ? Dungeon.EdictSeed : Dungeon.DungeonSeed;
+	return FRandomStream(CataclysmSeedMix::Mix(Seed, LordsOfTheDeepSalt, FloorNumber)).FRand() < Dungeon.FloorBossChance;
 }
 
 int32 FCataclysmDungeonFloorRules::SpreadFloorOf(int32 One, int32 Count, int32 TotalFloors)
@@ -431,6 +443,20 @@ void FCataclysmDungeonFloorRules::ModifiersFor(
 
 	// RULE 3, UNSTABLE DIMENSIONS, IS DRAWN LAST, BELOW, since 2026-10-01.
 
+	// RULE 7. WHAT FINDS NO PLACE ON THE LAST FLOOR IS NOT ON IT, and is not paid for there. Before rule 4, which draws none of
+	// them either.
+	const bool bLeavesSomeOut = !Dungeon.NeverOnTheLastFloor.IsEmpty() && FloorNumber >= Dungeon.TotalFloors;
+	if (bLeavesSomeOut)
+	{
+		for (const FName& Row : Dungeon.NeverOnTheLastFloor)
+		{
+			if (OutModifiers.Remove(Row) > 0)
+			{
+				OutScore = FMath::Max(0.0f, OutScore - CataclysmFloorBriefDangerOf(Dungeon, Row));
+			}
+		}
+	}
+
 	// RULE 6. AN ASCENDANT'S DIVINE EDICTS, since 2026-10-22: one on floor 1, one
 	// more a floor, four from floor 4, never one already in force, each drawn
 	// evenly on the dungeon's own stream so floor N holds floor N-1's. See
@@ -461,7 +487,8 @@ void FCataclysmDungeonFloorRules::ModifiersFor(
 	if (bAnyDungeonPool && OutModifiers.Contains(FName(RealityTwisterKey)))
 	{
 		const TArray<FCataclysmDungeonModifier> Left =
-			CataclysmFloorBriefPoolWithout(Dungeon.EveryBuiltModifier, OutModifiers);
+			CataclysmFloorBriefPoolWithout(bLeavesSomeOut ? CataclysmFloorBriefPoolWithout(Dungeon.EveryBuiltModifier, Dungeon.NeverOnTheLastFloor)
+														  : Dungeon.EveryBuiltModifier, OutModifiers);
 
 		const TArray<FCataclysmDungeonModifier> Twisted =
 			UCataclysmDungeonModifierRules::Draw(Left, 1, Stream);
@@ -530,6 +557,9 @@ FCataclysmFloorBrief FCataclysmDungeonFloorRules::BriefFor(
 	FCataclysmFloorBrief Brief;
 	Brief.FloorNumber = Floor;
 	Brief.Layout = LayoutFor(Dungeon, Floor);
+	// ONLY ON WAR'S FIELD, whose squads' places and gun pits it is about: a siege begun before it had one goes on as it was.
+	Brief.Siege = Dungeon.bTheSiege && !Dungeon.bTheDarkFloor && Brief.Layout == ECataclysmFloorLayout::WarField
+		? UCataclysmSurgeScheduler::SiegePartOfFloor(Floor) : ECataclysmSiegePart::None;
 	Brief.bBossAtTheExit = BossAtTheExit(Dungeon, Floor);
 	Brief.bOneWave = OneWave(Dungeon, Floor);
 	Brief.bWaveWalksIn = WaveWalksIn(Dungeon, Floor);
@@ -546,6 +576,8 @@ FCataclysmFloorBrief FCataclysmDungeonFloorRules::BriefFor(
 	Brief.ArenaCataclysm = Dungeon.bCataclysmArenas ? Dungeon.ArenaCataclysm : ECataclysmType::None;
 	// AND THE SHARE OF ITS COMMONS THE TREE RAISES (Hunting Grounds, 2026-12-30), for every rank rolled on the floor.
 	Brief.CommonEnemiesRaised = FMath::Clamp(Dungeon.CommonEnemiesRaised, 0.0f, 1.0f);
+	// AND HOW MANY MORE OR FEWER ENEMIES IT HOLDS. 2027-01-01.
+	Brief.EnemiesTimes = FMath::Max(0.0f, Dungeon.EnemiesTimes);
 
 	return Brief;
 }

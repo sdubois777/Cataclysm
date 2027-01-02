@@ -183,10 +183,13 @@ class TestTheCadence:
         `Simulation.surge_count` chooses on `surge_index`. Since 2026-10-20 in
         the game and 2026-10-16 in the model.
         """
+        from dataclasses import replace
         from types import SimpleNamespace
 
         from cataclysm_sim.engine import Simulation
 
+        # THE TWO SIZES ARE THE SAME 24 SINCE 2027-01-01, so the model is given another opening size to tell them apart.
+        model = replace(model, surge_opening_count=model.surge_dungeon_count + 5)
         first = Simulation.surge_count(SimpleNamespace(cfg=model, surge_index=0))
         second = Simulation.surge_count(SimpleNamespace(cfg=model, surge_index=1))
         assert model.surge_opening_count != model.surge_dungeon_count, (
@@ -296,12 +299,13 @@ class TestWhatACityFallingDoes:
             "CityFell reads bSurgeOnCityFall itself. The flag is asked inside "
             "IsDueOnCityFall; keeping it there keeps one place to change")
 
-    def test_both_start_a_falls_surge_from_four(self, surge_header, model):
-        """Issue #3018, ruled 2026-12-03: a city's fall brings a surge that starts from 4 in place of the scheduled 8,
+    def test_both_start_a_falls_surge_from_twelve(self, surge_header, model):
+        """Issue #3018, ruled 2026-12-03: a city's fall brings a surge with a base of its own (4 in place of 8
+        then, 12 in place of 24 since 2027-01-01),
         `city_fall_surge_count` in the model and `DungeonsOnCityFall` in the game, the same number. Both replace the
         base count BEFORE growth, the cap and the lethality multiplier (judgements of the same day). And the game's run
         hands the fall's flag through `RollWave` to `DungeonsInNextSurge`, or the constant would be read by nothing."""
-        assert number(surge_header, "DungeonsOnCityFall") == model.city_fall_surge_count == 4
+        assert number(surge_header, "DungeonsOnCityFall") == model.city_fall_surge_count == 12
 
         import inspect
 
@@ -397,13 +401,13 @@ class TestWhatAnEmptyBoardDoes:
         assert ("Dungeon.Type == ECataclysmDungeonType::Basic && !Dungeon.bBonus"
                 in ordinary), ordinary
 
-    def test_both_bring_the_scheduled_count_plus_four(self, surge_header, model):
-        """The owner's ruling of 2026-11-24, "Flat +4, no stacking": the model adds
+    def test_both_bring_the_scheduled_count_plus_twelve(self, surge_header, model):
+        """The owner's ruling of 2026-11-24, "Flat +4, no stacking", tripled with the surges on 2027-01-01: the model adds
         `empty_board_surge_extra` and the game `ExtraDungeonsOnEmptyBoard`, the same
         number, BEFORE the cap and the lethality multiplier in both (the
         coordinating session's judgement of the same day)."""
         assert model.empty_board_surge_larger is True
-        assert number(surge_header, "ExtraDungeonsOnEmptyBoard") == model.empty_board_surge_extra == 4
+        assert number(surge_header, "ExtraDungeonsOnEmptyBoard") == model.empty_board_surge_extra == 12
 
         import inspect
 
@@ -741,23 +745,25 @@ class TestWhatADungeonIs:
     # pinned apart in a file of their own; the game's layer wrote the new rows
     # here and took the skip out, as that file said to.
     #
-    # AN OUTPOST'S ORDINARY ROW IS 5 TO 10 FLOORS SINCE ISSUE #2749 (B9), ruled
-    # 2026-11-19; it was 8 to 15. Its damage did not move.
+    # SHORT SINCE 2027-01-01, the owner's 5, 10 and 15 floors by ring; an ordinary dungeon's hit is 0.7 of what it was
+    # with it, because three times as many arrive. A Quest row is the floors of Death's horde, two waves to a floor; a
+    # Rift, a Hollow and War's siege have a depth of their own. An Outpost's ordinary row was 5 to 10 floors from
+    # issue #2749 (B9, 2026-11-19) and 8 to 15 before it.
     SPECS = {
-        ("Basic", "Outpost"):        (5, 10, 70.0, 175.0),
-        ("Basic", "Bulwark"):        (15, 25, 189.0, 700.0),
-        ("Basic", "Sanctuary"):      (25, 40, 448.0, 1680.0),
-        ("Basic", "Pillar"):         (40, 60, 840.0, 3150.0),
+        ("Basic", "Outpost"):        (3, 5, 49.0, 122.5),
+        ("Basic", "Bulwark"):        (6, 10, 132.3, 490.0),
+        ("Basic", "Sanctuary"):      (11, 15, 313.6, 1176.0),
+        ("Basic", "Pillar"):         (15, 20, 588.0, 2205.0),
 
-        ("Quest", "Outpost"):        (20, 30, 0.0, 0.0),
-        ("Quest", "Bulwark"):        (30, 45, 0.0, 0.0),
-        ("Quest", "Sanctuary"):      (30, 50, 0.0, 0.0),
-        ("Quest", "Pillar"):         (50, 70, 0.0, 0.0),
+        ("Quest", "Outpost"):        (10, 12, 0.0, 0.0),
+        ("Quest", "Bulwark"):        (11, 14, 0.0, 0.0),
+        ("Quest", "Sanctuary"):      (13, 15, 0.0, 0.0),
+        ("Quest", "Pillar"):         (15, 15, 0.0, 0.0),
 
-        ("FallenCity", "Outpost"):   (20, 35, 0.0, 0.0),
-        ("FallenCity", "Bulwark"):   (40, 60, 0.0, 0.0),
-        ("FallenCity", "Sanctuary"): (60, 85, 0.0, 0.0),
-        ("FallenCity", "Pillar"):    (80, 120, 0.0, 0.0),
+        ("FallenCity", "Outpost"):   (8, 10, 0.0, 0.0),
+        ("FallenCity", "Bulwark"):   (12, 15, 0.0, 0.0),
+        ("FallenCity", "Sanctuary"): (16, 20, 0.0, 0.0),
+        ("FallenCity", "Pillar"):    (16, 20, 0.0, 0.0),
 
         ("Cataclysm", "Pillar"):     (100, 150, 0.0, 0.0),
     }
@@ -1342,26 +1348,25 @@ class TestWhatAFallenCityIs:
     def test_the_games_depth_is_the_siege_that_took_the_city(self):
         """The game derives the depth; it does not roll it.
 
-        `docs/Cataclysm_GDD_v2.md` section VIII: "Floor count equals the number
-        of dungeons that were in the city when it fell (minimum 20/40/60 for
-        Outpost/Bulwark/Sanctuary)". The spec's shallow ends ARE those minimums,
-        so the game reads the floor from there rather than writing it twice.
+        `docs/Cataclysm_GDD_v2.md` section VIII: as deep as the number of dungeons that were in the city when it fell, at
+        least 8, 12 and 16 floors and at most 10, 15 and 20 (2027-01-01; "minimum 20/40/60" and no most until then). The
+        spec's two ends ARE those limits, so the game reads them from there rather than writing them twice.
         """
         source = read(REPO_ROOT / "game" / "Source" / "CataclysmEmpire"
                       / "Empire" / "CataclysmSurge.cpp")
 
         made = source.split("MakeFallenCityDungeon(", 1)[1].split("\n}", 1)[0]
 
-        assert "FMath::Max(Absorbed, Spec.LeastFloors)" in made, (
-            "MakeFallenCityDungeon no longer takes the deeper of the absorbed "
-            "count and the tier's minimum, which is the design's rule")
+        assert "FMath::Clamp(Absorbed, Spec.LeastFloors, Spec.MostFloors)" in made, (
+            "MakeFallenCityDungeon no longer holds the absorbed count between the "
+            "tier's least and most, which is the design's rule")
 
         assert "Stream" not in made, (
             "MakeFallenCityDungeon draws on a random stream. A Fallen City's "
             "depth is determined by what the city was carrying, not rolled")
 
     @pytest.mark.parametrize("tier", ["Outpost", "Bulwark", "Sanctuary", "Pillar"])
-    @pytest.mark.parametrize("carrying", [0, 1, 3, 150])
+    @pytest.mark.parametrize("carrying", [0, 1, 9, 13, 18, 150])
     def test_the_model_sizes_it_by_the_games_rule(self, tier, carrying):
         """ISSUE #1341, FIXED. This class held a test that asserted the model
         rolled the depth while the game derived it, so the two disagreeing
@@ -1371,10 +1376,10 @@ class TestWhatAFallenCityIs:
         The model's `_fall` is driven with `carrying` ordinary dungeons on a
         city of each size, and the Fallen City it leaves must be as deep as the
         game's `MakeFallenCityDungeon` makes it: `FMath::Max(1, DungeonsAbsorbed)`,
-        then `FMath::Max(Absorbed, Spec.LeastFloors)`. Both halves read the same
-        shallow ends, which `TestTheSpecTable` compares. 150 is above every
-        spec's deep end, so a model that still rolled could not pass by landing
-        on the number, and 0 checks the game's floor of one.
+        then `FMath::Clamp(Absorbed, Spec.LeastFloors, Spec.MostFloors)`. Both
+        halves read the same two ends, which `TestWhatADungeonIs` compares. 150 is
+        above every spec's deep end, 9, 13 and 18 lie between two ends, and 0
+        checks the game's floor of one.
         """
         from dataclasses import replace
 
@@ -1385,7 +1390,7 @@ class TestWhatAFallenCityIs:
                       / "Empire" / "CataclysmSurge.cpp")
         made = source.split("MakeFallenCityDungeon(", 1)[1].split("\n}", 1)[0]
         assert "FMath::Max(1, DungeonsAbsorbed)" in made
-        assert "FMath::Max(Absorbed, Spec.LeastFloors)" in made
+        assert "FMath::Clamp(Absorbed, Spec.LeastFloors, Spec.MostFloors)" in made
 
         cfg = replace(TuningConfig(), tier=1, surge_on_city_fall=False,
                       surge_on_empty_board=False).with_tree(TREE_NONE)
@@ -1401,8 +1406,8 @@ class TestWhatAFallenCityIs:
                   if d.dtype is DungeonType.FALLEN_CITY and d.city_id == city.cid]
         assert len(fallen) == 1
 
-        least = cfg.spec(DungeonType.FALLEN_CITY, CityTier(tier)).floors[0]
-        games = max(max(1, carrying), least)
+        least, most = cfg.spec(DungeonType.FALLEN_CITY, CityTier(tier)).floors
+        games = min(max(1, carrying, least), most)
         assert fallen[0].floors == games, (
             f"a {tier} that fell carrying {carrying} ordinary dungeons left a "
             f"{fallen[0].floors}-floor Fallen City in the model; the game's rule "
@@ -2504,7 +2509,7 @@ class TestTheEarnedBossDungeon:
 
         branch = self.per_cataclysm_branch()
         assert "d.floors = self._per_cataclysm_boss_floors()" in branch
-        assert "d.run_days = self._walk_days(1, d.subtype)" in branch
+        assert "d.run_days = self._walk_days(1, d.subtype, d.did)" in branch
         assert "return self.cfg.arena_reference_floors" in self.model_code(Simulation._per_cataclysm_boss_floors)
         assert model.boss_depth == "scored"
 
@@ -2620,8 +2625,8 @@ class TestTheHandWorkedFiguresInTheUnrealTest:
         header.
 
         THE LADDERS BELOW ARE THE MODEL'S ARITHMETIC AT THE GAME'S THREE
-        STARTING NUMBERS: 90 days, an opening wave of 12 and 8 a wave after
-        it, in both halves since the game's layer of 2026-10-20, and
+        STARTING NUMBERS: 90 days, an opening wave of 24 and 24 a wave after
+        it, in both halves since 2027-01-01 (12 and 8 from 2026-10-20), and
         `TestTheCadence` holds them equal, so this is also the ladder at
         `TuningConfig()`. It is still read from the header: what this class
         holds is that the model's FORMULA gives the Unreal test's figures from
@@ -2670,39 +2675,45 @@ class TestTheHandWorkedFiguresInTheUnrealTest:
         assert self.gap_at("accelerating", 13) == pytest.approx(25.0, abs=0.01)
 
     def test_the_swelling_ladder_still_holds(self):
-        """The opening 12, then 8 plus half a dungeon a surge, truncated, to
-        the ceiling of 14, first reached at index 12. Until 2026-10-20 it was
-        5, 5, 6, 6, 7 and the ceiling at index 18."""
-        assert self.count_at("swelling", "standard", 0) == 12
-        assert self.count_at("swelling", "standard", 1) == 8
-        assert self.count_at("swelling", "standard", 2) == 9
-        assert self.count_at("swelling", "standard", 3) == 9
-        assert self.count_at("swelling", "standard", 4) == 10
-        assert self.count_at("swelling", "standard", 11) == 13
-        assert self.count_at("swelling", "standard", 12) == 14
-        assert self.count_at("swelling", "standard", 17) == 14
-        assert self.count_at("swelling", "standard", 18) == 14
-        assert self.count_at("swelling", "standard", 20) == 14
+        """The opening 24, then 24 plus one and a half dungeons a surge, truncated, to the ceiling of 42, first reached at
+        index 12. THE LIMIT OF 30 NEW DUNGEONS A SURGE is not in `surge_count`: the model keeps to it where it makes the
+        wave, over all its Cataclysms, and the game at the end of `DungeonsInNextSurge`, as the next test holds."""
+        assert [self.count_at("swelling", "standard", index)
+                for index in (0, 1, 2, 3, 4, 5, 11, 12, 17, 18, 20)] == [24, 25, 27, 28, 30, 31, 40, 42, 42, 42, 42]
+
+    def test_both_bring_at_most_thirty_new_dungeons_in_one_surge(self, surge_header, model):
+        """The owner's order of 2027-01-01 as the coordinating session put it: "AT MOST 30 NEW DUNGEONS IN ONE SURGE, AND
+        NOTHING HITS HARDER FOR WHAT IS CUT OFF, in the game and in the model"."""
+        from dataclasses import replace
+
+        from cataclysm_sim.engine import Simulation
+
+        assert number(surge_header, "MostNewDungeonsInOneSurge") == model.surge_new_dungeons_most == 30
+        body = body_of(read(REPO_ROOT / "game" / "Source" / "CataclysmEmpire" / "Empire" / "CataclysmSurge.cpp"),
+                       "int32 UCataclysmSurgeScheduler::DungeonsInNextSurge(")
+        assert ("return FMath::Clamp(FMath::TruncToInt(Count * DungeonMultiplier()), 1, MostNewDungeonsInOneSurge);"
+                in body), body[-300:]
+        for asked, arrive in ((30, 30), (29, 29), (80, 30)):
+            sim = Simulation(replace(model, surge_opening_count=asked, cataclysm_volume_exponent=0.0), seed=1)
+            sim.dungeons.clear()
+            sim.surge_index = 0
+            sim.trigger_surge()
+            assert len(sim.dungeons) == arrive, (asked, len(sim.dungeons))
 
     def test_heretic_brings_a_quarter_more_at_the_opening_and_after(self):
-        """trunc(12 x 1.25) = 15 at the opening wave and trunc(8 x 1.25) =
-        10 after it, a quarter more each time. At 5 a wave, until
-        2026-10-20, it was trunc(6.25) = 6, a fifth more; at a wave of four
-        it was 5, a quarter more. The design document says "25% more
-        dungeons"."""
-        assert self.count_at("static", "standard", 0) == 12
-        assert self.count_at("static", "hardcore", 0) == 12
-        assert self.count_at("static", "heretic", 0) == 15
-        assert self.count_at("static", "standard", 1) == 8
-        assert self.count_at("static", "hardcore", 1) == 8
-        assert self.count_at("static", "heretic", 1) == 10
+        """24 x 1.25 = 30 at every wave, a quarter more and exactly the most one surge may bring. The design document says
+        "25% more dungeons"."""
+        for index in (0, 1):
+            assert self.count_at("static", "standard", index) == 24
+            assert self.count_at("static", "hardcore", index) == 24
+            assert self.count_at("static", "heretic", index) == 30
 
-    def test_heretic_at_the_ceiling_is_still_seventeen(self):
+    def test_heretic_at_the_ceiling_is_above_the_standard_ceiling(self):
         """The figure the ordering argument turns on. If it ever equals the
         Standard ceiling again, the cap has moved back in front of the
         multiplier."""
-        assert self.count_at("swelling", "heretic", 20) == 17
-        assert self.count_at("swelling", "standard", 20) == 14
+        assert self.count_at("swelling", "heretic", 20) == 52
+        assert self.count_at("swelling", "standard", 20) == 42
 
     def test_the_unreal_test_carries_those_same_figures(self):
         text = read(SURGE_TESTS)

@@ -1,5 +1,5 @@
-"""The shapes of the forms that only the Void's Staff has, in plain Python as in `void_form_shapes.py`: a ball, the stones a well draws in, a sack of
-skin, a strip of floor that folds and a round piece of it that turns over. `generate_void_staff.py` builds them.
+"""The shapes of the forms that only the Void's Staff and its Greatsword have, in plain Python as in `void_form_shapes.py`: a ball, the stones a well draws in, a sack of
+skin, a strip of floor that folds, a round piece of it that turns over, one that is drawn together like a cloth, and an eye that lies in a blade. `generate_void_staff.py` builds them.
 
 EACH IS DRAWN HERE AT REST; the material (`void_staff_texts.py`) works out where every corner goes. A BALL is one metre wide. A STONE lies round its
 own middle, a tenth as large as its number says it may be, and the whole part of its first number says which stone it is. THE SACK carries only where a
@@ -19,6 +19,10 @@ SACK_ROUND, SACK_UP = 144, 30
 FOLDS, FOLD_STEPS, FOLD_ACROSS = 5, 4, 12
 #: A page's quads from the line it turns about to its rim, and round that rim.
 PAGE_OUT, PAGE_ROUND = 16, 40
+#: A cloth's quads from its middle to its edge, and round it: four across its narrowest fold, 30 cm wide and three meters out.
+CLOTH_OUT, CLOTH_ROUND = 30, 224
+#: An eye's quads round it, from its middle to the lids' edge, and over the lids.
+EYE_ROUND, EYE_BALL, EYE_LID = 40, 6, 6
 
 
 def lens():
@@ -73,4 +77,27 @@ def page():
     return _grid(points, PAGE_ROUND, PAGE_OUT, 0)
 
 
-SHAPES = {"SM_Void_Ball": ball, "SM_Void_Lens": lens, "SM_Void_Stones": stones, "SM_Void_Sack": sack, "SM_Void_Fold": fold, "SM_Void_Page": page}
+def cloth():
+    """A round piece of floor from its middle to its edge: the first number says how far round, the second how far out. Only those are used. Its corners stand closer near the
+    middle, where the folds are narrow."""
+    points = []
+    for out in range(CLOTH_OUT, -1, -1):
+        far = (out / CLOTH_OUT) ** 1.3
+        for step in range(CLOTH_ROUND + 1):
+            turn = step / CLOTH_ROUND * math.tau
+            points.append(((50 * far * math.cos(turn), 50 * far * math.sin(turn), 0.0), (step / CLOTH_ROUND, far)))
+    return _grid(points, CLOTH_OUT, CLOTH_ROUND, 0)
+
+
+def blade_eye():
+    """An eye that lies in a flat, 100 long and 60 wide: the first number says how far round, the second how far out, over 1 on its lids. Only those are used. ITS OWN +X IS OUT OF THE FLAT."""
+    points = []
+    for out in range(EYE_BALL + EYE_LID, -1, -1):
+        far = out / EYE_BALL if out <= EYE_BALL else 1 + (out - EYE_BALL) / EYE_LID
+        for step in range(EYE_ROUND + 1):
+            turn = step / EYE_ROUND * math.tau
+            points.append(((3.0 * (2 - far), 25 * far * math.cos(turn), 15 * far * math.sin(turn)), (step / EYE_ROUND, far)))
+    return _grid(points, EYE_BALL + EYE_LID, EYE_ROUND, 0)
+
+
+SHAPES = {"SM_Void_BladeEye": blade_eye, "SM_Void_Ball": ball, "SM_Void_Clot": lens, "SM_Void_Cloth": cloth, "SM_Void_Lens": lens, "SM_Void_Stones": stones, "SM_Void_Sack": sack, "SM_Void_Fold": fold, "SM_Void_Page": page}

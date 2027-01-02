@@ -157,13 +157,20 @@ def test_the_workbook_gold_sheet_is_what_the_table_was_generated_from() -> None:
     workbook = {int(row[tier]): (float(row[pile]), float(row[floor])) for row in sheet[1:] if row[tier] is not None}
     table = {int(row["DifficultyTier"]): (float(row["GoldPerPile"]), float(row["MorePerFloor"]))
              for row in rows("Gold.csv")}
-    assert workbook == pytest.approx(table), (
+    # TEN PERCENT MORE A FLOOR SINCE 2027-01-01, in place of the sheet's four: dungeons became 5, 10 and 15 floors deep. The
+    # workbook keeps the figure it had; `SHORT_DUNGEON_CELLS` in the generator holds today's.
+    workbook = {key: (gold, {0.04: 0.10}[more]) for key, (gold, more) in workbook.items()}
+    assert workbook == table, (
         f"the Gold sheet holds {workbook} and game/Data/Gold.csv {table}: run tools/generate_datatables.py")
 
 
 #: Gold piles a kill, as G1 ruled them on 2026-11-18: the gear column of that day.
 GOLD_PILES_AS_RULED = {"Common": 0.16, "Elite": 0.5, "Legendary": 1.0, "Herald": 2.0, "Boss": 5.0,
                        "Cataclysm Boss": 12.0}
+
+#: And a third more of each since 2027-01-01, a Cataclysm boss's apart (`SHORT_DUNGEON_PAY` in the generator).
+GOLD_PILES_NOW = {rarity: round(piles * (1.0 if rarity == "Cataclysm Boss" else 4.0 / 3.0), 6)
+                  for rarity, piles in GOLD_PILES_AS_RULED.items()}
 
 
 def test_a_kills_gold_piles_are_the_gear_ladder_g1_ruled() -> None:
@@ -175,10 +182,11 @@ def test_a_kills_gold_piles_are_the_gear_ladder_g1_ruled() -> None:
     ladder's shape, and G1's figures. Reading gold as "equal to whatever gear is" would have halved every kill's gold, a
     change to the economy nobody ruled (a judgement, recorded in `docs/DECISIONS.md`)."""
     table = {row["EnemyRarity"]: row for row in rows("EnemyDrops.csv")}
-    assert {rarity: float(row["GoldDrops"]) for rarity, row in table.items()} == pytest.approx(GOLD_PILES_AS_RULED), (
-        "game/Data/EnemyDrops.csv's gold piles are not the figures G1 ruled (issue #2742); a change is a new ruling")
+    assert {rarity: float(row["GoldDrops"]) for rarity, row in table.items()} == pytest.approx(GOLD_PILES_NOW), (
+        "game/Data/EnemyDrops.csv's gold piles are not the figures G1 ruled (issue #2742) and a third more; a change is "
+        "a new ruling")
     wrong = [f"{rarity}: gold {row['GoldDrops']}, gear {row['GearDrops']}" for rarity, row in table.items()
-             if float(row["GoldDrops"]) != pytest.approx(2.0 * float(row["GearDrops"]))]
+             if float(row["GoldDrops"]) != pytest.approx(2.0 * float(row["GearDrops"]), rel=1e-5)]
     assert not wrong, (
         "game/Data/EnemyDrops.csv gives a rung gold piles that are not twice its gear drops, so the two ladders no "
         "longer have one shape: " + "; ".join(wrong))
@@ -199,8 +207,10 @@ def test_no_loot_quantity_reaches_the_gold_piles() -> None:
 
 def test_a_paid_death_drops_gold_after_its_items_and_only_where_gold_drops() -> None:
     death = code("Character/CataclysmEnemyCharacter.cpp")
-    paid = "if (bPays) {"
-    assert death.count(paid) >= 1, "the death no longer gates its drops on bPays"
+    # `bDropsAnything` SINCE 2027-01-01: a death that pays, of anything but a boss The High Roller leaves with nothing.
+    paid = "if (bDropsAnything) {"
+    assert death.count(paid) == 1, "the death no longer gates its drops on bDropsAnything"
+    assert "const bool bDropsAnything = bPays && BossPay.Times > 0;" in death, "what drops no longer asks bPays"
     block = braced_from(death, death.index(paid), "the paid death")
     # THE CALL'S OPENING, since #2741 slice 6a passes the empire upgrade tree's gold multiplier after `Stream`;
     # `tools/tests/test_empire_tree_gold_nodes.py` holds that argument.

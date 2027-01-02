@@ -1260,6 +1260,10 @@ def roll_item(slot: str, tier: int, magic_find: float, rng, rarity: str | None =
 # What a kill drops
 # --------------------------------------------------------------------------
 
+#: How many times what it was before 2027-01-01 a kill pays: experience, the chance of gear, materials and gems, and gold.
+#: The coordinating session's figure in the plan the owner answered with "Yes, build it".
+SHORT_DUNGEON_PAY = 4.0 / 3.0
+
 #: How many gear items a kill of each enemy rarity is expected to drop, before
 #: loot quantity. Mirrors the Gear Drops column of the Enemy Drops sheet in
 #: `docs/All_Things_Cataclysm.xlsx`.
@@ -1271,9 +1275,11 @@ def roll_item(slot: str, tier: int, magic_find: float, rng, rarity: str | None =
 #: AN EXPECTED COUNT RATHER THAN A CHANCE, which matters above Legendary. A
 #: chance cannot exceed one, and a Cataclysm Boss has to be able to drop six
 #: things. It is a MEAN and not a fixed count: `roll_count` draws the actual
-#: number from a Poisson distribution with this as its mean, so 0.08 means a
-#: Common kill gives nothing about twelve times in thirteen and occasionally
-#: gives two.
+#: number from a Poisson distribution with this as its mean, so 0.107 means a
+#: Common kill gives nothing about nine times in ten and occasionally gives two.
+#:
+#: A THIRD MORE SINCE 2027-01-01 for every rarity but the last boss's (0.08 to 2.5 until then), because a campaign of
+#: short dungeons walks fewer floors: `SHORT_DUNGEON_PAY`, here and in `tools/generate_datatables.py`.
 #:
 #: HALVED ON 2026-11-24, every rarity alike, by the project owner (issue #2853,
 #: "Halve gear drops (Recommended)"): a tier 1 floor of 258 creatures dropped
@@ -1288,8 +1294,8 @@ def roll_item(slot: str, tier: int, magic_find: float, rng, rarity: str | None =
 #: chance for an item to drop from a normal monster is 16%" -- taken as a
 #: starting point because this design had none. It was not a measured
 #: equivalent: their figure covers currency and everything else a monster can
-#: drop, not gear alone, so the real gear-only rate there is lower. 0.08 is
-#: half of it.
+#: drop, not gear alone, so the real gear-only rate there is lower. 0.08
+#: was half of it, and 0.107 is a third more than that.
 #:
 #: PER ENEMY RATHER THAN PER FLOOR, chosen by the project owner on 2026-08-18.
 #: A per-floor budget was proposed first and rejected: nothing in the design
@@ -1299,11 +1305,11 @@ def roll_item(slot: str, tier: int, magic_find: float, rng, rarity: str | None =
 #: enemies happen to be, which also means no second number has to be invented
 #: before the dungeon generator decides how many enemies a floor holds.
 ENEMY_GEAR_DROPS: dict[str, float] = {
-    "Common":          0.08,
-    "Elite":           0.25,
-    "Legendary":       0.5,
-    "Herald":          1.0,
-    "Boss":            2.5,
+    "Common":          0.106667,
+    "Elite":           0.333333,
+    "Legendary":       0.666667,
+    "Herald":          1.333333,
+    "Boss":            3.333333,
     "Cataclysm Boss":  6.0,
 }
 
@@ -1504,11 +1510,11 @@ def roll_the_cataclysm_bosses_piece(enemy_rarity: str, tier: int, magic_find: fl
 #: The two columns are stored separately rather than one being computed from the
 #: other, so either can be tuned without the other.
 ENEMY_MATERIAL_DROPS: dict[str, float] = {
-    "Common":          0.04,
-    "Elite":           0.125,
-    "Legendary":       0.25,
-    "Herald":          0.5,
-    "Boss":            1.25,
+    "Common":          0.053333,
+    "Elite":           0.166667,
+    "Legendary":       0.333333,
+    "Herald":          0.666667,
+    "Boss":            1.666667,
     "Cataclysm Boss":  3.0,
 }
 
@@ -1738,11 +1744,11 @@ GEM_DROPS_PER_GEAR_DROP = 0.0140
 #: the Gem Drops column of the Enemy Drops sheet, which is authoritative, as the
 #: gear and material columns are. A lower tier drops `gem_drop_share` of it.
 ENEMY_GEM_DROPS: dict[str, float] = {
-    "Common":          0.00112,
-    "Elite":           0.0035,
-    "Legendary":       0.007,
-    "Herald":          0.014,
-    "Boss":            0.035,
+    "Common":          0.001493,
+    "Elite":           0.004667,
+    "Legendary":       0.009333,
+    "Herald":          0.018667,
+    "Boss":            0.046667,
     "Cataclysm Boss":  0.084,
 }
 
@@ -2414,7 +2420,8 @@ def _check_gems_follow_the_gear_column() -> None:
             "the gem and gear drop tables cover different enemy rarities: "
             f"{sorted(set(ENEMY_GEM_DROPS) ^ set(ENEMY_GEAR_DROPS))}")
     for rarity, gems in ENEMY_GEM_DROPS.items():
-        if abs(gems - ENEMY_GEAR_DROPS[rarity] * GEM_DROPS_PER_GEAR_DROP) > 1e-9:
+        # A MILLIONTH, because both tables are written to six places.
+        if abs(gems - ENEMY_GEAR_DROPS[rarity] * GEM_DROPS_PER_GEAR_DROP) > 1e-6:
             raise AssertionError(
                 f"a {rarity} drops {gems} gems against "
                 f"{ENEMY_GEAR_DROPS[rarity]} x {GEM_DROPS_PER_GEAR_DROP}")

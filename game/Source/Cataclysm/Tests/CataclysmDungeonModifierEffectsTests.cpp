@@ -2059,7 +2059,7 @@ namespace CataclysmDungeonModifierEffectsTest
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmModifierEffectsShareTest,
-	"Cataclysm.DungeonModifierEffects.EachFloorTakesOnePercentUpToSixty",
+	"Cataclysm.DungeonModifierEffects.EachFloorTakesThreePercentUpToSixty",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmModifierEffectsShareTest::RunTest(const FString& Parameters)
@@ -2074,8 +2074,8 @@ bool FCataclysmModifierEffectsShareTest::RunTest(const FString& Parameters)
 		float Expected;
 	};
 	const FCase Cases[] = {
-		{0, 0.0f}, {1, 1.0f}, {2, 2.0f}, {10, 10.0f}, {59, 59.0f},
-		{60, 60.0f}, {61, 60.0f}, {150, 60.0f},
+		{0, 0.0f}, {1, 3.0f}, {2, 6.0f}, {10, 30.0f}, {19, 57.0f},
+		{20, 60.0f}, {21, 60.0f}, {150, 60.0f},
 	};
 
 	for (const FCase& Case : Cases)
@@ -2115,13 +2115,13 @@ bool FCataclysmModifierEffectsOnlyTheFloorsTest::RunTest(const FString& Paramete
 	TestTrue(TEXT("a floor carrying only an unbuilt modifier takes nothing"),
 			 Effects::PlayerEffectsFor({EdictOfSilence}, 30).IsEmpty());
 
-	const FCataclysmPlayerFloorEffects Starved = Effects::PlayerEffectsFor({Starvation}, 30);
+	const FCataclysmPlayerFloorEffects Starved = Effects::PlayerEffectsFor({Starvation}, 10);
 	TestEqual(TEXT("Starvation takes health"), Starved.MaxHealthLessPercent, 30.0f, 0.001f);
 	TestEqual(TEXT("and energy shield by the same share"),
 			  Starved.MaxEnergyShieldLessPercent, 30.0f, 0.001f);
 	TestEqual(TEXT("and no mana"), Starved.MaxManaLessPercent, 0.0f, 0.001f);
 
-	const FCataclysmPlayerFloorEffects Parched = Effects::PlayerEffectsFor({Dehydration}, 30);
+	const FCataclysmPlayerFloorEffects Parched = Effects::PlayerEffectsFor({Dehydration}, 10);
 	TestEqual(TEXT("Dehydration takes mana"), Parched.MaxManaLessPercent, 30.0f, 0.001f);
 	TestEqual(TEXT("and no health"), Parched.MaxHealthLessPercent, 0.0f, 0.001f);
 	TestEqual(TEXT("and no energy shield"), Parched.MaxEnergyShieldLessPercent, 0.0f, 0.001f);
@@ -2166,16 +2166,16 @@ bool FCataclysmModifierEffectsLessTest::RunTest(const FString& Parameters)
 				 Modifier.Bucket == ECataclysmStatBucket::More);
 		TestTrue(FString::Printf(TEXT("%s: from a dungeon rule"), Stat),
 				 Modifier.Source == ECataclysmModifierSource::DungeonRule);
-		TestEqual(FString::Printf(TEXT("%s: 10%% less on floor 10"), Stat),
-				  Modifier.Value, -10.0f, 0.001f);
+		TestEqual(FString::Printf(TEXT("%s: 30%% less on floor 10"), Stat),
+				  Modifier.Value, -30.0f, 0.001f);
 		TestTrue(FString::Printf(TEXT("%s: for every skill, not a scoped one"), Stat),
 				 Modifier.RequiredTags.IsEmpty());
 	}
 
 	// **THE POINT OF THE LESS BUCKET, MEASURED.** A base of 100 carrying +200%
-	// increased from gear is 300. Ten per cent LESS of that is 270; ten points
-	// taken out of the increases instead would be 290, a 3.3% loss where the row
-	// says 10%. The pipeline refusing a More from this source would give 300.
+	// increased from gear is 300. Thirty per cent LESS of that is 210; thirty points
+	// taken out of the increases instead would be 270, a 10% loss where the row
+	// says 30%. The pipeline refusing a More from this source would give 300.
 	FCataclysmStatModifier Gear;
 	Gear.Bucket = ECataclysmStatBucket::Increased;
 	Gear.Source = ECataclysmModifierSource::GearAffix;
@@ -2186,8 +2186,8 @@ bool FCataclysmModifierEffectsLessTest::RunTest(const FString& Parameters)
 
 	const FCataclysmStatBreakdown Result = UCataclysmStatPipeline::Evaluate(
 		100.0f, Line, FGameplayTagContainer(), FCataclysmStatConditions());
-	TestEqual(TEXT("a tenth of the finished 300, not ten points of the increases"),
-			  Result.Final, 270.0f, 0.01f);
+	TestEqual(TEXT("three tenths of the finished 300, not thirty points of the increases"),
+			  Result.Final, 210.0f, 0.01f);
 	TestEqual(TEXT("and nothing was refused"), Result.RejectedMoreCount, 0);
 
 	return true;
@@ -2227,21 +2227,21 @@ bool FCataclysmModifierEffectsReachTheCharacterTest::RunTest(const FString& Para
 			 Effects::ApplyToCharacter(Effects::PlayerEffectsFor({Starvation}, 10),
 									   Character.AbilitySystem, Character.Equipment));
 
-	TestEqual(TEXT("maximum health is 10% less on floor 10"),
-			  Character.Read(Vital::GetMaxHealthAttribute()), BareHealth * 0.9f, 0.01f);
+	TestEqual(TEXT("maximum health is 30% less on floor 10"),
+			  Character.Read(Vital::GetMaxHealthAttribute()), BareHealth * 0.7f, 0.01f);
 	TestEqual(TEXT("maximum mana is untouched by Starvation"),
 			  Character.Read(Vital::GetMaxManaAttribute()), BareMana, 0.01f);
-	TestEqual(TEXT("maximum energy shield is 10% less, whatever it was"),
-			  Character.Read(Vital::GetMaxEnergyShieldAttribute()), BareShield * 0.9f, 0.01f);
+	TestEqual(TEXT("maximum energy shield is 30% less, whatever it was"),
+			  Character.Read(Vital::GetMaxEnergyShieldAttribute()), BareShield * 0.7f, 0.01f);
 
-	// THE SHIELD LINE ABOVE IS EXACT EVEN FOR A CLASS WITH NO SHIELD, where 0.9
+	// THE SHIELD LINE ABOVE IS EXACT EVEN FOR A CLASS WITH NO SHIELD, where 0.7
 	// of nothing is nothing. So the rule's arrival on that stat is checked in the
 	// stored inputs as well, which a class with no shield still records.
 	const FCataclysmStatModifier* OnShield =
 		DungeonRuleOn(Character.AbilitySystem, TEXT("max_energy_shield"));
 	if (TestNotNull(TEXT("the shield's stat line carries the dungeon rule"), OnShield))
 	{
-		TestEqual(TEXT("as 10% less"), OnShield->Value, -10.0f, 0.001f);
+		TestEqual(TEXT("as 30% less"), OnShield->Value, -30.0f, 0.001f);
 	}
 
 	// NOW DEHYDRATION ALONE: the health comes back and the mana goes.
@@ -2249,8 +2249,8 @@ bool FCataclysmModifierEffectsReachTheCharacterTest::RunTest(const FString& Para
 							  Character.AbilitySystem, Character.Equipment);
 	TestEqual(TEXT("health is back when Starvation is not on the floor"),
 			  Character.Read(Vital::GetMaxHealthAttribute()), BareHealth, 0.01f);
-	TestEqual(TEXT("maximum mana is 10% less under Dehydration"),
-			  Character.Read(Vital::GetMaxManaAttribute()), BareMana * 0.9f, 0.01f);
+	TestEqual(TEXT("maximum mana is 30% less under Dehydration"),
+			  Character.Read(Vital::GetMaxManaAttribute()), BareMana * 0.7f, 0.01f);
 
 	// AND LEAVING GIVES EVERYTHING BACK EXACTLY.
 	Effects::ApplyToCharacter(FCataclysmPlayerFloorEffects(),
@@ -2296,8 +2296,8 @@ bool FCataclysmModifierEffectsSurviveARefreshTest::RunTest(const FString& Parame
 	// but where this refresh looks, it would be dropped here.
 	Character.Equipment->RefreshAttributes(Character.AbilitySystem);
 
-	TestEqual(TEXT("still 20% less after a refresh made for another reason"),
-			  Character.Read(Vital::GetMaxHealthAttribute()), BareHealth * 0.8f, 0.01f);
+	TestEqual(TEXT("still 60% less after a refresh made for another reason"),
+			  Character.Read(Vital::GetMaxHealthAttribute()), BareHealth * 0.4f, 0.01f);
 
 	return true;
 }
@@ -2339,14 +2339,14 @@ bool FCataclysmModifierEffectsFollowTheFloorTest::RunTest(const FString& Paramet
 	TestTrue(TEXT("floor 5 carries Starvation"), Mode->FloorBrief.Modifiers.Contains(Starvation));
 	TestTrue(TEXT("the floor's rules reached the character"),
 			 Mode->ApplyFloorRulesTo(Character.AbilitySystem, Character.Equipment));
-	TestEqual(TEXT("5% less on floor 5"),
-			  Character.Read(Vital::GetMaxHealthAttribute()), BareHealth * 0.95f, 0.01f);
+	TestEqual(TEXT("15% less on floor 5"),
+			  Character.Read(Vital::GetMaxHealthAttribute()), BareHealth * 0.85f, 0.01f);
 
 	Mode->FloorNumber = 6;
 	Mode->BuildFloor();
 	Mode->ApplyFloorRulesTo(Character.AbilitySystem, Character.Equipment);
-	TestEqual(TEXT("6% less on floor 6, not 5% and not 11%"),
-			  Character.Read(Vital::GetMaxHealthAttribute()), BareHealth * 0.94f, 0.01f);
+	TestEqual(TEXT("18% less on floor 6, not 15% and not 33%"),
+			  Character.Read(Vital::GetMaxHealthAttribute()), BareHealth * 0.82f, 0.01f);
 
 	// LEAVING EMPTIES THE BRIEF, AND THE RULE GOES WITH IT.
 	Mode->LeaveEmpireDungeon();
@@ -2499,7 +2499,7 @@ bool FCataclysmModifierEffectsPanelTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("a built one is named plainly"), Layout::NameLineFor(Lines[0]),
 			  FString(TEXT("Starvation")));
 	TestTrue(TEXT("with its row's own words"),
-			 Lines[0].Description.Contains(TEXT("reduced by 1%")));
+			 Lines[0].Description.Contains(TEXT("reduced by 3%")));
 
 	// WRITTEN HERE BY HAND, because every row of the table is built since 2026-12-23 and a key that is not a row has a mark
 	// of its own.
@@ -24498,6 +24498,11 @@ bool FCataclysmBloodGatesLastFloorTest::RunTest(const FString& Parameters)
 	// both floors and nothing else decides what happens on them.
 	FCataclysmDungeon& Dungeon = Run->Dungeons[Chosen];
 	Dungeon.Floors = 2;
+	// AN ORDINARY DUNGEON NOBODY SENT, INSIDE WALLS: since 2027-01-01 the run's first dungeon is a Quest dungeon of War's,
+	// its siege, where the army it is made of seals the stairs besides this row.
+	Dungeon.Type = ECataclysmDungeonType::Basic;
+	Dungeon.Cataclysm = ECataclysmType::None;
+	Dungeon.Place = ECataclysmDungeonPlace::Carved;
 	Dungeon.SubType = ECataclysmDungeonSubType::None;
 	Dungeon.Modifiers = {BloodGates};
 	const int32 DungeonId = Dungeon.DungeonId;
@@ -25737,6 +25742,11 @@ bool FCataclysmPortalLastFloorTest::RunTest(const FString& Parameters)
 	}
 	FCataclysmDungeon& Dungeon = Run->Dungeons[Chosen];
 	Dungeon.Floors = 2;
+	// AN ORDINARY DUNGEON NOBODY SENT, INSIDE WALLS: since 2027-01-01 the run's first dungeon is a Quest dungeon of War's,
+	// its siege, where the standing army seals floor 1's stairs, so that they roll nothing.
+	Dungeon.Type = ECataclysmDungeonType::Basic;
+	Dungeon.Cataclysm = ECataclysmType::None;
+	Dungeon.Place = ECataclysmDungeonPlace::Carved;
 	Dungeon.SubType = ECataclysmDungeonSubType::None;
 	Dungeon.Modifiers = {UnstablePortal};
 	const int32 DungeonId = Dungeon.DungeonId;
@@ -25852,8 +25862,8 @@ namespace CataclysmDungeonModifierEffectsTest
 			{
 				return false;
 			}
-			InOutExpected.Health += Figures.Health * 0.05f;
-			InOutExpected.Damage += Figures.Damage * 0.05f;
+			InOutExpected.Health += Figures.Health * 0.125f;
+			InOutExpected.Damage += Figures.Damage * 0.125f;
 		}
 		return true;
 	}
@@ -25937,9 +25947,9 @@ bool FCataclysmVoidFeedTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	TestEqual(TEXT("the void holds 5% of the player's two kills' maximum health"),
+	TestEqual(TEXT("the void holds an eighth of the player's two kills' maximum health"),
 			  Mode->NothingIsForgottenHealthHeld(), Expected.Health, 0.01f);
-	TestEqual(TEXT("and 5% of their attack damage"),
+	TestEqual(TEXT("and an eighth of their attack damage"),
 			  Mode->NothingIsForgottenDamageHeld(), Expected.Damage, 0.01f);
 	TestEqual(TEXT("the panel says what it holds"), VoidPanelLine(Mode),
 			  FString::Printf(TEXT("nothing is forgotten: the void holds %.0f health and %.0f damage for the final boss"),
@@ -26180,9 +26190,9 @@ namespace CataclysmDungeonModifierEffectsTest
 	}
 }
 
-// EACH FLOOR CARRYING THE ROW ADDS ONE, FLOOR 1 INCLUDED, AND LEAVING THE DUNGEON EMPTIES IT.
+// EACH FLOOR CARRYING THE ROW ADDS TWO, FLOOR 1 INCLUDED, AND LEAVING THE DUNGEON EMPTIES IT.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCurseEachFloorTest,
-	"Cataclysm.DungeonModifierEffects.EachFloorCarryingTheStarvationCurseAddsOneStack",
+	"Cataclysm.DungeonModifierEffects.EachFloorCarryingTheStarvationCurseAddsTwoStacks",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmCurseEachFloorTest::RunTest(const FString& Parameters)
@@ -26209,24 +26219,24 @@ bool FCataclysmCurseEachFloorTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestEqual(TEXT("floor 1 adds a stack"), Mode->StarvationCurseMovementStacksHeld(), 1);
+	TestEqual(TEXT("floor 1 adds two stacks"), Mode->StarvationCurseMovementStacksHeld(), 2);
 	if (!TheCurseFloor(*this, Mode, 2, CurseSlowsMovement)
 		|| !TheCurseFloor(*this, Mode, 3, CurseLowersHealth))
 	{
 		return false;
 	}
-	TestEqual(TEXT("two floors' movement stacks"), Mode->StarvationCurseMovementStacksHeld(), 2);
-	TestEqual(TEXT("and one floor's health stack"), Mode->StarvationCurseHealthStacksHeld(), 1);
-	TestEqual(TEXT("movement speed is 10% less"), CurseLessOn(Player, TEXT("movement_speed")),
+	TestEqual(TEXT("two floors' movement stacks"), Mode->StarvationCurseMovementStacksHeld(), 4);
+	TestEqual(TEXT("and one floor's health stacks"), Mode->StarvationCurseHealthStacksHeld(), 2);
+	TestEqual(TEXT("movement speed is 20% less"), CurseLessOn(Player, TEXT("movement_speed")),
+			  20.0f, 0.01f);
+	TestEqual(TEXT("maximum health is 10% less"), CurseLessOn(Player, TEXT("max_health")),
 			  10.0f, 0.01f);
-	TestEqual(TEXT("maximum health is 5% less"), CurseLessOn(Player, TEXT("max_health")),
-			  5.0f, 0.01f);
 
 	const TMap<FName, FString> Counting = Mode->LiveCountsForTheFloor();
 	const FString* Line = Counting.Find(StarvationCurse);
 	TestEqual(TEXT("the panel says what is carried"), Line ? *Line : FString(TEXT("no line")),
-			  FString(TEXT("starvation curse: movement 10% slower (2 of 10), maximum health 5% "
-						   "less (1 of 10); a floor boss's death cleanses both")));
+			  FString(TEXT("starvation curse: movement 20% slower (4 of 10), maximum health 10% "
+						   "less (2 of 10); a floor boss's death cleanses both")));
 
 	// LEAVING THE DUNGEON -- a floor whose brief carries no rows -- EMPTIES IT.
 	Mode->DungeonModifiers = {};
@@ -26241,7 +26251,7 @@ bool FCataclysmCurseEachFloorTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// TEN STACKS OF EACH AT MOST, AND A DRAW FOR A FULL KIND GOES TO THE OTHER: twelve floors that
+// TEN STACKS OF EACH AT MOST, AND A DRAW FOR A FULL KIND GOES TO THE OTHER: six floors that
 // all draw a slow leave ten slow and two health stacks, and once both are full a floor adds
 // nothing.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCurseCapTest,
@@ -26286,22 +26296,22 @@ bool FCataclysmCurseCapTest::RunTest(const FString& Parameters)
 	}
 	Mode->DungeonModifiers = {StarvationCurse};
 	Mode->TotalFloors = 30;
-	for (int32 Floor = 1; Floor <= 12; ++Floor)
+	for (int32 Floor = 1; Floor <= 6; ++Floor)
 	{
 		if (!TheCurseFloor(*this, Mode, Floor, CurseSlowsMovement))
 		{
 			return false;
 		}
 	}
-	TestEqual(TEXT("twelve floors hold ten slow stacks"), Mode->StarvationCurseMovementStacksHeld(),
+	TestEqual(TEXT("six floors hold ten slow stacks"), Mode->StarvationCurseMovementStacksHeld(),
 			  10);
 	TestEqual(TEXT("and the two draws past the cap went to health"),
 			  Mode->StarvationCurseHealthStacksHeld(), 2);
 	TestEqual(TEXT("movement speed is half"), CurseLessOn(Player, TEXT("movement_speed")),
 			  50.0f, 0.01f);
 
-	// TEN MORE FLOORS: eight fill health to ten, and the last two add nothing.
-	for (int32 Floor = 13; Floor <= 22; ++Floor)
+	// FIVE MORE FLOORS: eight stacks fill health to ten, and the last floor adds nothing.
+	for (int32 Floor = 7; Floor <= 11; ++Floor)
 	{
 		if (!TheCurseFloor(*this, Mode, Floor, CurseSlowsMovement))
 		{
@@ -26425,7 +26435,7 @@ bool FCataclysmCurseCleanseTest::RunTest(const FString& Parameters)
 }
 
 // STARVATION AND THE CURSE BOTH TAKE MAXIMUM HEALTH, AND THEY MULTIPLY: on floor 4, Starvation's
-// share and one curse stack leave (1 - share) x 0.95 of the maximum.
+// share and the floor's two curse stacks leave (1 - share) x 0.90 of the maximum.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCurseWithStarvationTest,
 	"Cataclysm.DungeonModifierEffects.StarvationAndTheStarvationCurseMultiplyOnMaximumHealth",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -26474,10 +26484,10 @@ bool FCataclysmCurseWithStarvationTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestEqual(TEXT("one curse stack is held"), Mode->StarvationCurseHealthStacksHeld(), 1);
+	TestEqual(TEXT("two curse stacks are held"), Mode->StarvationCurseHealthStacksHeld(), 2);
 	TestEqual(TEXT("maximum health is both shares multiplied"),
 			  Player.AbilitySystem->GetNumericAttribute(Vital::GetMaxHealthAttribute()),
-			  Base * (1.0f - Share / 100.0f) * 0.95f, 0.01f);
+			  Base * (1.0f - Share / 100.0f) * 0.90f, 0.01f);
 	return true;
 }
 
@@ -28357,10 +28367,10 @@ namespace CataclysmDungeonModifierEffectsTest
 	}
 }
 
-// EACH FLOOR CARRYING THE ROW ADDS ONE STACK OF THE KIND THE DRAW NAMES, IN EIGHT EVEN BANDS, and
+// EACH FLOOR CARRYING THE ROW ADDS TWO STACKS OF THE KIND THE DRAW NAMES, IN EIGHT EVEN BANDS, and
 // leaving the dungeon empties every kind.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTouchedDrawTest,
-	"Cataclysm.DungeonModifierEffects.EachFloorAddsOneChaosTouchOfTheDrawnKind",
+	"Cataclysm.DungeonModifierEffects.EachFloorAddsTwoChaosTouchesOfTheDrawnKind",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmTouchedDrawTest::RunTest(const FString& Parameters)
@@ -28397,16 +28407,16 @@ bool FCataclysmTouchedDrawTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestEqual(TEXT("floor 1 added more health"), Mode->ChaosTouchedStacksOf(Effects::ChaosTouchedHealthMore), 1);
-	TestEqual(TEXT("floor 2 less health"), Mode->ChaosTouchedStacksOf(Effects::ChaosTouchedHealthLess), 1);
-	TestEqual(TEXT("floor 3 less resistances"),
-			  Mode->ChaosTouchedStacksOf(Effects::ChaosTouchedResistanceLess), 1);
-	TestTrue(TEXT("maximum health carries 10% more"), ARuleOnIs(Player, TEXT("max_health"), 10.0f));
-	TestTrue(TEXT("and 10% less, as a second multiplier"), ARuleOnIs(Player, TEXT("max_health"), -10.0f));
+	TestEqual(TEXT("floor 1 added more health twice"), Mode->ChaosTouchedStacksOf(Effects::ChaosTouchedHealthMore), 2);
+	TestEqual(TEXT("floor 2 less health twice"), Mode->ChaosTouchedStacksOf(Effects::ChaosTouchedHealthLess), 2);
+	TestEqual(TEXT("floor 3 less resistances twice"),
+			  Mode->ChaosTouchedStacksOf(Effects::ChaosTouchedResistanceLess), 2);
+	TestTrue(TEXT("maximum health carries 20% more"), ARuleOnIs(Player, TEXT("max_health"), 20.0f));
+	TestTrue(TEXT("and 20% less, as a second multiplier"), ARuleOnIs(Player, TEXT("max_health"), -20.0f));
 	const FName FirstResistance =
 		UCataclysmItemModifiers::ResistanceStatFor(UCataclysmItemModifiers::DamageTypeNames()[0]);
-	TestTrue(FString::Printf(TEXT("%s carries 10%% less"), *FirstResistance.ToString()),
-			 ARuleOnIs(Player, *FirstResistance.ToString(), -10.0f));
+	TestTrue(FString::Printf(TEXT("%s carries 20%% less"), *FirstResistance.ToString()),
+			 ARuleOnIs(Player, *FirstResistance.ToString(), -20.0f));
 
 	// LEAVING THE DUNGEON -- a floor whose brief carries no rows -- EMPTIES EVERY KIND.
 	Mode->DungeonModifiers = {};
@@ -28457,17 +28467,17 @@ bool FCataclysmTouchedCapTest::RunTest(const FString& Parameters)
 	}
 	Mode->DungeonModifiers = {ChaosTouched};
 	Mode->TotalFloors = 20;
-	for (int32 Floor = 1; Floor <= 7; ++Floor)
+	for (int32 Floor = 1; Floor <= 4; ++Floor)
 	{
 		if (!TheTouchedFloor(*this, Mode, Floor, TEXT("0")))
 		{
 			return false;
 		}
 	}
-	TestEqual(TEXT("seven draws of more health leave five"),
+	TestEqual(TEXT("eight draws of more health leave five"),
 			  Mode->ChaosTouchedStacksOf(Effects::ChaosTouchedHealthMore), 5);
-	TestEqual(TEXT("and the two past the cap went to more speed"),
-			  Mode->ChaosTouchedStacksOf(Effects::ChaosTouchedSpeedMore), 2);
+	TestEqual(TEXT("and the three past the cap went to more speed"),
+			  Mode->ChaosTouchedStacksOf(Effects::ChaosTouchedSpeedMore), 3);
 	TestTrue(TEXT("maximum health is 50% more"), ARuleOnIs(Player, TEXT("max_health"), 50.0f));
 	return true;
 }
@@ -28503,8 +28513,8 @@ bool FCataclysmTouchedCleanseTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	if (!TestEqual(TEXT("a buff is held"), Mode->ChaosTouchedStacksOf(Effects::ChaosTouchedHealthMore), 1)
-		|| !TestEqual(TEXT("and a debuff"), Mode->ChaosTouchedStacksOf(Effects::ChaosTouchedHealthLess), 1))
+	if (!TestEqual(TEXT("a buff is held twice"), Mode->ChaosTouchedStacksOf(Effects::ChaosTouchedHealthMore), 2)
+		|| !TestEqual(TEXT("and a debuff twice"), Mode->ChaosTouchedStacksOf(Effects::ChaosTouchedHealthLess), 2))
 	{
 		return false;
 	}
@@ -28528,10 +28538,10 @@ bool FCataclysmTouchedCleanseTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("its death cleansed the debuff"),
 			  Mode->ChaosTouchedStacksOf(Effects::ChaosTouchedHealthLess), 0);
-	TestEqual(TEXT("and the buff stays"), Mode->ChaosTouchedStacksOf(Effects::ChaosTouchedHealthMore), 1);
+	TestEqual(TEXT("and the buff stays"), Mode->ChaosTouchedStacksOf(Effects::ChaosTouchedHealthMore), 2);
 	Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
-	TestTrue(TEXT("maximum health still carries 10% more"), ARuleOnIs(Player, TEXT("max_health"), 10.0f));
-	TestFalse(TEXT("and no longer 10% less"), ARuleOnIs(Player, TEXT("max_health"), -10.0f));
+	TestTrue(TEXT("maximum health still carries 20% more"), ARuleOnIs(Player, TEXT("max_health"), 20.0f));
+	TestFalse(TEXT("and no longer 20% less"), ARuleOnIs(Player, TEXT("max_health"), -20.0f));
 
 	// THE PLAYER'S OWN DEATH CLEARS THE BUFF TOO, with no beat in between.
 	UCataclysmSkillEffects::ReduceHealthDirectly(Player.Character, Player.Character, 1000000.0f);
@@ -28542,7 +28552,7 @@ bool FCataclysmTouchedCleanseTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the player's death cleared the buff"),
 			  Mode->ChaosTouchedStacksOf(Effects::ChaosTouchedHealthMore), 0);
 	TestFalse(TEXT("and took it off maximum health before any beat"),
-			  ARuleOnIs(Player, TEXT("max_health"), 10.0f));
+			  ARuleOnIs(Player, TEXT("max_health"), 20.0f));
 	return true;
 }
 
@@ -43219,8 +43229,8 @@ bool FCataclysmCleanseCurseTest::RunTest(const FString& Parameters)
 	}
 	Mode->DungeonModifiers = {StarvationCurse};
 	if (!TheCurseFloor(*this, Mode, 1, CurseSlowsMovement) || !TheCurseFloor(*this, Mode, 2, CurseLowersHealth)
-		|| !TestEqual(TEXT("set-up: one slowing stack"), Mode->StarvationCurseMovementStacksHeld(), 1)
-		|| !TestEqual(TEXT("set-up: and one on health"), Mode->StarvationCurseHealthStacksHeld(), 1))
+		|| !TestEqual(TEXT("set-up: two slowing stacks"), Mode->StarvationCurseMovementStacksHeld(), 2)
+		|| !TestEqual(TEXT("set-up: and two on health"), Mode->StarvationCurseHealthStacksHeld(), 2))
 	{
 		return false;
 	}
@@ -43258,15 +43268,15 @@ bool FCataclysmCleanseChaosTest::RunTest(const FString& Parameters)
 
 	// A DRAW OF 0 IS MORE HEALTH, A BUFF; 50 IS LESS HEALTH, A DEBUFF.
 	if (!TheTouchedFloor(*this, Mode, 1, TEXT("0")) || !TheTouchedFloor(*this, Mode, 2, TEXT("50"))
-		|| !TestEqual(TEXT("set-up: one stack of more health"), Mode->ChaosTouchedStacksOf(Effects::ChaosTouchedHealthMore), 1)
-		|| !TestEqual(TEXT("set-up: and one of less health"), Mode->ChaosTouchedStacksOf(Effects::ChaosTouchedHealthLess), 1))
+		|| !TestEqual(TEXT("set-up: two stacks of more health"), Mode->ChaosTouchedStacksOf(Effects::ChaosTouchedHealthMore), 2)
+		|| !TestEqual(TEXT("set-up: and two of less health"), Mode->ChaosTouchedStacksOf(Effects::ChaosTouchedHealthLess), 2))
 	{
 		return false;
 	}
 
 	UCataclysmDebuffs::Cleanse(Player.Character);
 	TestEqual(TEXT("the debuff kind is cleared"), Mode->ChaosTouchedStacksOf(Effects::ChaosTouchedHealthLess), 0);
-	TestEqual(TEXT("the buff kind stays"), Mode->ChaosTouchedStacksOf(Effects::ChaosTouchedHealthMore), 1);
+	TestEqual(TEXT("the buff kind stays"), Mode->ChaosTouchedStacksOf(Effects::ChaosTouchedHealthMore), 2);
 	return true;
 }
 
@@ -48620,8 +48630,10 @@ bool FCataclysmPactFiguresTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Blood: 50% more damage"), Effects::PactBloodDamageMorePercent, 50.0f, 0.001f);
 	TestEqual(TEXT("cursed 25% less healing"), Effects::PactBloodHealingLessPercent, 25.0f, 0.001f);
 	TestEqual(TEXT("two Pacts of Greed: creatures 20% more"), Effects::PactGreedDamageMultiplier(2), 1.2f, 0.0001f);
-	TestEqual(TEXT("the button"), Effects::PactButtonLabel(Effects::PactWrath),
+	TestEqual(TEXT("the button"), Effects::PactButtonLabel(Effects::PactWrath, 1),
 			  FString(TEXT("Pact of Wrath: 50% more damage next floor; 10% less maximum health for the dungeon")));
+	TestEqual(TEXT("and where taking it adds two stacks of the curse"), Effects::PactButtonLabel(Effects::PactWrath, 2),
+			  FString(TEXT("Pact of Wrath: 50% more damage next floor; 20% less maximum health for the dungeon")));
 	TestEqual(TEXT("the row is built"), static_cast<int32>(Effects::BuiltStateOf(FName(Effects::PactOfTemptationKey))),
 			  static_cast<int32>(ECataclysmModifierBuilt::Built));
 	return true;
@@ -48663,7 +48675,8 @@ bool FCataclysmPactAltarTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Wrath"), Altar->Choices[0].Key, WrathKey);
 		TestEqual(TEXT("Haste"), Altar->Choices[1].Key, HasteKey);
 		TestEqual(TEXT("the Bulwark"), Altar->Choices[2].Key, BulwarkKey);
-		TestEqual(TEXT("each its button"), Altar->Choices[0].Label, Effects::PactButtonLabel(Effects::PactWrath));
+		TestEqual(TEXT("each its button, which says the two stacks it adds"), Altar->Choices[0].Label,
+				  Effects::PactButtonLabel(Effects::PactWrath, 2));
 	}
 	TestEqual(TEXT("the panel"), PactPanel(Mode), FString(TEXT("pact of temptation: no pact taken")));
 	return true;
@@ -48738,10 +48751,10 @@ bool FCataclysmPactWrathTest::RunTest(const FString& Parameters)
 	// FLOOR 2, WHERE IT WAS TAKEN: THE CURSE, NOT THE BUFF.
 	TestNull(TEXT("the altar went"), Mode->PactAltarNow());
 	TestEqual(TEXT("one pact taken"), Mode->PactsTakenNow(), 1);
-	TestEqual(TEXT("cursed at once: 10% less maximum health"), PactRulesOn(Player, TEXT("max_health")), -10.0f, 0.001f);
+	TestEqual(TEXT("cursed at once: 20% less maximum health"), PactRulesOn(Player, TEXT("max_health")), -20.0f, 0.001f);
 	TestEqual(TEXT("no damage yet"), PactRulesOn(Player, TEXT("attack_damage")), 0.0f, 0.001f);
 	TestEqual(TEXT("the panel"), PactPanel(Mode),
-			  FString(TEXT("pact of temptation: 1 pact taken; next floor: Wrath; curses: -10% health")));
+			  FString(TEXT("pact of temptation: 1 pact taken; next floor: Wrath; curses: -20% health")));
 
 	// FLOOR 3: THE BUFF.
 	if (!TheNextPactFloor(*this, Mode, 3))
@@ -48751,9 +48764,9 @@ bool FCataclysmPactWrathTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("this floor's buff"), Mode->PactBuffThisFloor(), Effects::PactWrath);
 	TestEqual(TEXT("50% more attack damage"), PactRulesOn(Player, TEXT("attack_damage")), 50.0f, 0.001f);
 	TestEqual(TEXT("and spell damage"), PactRulesOn(Player, TEXT("spell_damage")), 50.0f, 0.001f);
-	TestEqual(TEXT("the curse is kept"), PactRulesOn(Player, TEXT("max_health")), -10.0f, 0.001f);
+	TestEqual(TEXT("the curse is kept"), PactRulesOn(Player, TEXT("max_health")), -20.0f, 0.001f);
 	TestEqual(TEXT("the panel"), PactPanel(Mode),
-			  FString(TEXT("pact of temptation: 1 pact taken; this floor: Wrath; curses: -10% health")));
+			  FString(TEXT("pact of temptation: 1 pact taken; this floor: Wrath; curses: -20% health")));
 
 	// FLOOR 4, NO NEW PACT: THE BUFF IS GONE AND THE CURSE IS PUT BACK AFTER THE FLOOR CHANGE TOOK IT OFF.
 	if (!TheNextPactFloor(*this, Mode, 4))
@@ -48761,7 +48774,7 @@ bool FCataclysmPactWrathTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	TestEqual(TEXT("no buff on floor 4"), PactRulesOn(Player, TEXT("attack_damage")), 0.0f, 0.001f);
-	TestEqual(TEXT("the curse is still there on floor 4"), PactRulesOn(Player, TEXT("max_health")), -10.0f, 0.001f);
+	TestEqual(TEXT("the curse is still there on floor 4"), PactRulesOn(Player, TEXT("max_health")), -20.0f, 0.001f);
 
 	// FLOOR 5, STILL NO NEW PACT AND NO BUFF EITHER SIDE: NOTHING OF THE PACT CHANGED, SO ONLY THE FLOOR CHANGE TELLING
 	// THE BEAT THE CURSE WAS TAKEN OFF PUTS IT BACK.
@@ -48769,7 +48782,7 @@ bool FCataclysmPactWrathTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestEqual(TEXT("the curse is still there on floor 5"), PactRulesOn(Player, TEXT("max_health")), -10.0f, 0.001f);
+	TestEqual(TEXT("the curse is still there on floor 5"), PactRulesOn(Player, TEXT("max_health")), -20.0f, 0.001f);
 	return true;
 }
 
@@ -48798,12 +48811,12 @@ bool FCataclysmPactCursesTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	TestEqual(TEXT("two pacts taken"), Mode->PactsTakenNow(), 2);
-	TestEqual(TEXT("two Pacts of Wrath: 20% less maximum health"), PactRulesOn(Player, TEXT("max_health")), -20.0f,
+	TestEqual(TEXT("two Pacts of Wrath: 40% less maximum health"), PactRulesOn(Player, TEXT("max_health")), -40.0f,
 			  0.001f);
 
 	UCataclysmDebuffs::Cleanse(Player.Character);
 	Beat(Mode, 1);
-	TestEqual(TEXT("a cleanse leaves the curses"), PactRulesOn(Player, TEXT("max_health")), -20.0f, 0.001f);
+	TestEqual(TEXT("a cleanse leaves the curses"), PactRulesOn(Player, TEXT("max_health")), -40.0f, 0.001f);
 	TestEqual(TEXT("and the count"), Mode->PactsTakenNow(), 2);
 
 	Mode->LeaveEmpireDungeon();
@@ -48814,7 +48827,7 @@ bool FCataclysmPactCursesTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-// GREED: EVERY CREATURE 10% MORE DAMAGE FROM THE PACT ON, ON ITS OWN KEY, THE NEXT FLOOR'S TOO; +50 MAGIC FIND NEXT FLOOR.
+// GREED: EVERY CREATURE 20% MORE DAMAGE FROM THE PACT ON, ON ITS OWN KEY, THE NEXT FLOOR'S TOO; +50 MAGIC FIND NEXT FLOOR.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPactGreedTest,
 	"Cataclysm.DungeonModifierEffects.PactOfGreedCursesEveryCreatureAndGivesMagicFind",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -48842,8 +48855,8 @@ bool FCataclysmPactGreedTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestEqual(TEXT("floor 2's Imp deals 10% more, on the row's own key"),
-			  Imp->DamageMultiplierFrom(ACataclysmEnemyCharacter::PactOfTemptationDamageSource), 1.1f, 0.0001f);
+	TestEqual(TEXT("floor 2's Imp deals 20% more, on the row's own key"),
+			  Imp->DamageMultiplierFrom(ACataclysmEnemyCharacter::PactOfTemptationDamageSource), 1.2f, 0.0001f);
 	TestEqual(TEXT("no magic find yet"), PactRulesOn(Player, TEXT("magic_find")), 0.0f, 0.001f);
 
 	if (!TheNextPactFloor(*this, Mode, 3))
@@ -48856,11 +48869,11 @@ bool FCataclysmPactGreedTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	Beat(Mode, 1);
-	TestEqual(TEXT("floor 3's Imp deals 10% more"),
-			  Next->DamageMultiplierFrom(ACataclysmEnemyCharacter::PactOfTemptationDamageSource), 1.1f, 0.0001f);
+	TestEqual(TEXT("floor 3's Imp deals 20% more"),
+			  Next->DamageMultiplierFrom(ACataclysmEnemyCharacter::PactOfTemptationDamageSource), 1.2f, 0.0001f);
 	TestEqual(TEXT("+50 magic find on floor 3"), PactRulesOn(Player, TEXT("magic_find")), 50.0f, 0.001f);
 	TestEqual(TEXT("the panel"), PactPanel(Mode),
-			  FString(TEXT("pact of temptation: 1 pact taken; this floor: Greed; curses: creatures +10% damage")));
+			  FString(TEXT("pact of temptation: 1 pact taken; this floor: Greed; curses: creatures +20% damage")));
 	return true;
 }
 
@@ -48888,7 +48901,7 @@ bool FCataclysmPactThreeTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestEqual(TEXT("Haste's curse at once: 10 off every resistance"), PactRulesOn(Player, *Resistance), -10.0f, 0.001f);
+	TestEqual(TEXT("Haste's curse at once: 20 off every resistance"), PactRulesOn(Player, *Resistance), -20.0f, 0.001f);
 
 	// FLOOR 3: HASTE'S BUFF; THE BULWARK TAKEN.
 	if (!TheNextPactFloor(*this, Mode, 3))
@@ -48901,8 +48914,8 @@ bool FCataclysmPactThreeTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestEqual(TEXT("the Bulwark's curse at once: 30% more and 10% less movement speed"),
-			  PactRulesOn(Player, TEXT("movement_speed")), 20.0f, 0.001f);
+	TestEqual(TEXT("the Bulwark's curse at once: 30% more and 20% less movement speed"),
+			  PactRulesOn(Player, TEXT("movement_speed")), 10.0f, 0.001f);
 
 	// FLOOR 4: THE BULWARK'S BUFF, HASTE'S GONE; BLOOD TAKEN.
 	if (!TheNextPactFloor(*this, Mode, 4))
@@ -48910,14 +48923,14 @@ bool FCataclysmPactThreeTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	TestEqual(TEXT("no attack speed now"), PactRulesOn(Player, TEXT("attack_speed")), 0.0f, 0.001f);
-	TestEqual(TEXT("+30 and -10 on every resistance"), PactRulesOn(Player, *Resistance), 20.0f, 0.001f);
-	TestEqual(TEXT("10% less movement speed"), PactRulesOn(Player, TEXT("movement_speed")), -10.0f, 0.001f);
+	TestEqual(TEXT("+30 and -20 on every resistance"), PactRulesOn(Player, *Resistance), 10.0f, 0.001f);
+	TestEqual(TEXT("20% less movement speed"), PactRulesOn(Player, TEXT("movement_speed")), -20.0f, 0.001f);
 	if (!TakeThePact(*this, Mode, BloodKey))
 	{
 		return false;
 	}
-	TestEqual(TEXT("Blood's curse at once: 25% less healing"), PactRulesOn(Player, TEXT("healing_received_reduction")),
-			  25.0f, 0.001f);
+	TestEqual(TEXT("Blood's curse at once: 50% less healing"), PactRulesOn(Player, TEXT("healing_received_reduction")),
+			  50.0f, 0.001f);
 
 	// FLOOR 5: BLOOD'S BUFF, AND ALL THREE CURSES.
 	if (!TheNextPactFloor(*this, Mode, 5))
@@ -48925,12 +48938,12 @@ bool FCataclysmPactThreeTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	TestEqual(TEXT("50% more attack damage"), PactRulesOn(Player, TEXT("attack_damage")), 50.0f, 0.001f);
-	TestEqual(TEXT("-10 on every resistance"), PactRulesOn(Player, *Resistance), -10.0f, 0.001f);
-	TestEqual(TEXT("10% less movement speed"), PactRulesOn(Player, TEXT("movement_speed")), -10.0f, 0.001f);
-	TestEqual(TEXT("25% less healing"), PactRulesOn(Player, TEXT("healing_received_reduction")), 25.0f, 0.001f);
+	TestEqual(TEXT("-20 on every resistance"), PactRulesOn(Player, *Resistance), -20.0f, 0.001f);
+	TestEqual(TEXT("20% less movement speed"), PactRulesOn(Player, TEXT("movement_speed")), -20.0f, 0.001f);
+	TestEqual(TEXT("50% less healing"), PactRulesOn(Player, TEXT("healing_received_reduction")), 50.0f, 0.001f);
 	TestEqual(TEXT("the panel"), PactPanel(Mode),
-			  FString(TEXT("pact of temptation: 3 pacts taken; this floor: Blood; curses: -10 resistances, "
-						   "-10% movement speed, -25% healing")));
+			  FString(TEXT("pact of temptation: 3 pacts taken; this floor: Blood; curses: -20 resistances, "
+						   "-20% movement speed, -50% healing")));
 	return true;
 }
 
@@ -49106,8 +49119,8 @@ bool FCataclysmPactGreedTakenTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	if (!TestEqual(TEXT("set-up: 10% more from the curse"),
-				   Imp->DamageMultiplierFrom(ACataclysmEnemyCharacter::PactOfTemptationDamageSource), 1.1f, 0.0001f)
+	if (!TestEqual(TEXT("set-up: 20% more from the curse"),
+				   Imp->DamageMultiplierFrom(ACataclysmEnemyCharacter::PactOfTemptationDamageSource), 1.2f, 0.0001f)
 		|| !TestTrue(TEXT("the player takes it"), UCataclysmCommand::Subjugate(Player.Character, Imp)))
 	{
 		return false;
@@ -49643,13 +49656,13 @@ bool FCataclysmCapAfterWrathTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("the curse is on the maximum the floor starts with"), MaximumHealthOf(Player) < Unruled - 1.0f);
 	TheCapReadTheMaximumTheBeatKeeps(*this, Mode, Player, Share);
-	TestEqual(TEXT("one curse on maximum health, not two"), PactRulesOn(Player, TEXT("max_health")),
-			  -Effects::PactWrathMaxHealthLessPercent, 0.001f);
+	TestEqual(TEXT("one pact's curse on maximum health, not two"), PactRulesOn(Player, TEXT("max_health")),
+			  -Effects::StacksAFloor * Effects::PactWrathMaxHealthLessPercent, 0.001f);
 	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCapAfterSixWrathsTest,
-	"Cataclysm.HealthThreshold.SixPactsOfWrathAndTheFloorStartCapLeaveHealthAtOrBelowItsMaximum",
+	"Cataclysm.HealthThreshold.FourPactsOfWrathAndTheFloorStartCapLeaveHealthAtOrBelowItsMaximum",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmCapAfterSixWrathsTest::RunTest(const FString& Parameters)
@@ -49678,8 +49691,8 @@ bool FCataclysmCapAfterSixWrathsTest::RunTest(const FString& Parameters)
 	}
 	const float Unruled = MaximumHealthOf(Player);
 
-	// A PACT OF WRATH ON EACH OF FLOORS 2 TO 7, health never above its maximum along the way.
-	for (int32 Floor = 2; Floor <= 7; ++Floor)
+	// A PACT OF WRATH ON EACH OF FLOORS 2 TO 5, 80% less maximum health, health never above its maximum along the way.
+	for (int32 Floor = 2; Floor <= 5; ++Floor)
 	{
 		FillThePlayer(Player);
 		if (!TakeThePact(*this, Mode, WrathKey))
@@ -49688,30 +49701,30 @@ bool FCataclysmCapAfterSixWrathsTest::RunTest(const FString& Parameters)
 		}
 		TestTrue(*FString::Printf(TEXT("floor %d: health is not above its maximum after the curse"), Floor),
 				 HealthOf(Player) <= MaximumHealthOf(Player) + 0.01f);
-		if (Floor < 7 && !TheNextPactFloor(*this, Mode, Floor + 1))
+		if (Floor < 5 && !TheNextPactFloor(*this, Mode, Floor + 1))
 		{
 			return false;
 		}
 	}
-	if (!TestEqual(TEXT("set-up: six curses on maximum health"), PactRulesOn(Player, TEXT("max_health")),
-				   -6.0f * Effects::PactWrathMaxHealthLessPercent, 0.001f))
+	if (!TestEqual(TEXT("set-up: four curses on maximum health"), PactRulesOn(Player, TEXT("max_health")),
+				   -4.0f * Effects::StacksAFloor * Effects::PactWrathMaxHealthLessPercent, 0.001f))
 	{
 		return false;
 	}
 
-	// FLOOR 8, FULL: THE CAP READS THE SIX-TIMES-CURSED MAXIMUM.
+	// FLOOR 6, FULL: THE CAP READS THE FOUR-TIMES-CURSED MAXIMUM.
 	FillThePlayer(Player);
-	if (!TestTrue(TEXT("floor 8 was reached"), Mode->GoToFloor(8)))
+	if (!TestTrue(TEXT("floor 6 was reached"), Mode->GoToFloor(6)))
 	{
 		return false;
 	}
-	UE_LOG(LogTemp, Display, TEXT("Six Pacts of Wrath: maximum %.1f of %.1f unruled, health %.1f, share %.2f"),
+	UE_LOG(LogTemp, Display, TEXT("Four Pacts of Wrath: maximum %.1f of %.1f unruled, health %.1f, share %.2f"),
 		   MaximumHealthOf(Player), Unruled, HealthOf(Player), Share);
-	TestTrue(TEXT("the six curses are on the maximum the floor starts with"),
+	TestTrue(TEXT("the four curses are on the maximum the floor starts with"),
 			 MaximumHealthOf(Player) < Unruled - 1.0f);
 	TheCapReadTheMaximumTheBeatKeeps(*this, Mode, Player, Share);
-	TestEqual(TEXT("six curses, not twelve"), PactRulesOn(Player, TEXT("max_health")),
-			  -6.0f * Effects::PactWrathMaxHealthLessPercent, 0.001f);
+	TestEqual(TEXT("four curses, not eight"), PactRulesOn(Player, TEXT("max_health")),
+			  -4.0f * Effects::StacksAFloor * Effects::PactWrathMaxHealthLessPercent, 0.001f);
 	return true;
 }
 
@@ -49745,7 +49758,7 @@ bool FCataclysmCapAfterStarvationTest::RunTest(const FString& Parameters)
 	const float Unruled = MaximumHealthOf(Player);
 	Mode->DungeonModifiers = {StarvationCurse};
 	if (!TheCurseFloor(*this, Mode, 2, CurseLowersHealth)
-		|| !TestEqual(TEXT("set-up: one stack of less maximum health"), Mode->StarvationCurseHealthStacksHeld(), 1))
+		|| !TestEqual(TEXT("set-up: two stacks of less maximum health"), Mode->StarvationCurseHealthStacksHeld(), 2))
 	{
 		return false;
 	}
@@ -49758,10 +49771,10 @@ bool FCataclysmCapAfterStarvationTest::RunTest(const FString& Parameters)
 			return false;
 		}
 	}
-	TestEqual(TEXT("floor 3 added its stack: two"), Mode->StarvationCurseHealthStacksHeld(), 2);
+	TestEqual(TEXT("floor 3 added its two: four"), Mode->StarvationCurseHealthStacksHeld(), 4);
 	TestTrue(TEXT("the stacks are on the maximum the floor starts with"), MaximumHealthOf(Player) < Unruled - 1.0f);
 	TheCapReadTheMaximumTheBeatKeeps(*this, Mode, Player, Share);
-	TestEqual(TEXT("the same two stacks a beat later"), Mode->StarvationCurseHealthStacksHeld(), 2);
+	TestEqual(TEXT("the same four stacks a beat later"), Mode->StarvationCurseHealthStacksHeld(), 4);
 	return true;
 }
 
@@ -49934,8 +49947,8 @@ bool FCataclysmTouchedKeepsFullTest::RunTest(const FString& Parameters)
 			return false;
 		}
 	}
-	TestEqual(TEXT("floor 3 added one touch, of more speed"), Mode->ChaosTouchedStacksOf(Effects::ChaosTouchedSpeedMore),
-			  SpeedStacks + 1);
+	TestEqual(TEXT("floor 3 added two touches, of more speed"), Mode->ChaosTouchedStacksOf(Effects::ChaosTouchedSpeedMore),
+			  SpeedStacks + 2);
 	TestEqual(TEXT("and the more-health touch held is kept"), Mode->ChaosTouchedStacksOf(Effects::ChaosTouchedHealthMore),
 			  HealthStacks);
 	TestEqual(TEXT("the maximum is the touched one"), MaximumHealthOf(Player), Touched, 0.01f);
@@ -60177,7 +60190,8 @@ bool FCataclysmThoseInTheDarkFallTest::RunTest(const FString& Parameters)
 	Beat(Mode, 1);
 	TestTrue(TEXT("standing on a chasm cell for a beat is a fall: the player is on the dark floor"),
 			 Mode->ThePlayerIsOnTheDarkFloor());
-	TestEqual(TEXT("the dark floor carries the number ten deeper than floor 2"), Mode->FloorNumber, 12);
+	TestEqual(TEXT("the dark floor carries the number two deeper than floor 2"), Mode->FloorNumber,
+			  2 + UCataclysmDungeonModifierEffects::ThoseInTheDarkFloorsDeeper);
 	TestEqual(TEXT("the game mode keeps floor 2 as the floor fallen from"), Mode->TheDarkFloorFellFromFloor(), 2);
 	TestTrue(TEXT("the player was moved to the dark floor's entrance cell"),
 			 Mode->CurrentFloor->CellOfWorld(Player.Character->GetActorLocation())
@@ -60338,12 +60352,13 @@ bool FCataclysmThoseInTheDarkOnceTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestEqual(TEXT("which carries the number ten deeper than floor 2"), Mode->FloorNumber, 12);
+	TestEqual(TEXT("which carries the number two deeper than floor 2"), Mode->FloorNumber,
+			  2 + UCataclysmDungeonModifierEffects::ThoseInTheDarkFloorsDeeper);
 	TestEqual(TEXT("and keeps floor 2 as the floor fallen from"), Mode->TheDarkFloorFellFromFloor(), 2);
 	TestEqual(TEXT("the dark floor has no chasm"), Mode->ThoseInTheDarkChasmCellsNow().Num(), 0);
 	Beat(Mode, 3);
 	TestTrue(TEXT("three more beats leave the player on the dark floor"), Mode->ThePlayerIsOnTheDarkFloor());
-	TestEqual(TEXT("at the same number"), Mode->FloorNumber, 12);
+	TestEqual(TEXT("at the same number"), Mode->FloorNumber, 2 + UCataclysmDungeonModifierEffects::ThoseInTheDarkFloorsDeeper);
 	TestEqual(TEXT("with the same floor fallen from"), Mode->TheDarkFloorFellFromFloor(), 2);
 	TestEqual(TEXT("and no fall recorded on the dark floor"), Mode->ThoseInTheDarkFallsOnThisFloor(), 0);
 
@@ -60367,7 +60382,8 @@ bool FCataclysmThoseInTheDarkOnceTest::RunTest(const FString& Parameters)
 	}
 	Beat(Mode, 1);
 	TestTrue(TEXT("and a beat on one of its chasms is a fall of its own"), Mode->ThePlayerIsOnTheDarkFloor());
-	TestEqual(TEXT("to the dark floor that carries the number 12"), Mode->FloorNumber, 12);
+	TestEqual(TEXT("to the dark floor that carries the number two deeper again"), Mode->FloorNumber,
+			  2 + UCataclysmDungeonModifierEffects::ThoseInTheDarkFloorsDeeper);
 	return true;
 }
 
@@ -60473,6 +60489,11 @@ bool FCataclysmThoseInTheDarkLastFloorTest::RunTest(const FString& Parameters)
 	}
 
 	// THREE FLOORS, AN ORDINARY SUB-TYPE AND THIS ROW ALONE.
+	// AN ORDINARY DUNGEON NOBODY SENT, INSIDE WALLS: since 2027-01-01 the run's first dungeon is a Quest dungeon of War's,
+	// its siege, where no floor has a chasm.
+	Run->Dungeons[Chosen].Type = ECataclysmDungeonType::Basic;
+	Run->Dungeons[Chosen].Cataclysm = ECataclysmType::None;
+	Run->Dungeons[Chosen].Place = ECataclysmDungeonPlace::Carved;
 	Run->Dungeons[Chosen].Floors = 3;
 	Run->Dungeons[Chosen].SubType = ECataclysmDungeonSubType::None;
 	Run->Dungeons[Chosen].Modifiers = {ThoseInTheDarkRow};
@@ -61303,7 +61324,8 @@ bool FCataclysmThoseInTheDarkRingTest::RunTest(const FString& Parameters)
 	Beat(Mode, 1);
 	TestTrue(TEXT("standing 190 cm from the middle for a beat is a fall: the player is on the dark floor"),
 			 Mode->ThePlayerIsOnTheDarkFloor());
-	TestEqual(TEXT("the dark floor carries the number ten deeper than floor 2"), Mode->FloorNumber, 12);
+	TestEqual(TEXT("the dark floor carries the number two deeper than floor 2"), Mode->FloorNumber,
+			  2 + UCataclysmDungeonModifierEffects::ThoseInTheDarkFloorsDeeper);
 	TestEqual(TEXT("the game mode keeps floor 2 as the floor fallen from"), Mode->TheDarkFloorFellFromFloor(), 2);
 	TestEqual(TEXT("and the dark floor has no chasm"), Mode->ThoseInTheDarkChasmCellsNow().Num(), 0);
 	return true;
@@ -61624,8 +61646,8 @@ namespace CataclysmDungeonModifierEffectsTest
 //
 // THE OWNER'S RIFT IS FOUR FLOORS DEEP with one altar on each, so no floor of it has a chasm, which the first half
 // shows on the same floor and seed that has chasms in a Quest dungeon Death sent. THE FALL IS A RIFT OF ANOTHER DEPTH'S,
-// thirty floors here, as Demonic rolled one before the empire made Rifts four floors deep: from floor 3 the fall lands
-// on 8, the next altar's floor, where in a dungeon that is no Rift it lands on 13. Prints "RIFT CHASMS".
+// thirty floors here, as Demonic rolled one before the empire made Rifts four floors deep: from floor 7 the fall lands
+// on 8, the next altar's floor, where in a dungeon that is no Rift it lands on 9. Prints "RIFT CHASMS".
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRiftAltarsThoseInTheDarkTest,
 	"Cataclysm.DungeonModifierEffects.ARiftsAltarFloorsHaveNoChasmsAndAFallLandsNoDeeperThanTheNextAltar",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -61690,10 +61712,10 @@ bool FCataclysmRiftAltarsThoseInTheDarkTest::RunTest(const FString& Parameters)
 				 Mode->ThoseInTheDarkChasmCellsNow().IsEmpty());
 	}
 
-	// THIRTY FLOORS, A DUNGEON THAT IS NO RIFT: THE FALL FROM FLOOR 3 LANDS ON 13.
+	// THIRTY FLOORS, A DUNGEON THAT IS NO RIFT: THE FALL FROM FLOOR 7 LANDS ON 9.
 	SentBy(ECataclysmType::Death, 30);
 	if (!TestTrue(TEXT("set-up: the thirty-floor dungeon was entered"), Mode->EnterEmpireDungeon(DungeonId))
-		|| !AFloorWithChasms(*this, Mode, Player, 3, 1, Seed) || !FallIntoAChasm(*this, Mode, Player))
+		|| !AFloorWithChasms(*this, Mode, Player, 7, 1, Seed) || !FallIntoAChasm(*this, Mode, Player))
 	{
 		return false;
 	}
@@ -61703,23 +61725,23 @@ bool FCataclysmRiftAltarsThoseInTheDarkTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	// THE SAME, A RIFT: THE FALL FROM FLOOR 3 LANDS ON 8, WHERE ITS FIRST ALTAR STANDS.
+	// THE SAME, A RIFT: THE FALL FROM FLOOR 7 LANDS ON 8, WHERE ITS FIRST ALTAR STANDS.
 	SentBy(ECataclysmType::Demonic, 30);
-	if (!AFloorWithChasms(*this, Mode, Player, 3, 1, Seed))
+	if (!AFloorWithChasms(*this, Mode, Player, 7, 1, Seed))
 	{
 		return false;
 	}
-	TestEqual(TEXT("set-up: floor 3 of a thirty-floor Rift holds no altar, so it may have chasms"),
+	TestEqual(TEXT("set-up: floor 7 of a thirty-floor Rift holds no altar, so it may have chasms"),
 			  Mode->RiftAltarsPlacedHere(), 0);
 	if (!FallIntoAChasm(*this, Mode, Player))
 	{
 		return false;
 	}
-	AddInfo(FString::Printf(TEXT("RIFT CHASMS:%s a fall from floor 3 of 30 lands on %d in no Rift and on %d in a Rift"),
+	AddInfo(FString::Printf(TEXT("RIFT CHASMS:%s a fall from floor 7 of 30 lands on %d in no Rift and on %d in a Rift"),
 							*Seen, OrdinaryLanding, Mode->FloorNumber));
-	TestEqual(TEXT("CONTROL: in a dungeon that is no Rift the fall from floor 3 of 30 lands on 13"), OrdinaryLanding, 13);
+	TestEqual(TEXT("CONTROL: in a dungeon that is no Rift the fall from floor 7 of 30 lands on 9"), OrdinaryLanding, 9);
 	TestEqual(TEXT("in a Rift it lands on 8, the next floor holding an altar"), Mode->FloorNumber, 8);
-	TestEqual(TEXT("from floor 3"), Mode->TheDarkFloorFellFromFloor(), 3);
+	TestEqual(TEXT("from floor 7"), Mode->TheDarkFloorFellFromFloor(), 7);
 	TestEqual(TEXT("and the dark floor holds no altar of its own"), Mode->RiftAltarsPlacedHere(), 0);
 	Mode->ClearFloorEnemies();
 	TestEqual(TEXT("its stairs, its creatures cleared away, lead to floor 8"), TakeTheStairs(*this, Mode), 8);
@@ -61732,15 +61754,15 @@ bool FCataclysmRiftAltarsThoseInTheDarkTest::RunTest(const FString& Parameters)
 // ONE DRAW IS EXCEPTED, ruled 2026-10-09, and is not what this test reads: the row now answers Built, so the pool
 // Reality Twister draws from holds one more row. No floor built here carries Reality Twister.
 //
-// On up to four dungeon seeds whose floor 2 has a chasm, three floors of one number, 12, are compared: floor 12 built
-// without a fall, the dark floor a fall from floor 2 leads to, and floor 12 reached by the dark floor's stairs.
+// On up to four dungeon seeds whose floor 2 has a chasm, three floors of one number, 4, are compared: floor 4 built
+// without a fall, the dark floor a fall from floor 2 leads to, and floor 4 reached by the dark floor's stairs.
 //
 // THE CONTROL, ON EVERY SEED: without a fall the seed handed to the floor is the dungeon's own; the plan's seed is
-// `SeedForFloor(dungeon seed, 12)`, written out here; the plan's cells, entrance and exit are what the generator
+// `SeedForFloor(dungeon seed, 4)`, written out here; the plan's cells, entrance and exit are what the generator
 // gives when it is asked directly with the dungeon's own seed, with no game mode between; and the floor built a
 // second time has the same plan, the same creatures on the same cells and the same rows.
 //
-// THE DARK FLOOR: its plan, and the creatures it placed, differ from floor 12's on at least three in four of the
+// THE DARK FLOOR: its plan, and the creatures it placed, differ from floor 4's on at least three in four of the
 // seeds compared; a seed where one is equal is logged. Its rows: a dungeon whose floors all carry the dungeon's own
 // rows gives the dark floor those rows too, so the draw is compared where rows are drawn per floor: the game mode's
 // own identity on the dark floor, and the same identity with the dungeon's own seed, each asked as a Volatile dungeon
@@ -61784,14 +61806,14 @@ bool FCataclysmDarkFloorOwnFloorTest::RunTest(const FString& Parameters)
 		Mode->DungeonModifiers = {ThoseInTheDarkRow};
 		Mode->DungeonSeed = Seed;
 
-		// FLOOR 12 WITHOUT A FALL, TWICE.
-		if (!TestTrue(FString::Printf(TEXT("%s: set-up: floor 12 was reached without a fall"), *Where),
+		// FLOOR 4 WITHOUT A FALL, TWICE.
+		if (!TestTrue(FString::Printf(TEXT("%s: set-up: floor 4 was reached without a fall"), *Where),
 					  Mode->GoToFloor(DarkFloorLeadsTo)))
 		{
 			return false;
 		}
 		const FDarkFloorPicture First = DarkFloorPictureOf(Mode);
-		if (!TestTrue(FString::Printf(TEXT("%s: set-up: floor 12 was built a second time"), *Where),
+		if (!TestTrue(FString::Printf(TEXT("%s: set-up: floor 4 was built a second time"), *Where),
 					  Mode->GoToFloor(DarkFloorLeadsTo)))
 		{
 			return false;
@@ -61801,7 +61823,7 @@ bool FCataclysmDarkFloorOwnFloorTest::RunTest(const FString& Parameters)
 		// here by hand from the seed, floor number and layout until the A+B-1 window of 2026-12-03, where the entrance and
 		// exit check below failed because issues #3036 and #3047 had added the stairs' place and the boss room to it.
 		const FCataclysmFloorRequest Request = Mode->FloorRequestFor(Seed);
-		TestEqual(FString::Printf(TEXT("%s: set-up: the request is for floor 12"), *Where), Request.FloorNumber,
+		TestEqual(FString::Printf(TEXT("%s: set-up: the request is for floor 4"), *Where), Request.FloorNumber,
 				  DarkFloorLeadsTo);
 		const FCataclysmFloorPlan Direct = FCataclysmFloorGenerator::Generate(Request);
 		TestFalse(FString::Printf(TEXT("%s: CONTROL: without a fall the player is not on the dark floor"), *Where),
@@ -61812,7 +61834,7 @@ bool FCataclysmDarkFloorOwnFloorTest::RunTest(const FString& Parameters)
 				  Mode->DungeonIdentity().DungeonSeed, Seed);
 		TestFalse(FString::Printf(TEXT("%s: CONTROL: and the identity does not say the dark floor"), *Where),
 				  Mode->DungeonIdentity().bTheDarkFloor);
-		TestEqual(FString::Printf(TEXT("%s: CONTROL: the plan's seed is SeedForFloor(the dungeon's seed, 12)"), *Where),
+		TestEqual(FString::Printf(TEXT("%s: CONTROL: the plan's seed is SeedForFloor(the dungeon's seed, 4)"), *Where),
 				  Plain.PlanSeed, FCataclysmFloorGenerator::SeedForFloor(Seed, DarkFloorLeadsTo));
 		TestTrue(FString::Printf(TEXT("%s: CONTROL: the plan's cells are the generator's, asked with the dungeon's seed"),
 								 *Where), Plain.Cells == Direct.Cells);
@@ -61823,7 +61845,7 @@ bool FCataclysmDarkFloorOwnFloorTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("%s: CONTROL: and the same creatures on the same cells"), *Where),
 				 DarkFloorSamePlaced(First, Plain));
 		TestTrue(FString::Printf(TEXT("%s: CONTROL: and the same rows"), *Where), First.Rows == Plain.Rows);
-		TestTrue(FString::Printf(TEXT("%s: set-up: floor 12 places creatures"), *Where), Plain.Placed.Num() > 0);
+		TestTrue(FString::Printf(TEXT("%s: set-up: floor 4 places creatures"), *Where), Plain.Placed.Num() > 0);
 
 		// THE FALL FROM FLOOR 2, ON A SEED WHOSE FLOOR 2 HAS A CHASM.
 		if (!TestTrue(FString::Printf(TEXT("%s: set-up: floor 2 was reached"), *Where), Mode->GoToFloor(DarkFloorFallsFrom)))
@@ -61842,7 +61864,7 @@ bool FCataclysmDarkFloorOwnFloorTest::RunTest(const FString& Parameters)
 		++Fell;
 		const FDarkFloorPicture Dark = DarkFloorPictureOf(Mode);
 		const FCataclysmDungeonIdentity DarkIdentity = Mode->DungeonIdentity();
-		TestEqual(FString::Printf(TEXT("%s: the dark floor carries the number 12"), *Where), Mode->FloorNumber,
+		TestEqual(FString::Printf(TEXT("%s: the dark floor carries the number 4"), *Where), Mode->FloorNumber,
 				  DarkFloorLeadsTo);
 		TestEqual(FString::Printf(TEXT("%s: on the dark floor the seed handed to the floor is the dungeon's with the salt"),
 								  *Where), Mode->ChooseSeedForThisFloor(), Rules::SeedOnTheDarkFloor(Seed));
@@ -61851,7 +61873,7 @@ bool FCataclysmDarkFloorOwnFloorTest::RunTest(const FString& Parameters)
 		TestEqual(FString::Printf(TEXT("%s: the identity the brief is asked with carries that seed"), *Where),
 				  DarkIdentity.DungeonSeed, Rules::SeedOnTheDarkFloor(Seed));
 		TestTrue(FString::Printf(TEXT("%s: and says the dark floor"), *Where), DarkIdentity.bTheDarkFloor);
-		TestEqual(FString::Printf(TEXT("%s: the dark floor's plan seed is SeedForFloor(the salted seed, 12)"), *Where),
+		TestEqual(FString::Printf(TEXT("%s: the dark floor's plan seed is SeedForFloor(the salted seed, 4)"), *Where),
 				  Dark.PlanSeed,
 				  FCataclysmFloorGenerator::SeedForFloor(Rules::SeedOnTheDarkFloor(Seed), DarkFloorLeadsTo));
 		TestEqual(FString::Printf(TEXT("%s: the dark floor has no chasm"), *Where),
@@ -61874,26 +61896,26 @@ bool FCataclysmDarkFloorOwnFloorTest::RunTest(const FString& Parameters)
 		PlainVolatile.bTheDarkFloor = false;
 		const TArray<FName> DarkRows = Rules::BriefFor(DarkVolatile, DarkFloorLeadsTo).Modifiers;
 		const TArray<FName> PlainRows = Rules::BriefFor(PlainVolatile, DarkFloorLeadsTo).Modifiers;
-		TestTrue(FString::Printf(TEXT("%s: set-up: a Volatile dungeon draws rows for floor 12 from the pool"), *Where),
+		TestTrue(FString::Printf(TEXT("%s: set-up: a Volatile dungeon draws rows for floor 4 from the pool"), *Where),
 				 PlainRows.Num() > 0 && PlainRows != DarkIdentity.Modifiers);
 		const bool bRowsDiffer = DarkRows != PlainRows;
 		RowsDiffer += bRowsDiffer ? 1 : 0;
 		if (!bPlanDiffers || !bPlacedDiffers || !bRowsDiffer)
 		{
-			AddInfo(FString::Printf(TEXT("%s: the dark floor equals floor 12 in: plan %s, creatures %s, drawn rows %s"),
+			AddInfo(FString::Printf(TEXT("%s: the dark floor equals floor 4 in: plan %s, creatures %s, drawn rows %s"),
 									*Where, bPlanDiffers ? TEXT("no") : TEXT("YES"),
 									bPlacedDiffers ? TEXT("no") : TEXT("YES"), bRowsDiffer ? TEXT("no") : TEXT("YES")));
 		}
 
-		// AND THE FLOOR THE DARK FLOOR'S STAIRS LEAD TO IS FLOOR 12 AS IT IS BUILT WITHOUT A FALL.
+		// AND THE FLOOR THE DARK FLOOR'S STAIRS LEAD TO IS FLOOR 4 AS IT IS BUILT WITHOUT A FALL.
 		if (!LeaveTheDarkFloorByItsStairs(*this, Mode))
 		{
 			return false;
 		}
 		const FDarkFloorPicture Arrived = DarkFloorPictureOf(Mode);
-		TestEqual(FString::Printf(TEXT("%s: the dark floor's stairs lead to floor 12"), *Where), Mode->FloorNumber,
+		TestEqual(FString::Printf(TEXT("%s: the dark floor's stairs lead to floor 4"), *Where), Mode->FloorNumber,
 				  DarkFloorLeadsTo);
-		TestTrue(FString::Printf(TEXT("%s: the floor arrived on has the plan of floor 12 built without a fall"), *Where),
+		TestTrue(FString::Printf(TEXT("%s: the floor arrived on has the plan of floor 4 built without a fall"), *Where),
 				 DarkFloorSamePlan(Arrived, Plain));
 		TestTrue(FString::Printf(TEXT("%s: and the same creatures on the same cells"), *Where),
 				 DarkFloorSamePlaced(Arrived, Plain));
@@ -61901,7 +61923,7 @@ bool FCataclysmDarkFloorOwnFloorTest::RunTest(const FString& Parameters)
 	}
 
 	const FString Summary = FString::Printf(
-		TEXT("Those in the Dark, the dark floor against floor 12: %d seeds fell; the plan differs on %d, the creatures ")
+		TEXT("Those in the Dark, the dark floor against floor 4: %d seeds fell; the plan differs on %d, the creatures ")
 		TEXT("placed on %d, the rows a Volatile dungeon draws on %d"),
 		Fell, PlansDiffer, PlacedDiffer, RowsDiffer);
 	UE_LOG(LogTemp, Display, TEXT("%s"), *Summary);
@@ -61910,19 +61932,19 @@ bool FCataclysmDarkFloorOwnFloorTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestTrue(FString::Printf(TEXT("the dark floor's plan differs from floor 12's on three in four seeds or more (%d of %d)"),
+	TestTrue(FString::Printf(TEXT("the dark floor's plan differs from floor 4's on three in four seeds or more (%d of %d)"),
 							 PlansDiffer, Fell), PlansDiffer * 4 >= Fell * 3);
 	TestTrue(FString::Printf(
-				 TEXT("the creatures the dark floor placed differ from floor 12's on three in four seeds or more ")
+				 TEXT("the creatures the dark floor placed differ from floor 4's on three in four seeds or more ")
 				 TEXT("(%d of %d)"),
 				 PlacedDiffer, Fell), PlacedDiffer * 4 >= Fell * 3);
 	TestTrue(FString::Printf(
-				 TEXT("the rows drawn for the dark floor differ from floor 12's on three in four seeds or more (%d of %d)"),
+				 TEXT("the rows drawn for the dark floor differ from floor 4's on three in four seeds or more (%d of %d)"),
 				 RowsDiffer, Fell), RowsDiffer * 4 >= Fell * 3);
 	return true;
 }
 
-// D2. A FALL GOES TEN FLOORS DEEPER, OR TO THE FINAL FLOOR'S NUMBER WHEN THAT IS NEARER; IT SPENDS NO DAY AND IS NOT
+// D2. A FALL GOES TWO FLOORS DEEPER, OR TO THE FINAL FLOOR'S NUMBER WHEN THAT IS NEARER; IT SPENDS NO DAY AND IS NOT
 // COUNTED AS A DESCENT, AND NEITHER ARE THE DARK FLOOR'S STAIRS.
 //
 // An empire dungeon thirty floors deep, at one day a floor. CONTROL, FIRST: one ordinary descent by `GoDownOneFloor`
@@ -61930,7 +61952,7 @@ bool FCataclysmDarkFloorOwnFloorTest::RunTest(const FString& Parameters)
 //
 // WHERE EACH STANDS: the player at the entrance, then on a chasm's cell for each fall. No creature is placed.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDarkFloorFallTest,
-	"Cataclysm.DungeonModifierEffects.ThoseInTheDarkAFallGoesTenFloorsDeeperOrToTheFinalFloorAndSpendsNoDay",
+	"Cataclysm.DungeonModifierEffects.ThoseInTheDarkAFallGoesTwoFloorsDeeperOrToTheFinalFloorAndSpendsNoDay",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmDarkFloorFallTest::RunTest(const FString& Parameters)
@@ -61938,15 +61960,15 @@ bool FCataclysmDarkFloorFallTest::RunTest(const FString& Parameters)
 	using namespace CataclysmDungeonModifierEffectsTest;
 	using Effects = UCataclysmDungeonModifierEffects;
 
-	TestEqual(TEXT("a fall leads ten floors deeper"), Effects::ThoseInTheDarkFloorsDeeper, 10);
-	TestEqual(TEXT("from floor 3 of 30: floor 13"), Effects::ThoseInTheDarkDestinationFloor(3, 30), 13);
-	TestEqual(TEXT("from floor 20 of 30: floor 30, exactly ten deeper"),
-			  Effects::ThoseInTheDarkDestinationFloor(20, 30), 30);
-	TestEqual(TEXT("from floor 25 of 30: floor 30, the final floor being nearer"),
-			  Effects::ThoseInTheDarkDestinationFloor(25, 30), 30);
-	TestEqual(TEXT("from floor 3 with no final floor known: floor 13"), Effects::ThoseInTheDarkDestinationFloor(3, 0), 13);
-	TestEqual(TEXT("a fall never leads up: from floor 9 of a dungeon said to be 5 deep, floor 19"),
-			  Effects::ThoseInTheDarkDestinationFloor(9, 5), 19);
+	TestEqual(TEXT("a fall leads two floors deeper"), Effects::ThoseInTheDarkFloorsDeeper, 2);
+	TestEqual(TEXT("from floor 3 of 30: floor 5"), Effects::ThoseInTheDarkDestinationFloor(3, 30), 5);
+	TestEqual(TEXT("from floor 28 of 30: floor 30, exactly two deeper"),
+			  Effects::ThoseInTheDarkDestinationFloor(28, 30), 30);
+	TestEqual(TEXT("from floor 29 of 30: floor 30, the final floor being nearer"),
+			  Effects::ThoseInTheDarkDestinationFloor(29, 30), 30);
+	TestEqual(TEXT("from floor 3 with no final floor known: floor 5"), Effects::ThoseInTheDarkDestinationFloor(3, 0), 5);
+	TestEqual(TEXT("a fall never leads up: from floor 9 of a dungeon said to be 5 deep, floor 11"),
+			  Effects::ThoseInTheDarkDestinationFloor(9, 5), 11);
 
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
@@ -61995,8 +62017,8 @@ bool FCataclysmDarkFloorFallTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestEqual(TEXT("fallen from floor 3 of 30, the dark floor carries the number 13"), Mode->FloorNumber, 13);
-	TestEqual(TEXT("and its brief carries the same number"), Mode->FloorBrief.FloorNumber, 13);
+	TestEqual(TEXT("fallen from floor 3 of 30, the dark floor carries the number 5"), Mode->FloorNumber, 5);
+	TestEqual(TEXT("and its brief carries the same number"), Mode->FloorBrief.FloorNumber, 5);
 	TestEqual(TEXT("the game mode keeps the floor fallen from"), Mode->TheDarkFloorFellFromFloor(), 3);
 	TestEqual(TEXT("the fall spent no day"), Run->DaysOwed(), OwedBefore);
 	TestEqual(TEXT("the fall is not counted as a descent"), Mode->FloorsDescended, DescentsBefore);
@@ -62008,20 +62030,20 @@ bool FCataclysmDarkFloorFallTest::RunTest(const FString& Parameters)
 	// ITS STAIRS, TAKEN ONCE ITS CREATURES ARE CLEARED AWAY. Asserted here and not through the helper, so each thing the
 	// stairs' own route does is its own assertion.
 	Mode->ClearFloorEnemies();
-	TestEqual(TEXT("the dark floor's stairs lead to floor 13"), TakeTheStairs(*this, Mode), 13);
+	TestEqual(TEXT("the dark floor's stairs lead to floor 5"), TakeTheStairs(*this, Mode), 5);
 	TestFalse(TEXT("and the player has left the dark floor"), Mode->ThePlayerIsOnTheDarkFloor());
 	TestEqual(TEXT("off the dark floor the game mode keeps no floor fallen from"), Mode->TheDarkFloorFellFromFloor(), 0);
 	TestEqual(TEXT("the dark floor's stairs spent no day"), Run->DaysOwed(), OwedBefore);
 	TestEqual(TEXT("and are not counted as a descent"), Mode->FloorsDescended, DescentsBefore);
 
-	// NEARER THE BOTTOM: FROM FLOOR 25 OF 30.
-	if (!AFloorWithChasms(*this, Mode, Player, 25, 1, Seed) || !FallIntoAChasm(*this, Mode, Player))
+	// NEARER THE BOTTOM: FROM FLOOR 29 OF 30.
+	if (!AFloorWithChasms(*this, Mode, Player, 29, 1, Seed) || !FallIntoAChasm(*this, Mode, Player))
 	{
 		return false;
 	}
-	TestEqual(TEXT("fallen from floor 25 of 30, the dark floor carries the final floor's number, 30"), Mode->FloorNumber,
+	TestEqual(TEXT("fallen from floor 29 of 30, the dark floor carries the final floor's number, 30"), Mode->FloorNumber,
 			  30);
-	TestEqual(TEXT("the game mode keeps floor 25 as the floor fallen from"), Mode->TheDarkFloorFellFromFloor(), 25);
+	TestEqual(TEXT("the game mode keeps floor 29 as the floor fallen from"), Mode->TheDarkFloorFellFromFloor(), 29);
 	TestEqual(TEXT("that fall spent no day either"), Run->DaysOwed(), OwedBefore);
 	TestEqual(TEXT("and is not counted as a descent either"), Mode->FloorsDescended, DescentsBefore);
 	return true;
@@ -62078,9 +62100,9 @@ bool FCataclysmDarkFloorNotLastTest::RunTest(const FString& Parameters)
 			 Mode->FloorPopulationNow().Enemies.ContainsByPredicate(
 				 [](const FCataclysmEnemyPlacement& One) { return One.bFloorBoss; }));
 
-	// THE FALL FROM FLOOR 3 OF 6: TEN DEEPER IS PAST THE BOTTOM, SO THE DARK FLOOR CARRIES THE NUMBER 6.
+	// THE FALL FROM FLOOR 5 OF 6: TWO DEEPER IS PAST THE BOTTOM, SO THE DARK FLOOR CARRIES THE NUMBER 6.
 	int32 Seed = 0;
-	if (!AFloorWithChasms(*this, Mode, Player, 3, 1, Seed))
+	if (!AFloorWithChasms(*this, Mode, Player, 5, 1, Seed))
 	{
 		return false;
 	}
@@ -62167,7 +62189,7 @@ bool FCataclysmDarkFloorSealTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("with its creatures standing the dark floor seals the stairs"), Mode->TheDarkFloorSealsTheStairs());
 	TestTrue(TEXT("and the row is what seals them"), Mode->StairsSealedBy() == TArray<FName>({ThoseInTheDarkRow}));
-	TestEqual(TEXT("so the stairs lead nowhere: the number stays 12"), TakeTheStairs(*this, Mode), DarkFloorLeadsTo);
+	TestEqual(TEXT("so the stairs lead nowhere: the number stays"), TakeTheStairs(*this, Mode), DarkFloorLeadsTo);
 	TestTrue(TEXT("and the player is still on the dark floor"), Mode->ThePlayerIsOnTheDarkFloor());
 	TestTrue(TEXT("and the stairs watch for the player again"), Mode->Stairs->IsWatching());
 
@@ -62200,7 +62222,7 @@ bool FCataclysmDarkFloorSealTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("the floor's own slain, a creature a rule raised does not hold the stairs"),
 			  Mode->TheDarkFloorSealsTheStairs());
 	TestTrue(TEXT("and nothing seals them"), Mode->StairsSealedBy().IsEmpty());
-	TestEqual(TEXT("so they lead to floor 12"), TakeTheStairs(*this, Mode), DarkFloorLeadsTo);
+	TestEqual(TEXT("so they lead to the floor of its number"), TakeTheStairs(*this, Mode), DarkFloorLeadsTo);
 	if (!TestFalse(TEXT("and the player has left the dark floor"), Mode->ThePlayerIsOnTheDarkFloor()))
 	{
 		return false;
@@ -62231,7 +62253,7 @@ bool FCataclysmDarkFloorSealTest::RunTest(const FString& Parameters)
 // D5. EVERY CREATURE THE DARK FLOOR PLACES IS A HERALD, AND ONE DRAWN ABOVE HERALD KEEPS ITS RUNG. The owner, 2026-12-26:
 // "every enemy in there should be a Herald". Until 2026-12-30 each was one rung higher than it was drawn.
 //
-// Every kind's rung is pinned, so no rung is rolled and each creature is drawn at the pinned rung. CONTROL: floor 12
+// Every kind's rung is pinned, so no rung is rolled and each creature is drawn at the pinned rung. CONTROL: floor 4
 // built without a fall with every kind pinned to Common holds no creature above Common.
 //
 // WHERE EACH STANDS: the player at the entrance, then on a chasm's cell for each fall. No creature is placed.
@@ -62272,17 +62294,17 @@ bool FCataclysmDarkFloorRungTest::RunTest(const FString& Parameters)
 	int32 Standing = 0;
 	int32 NotAtRung = 0;
 
-	// THE CONTROL: FLOOR 12 WITHOUT A FALL, EVERY KIND PINNED TO COMMON.
+	// THE CONTROL: FLOOR 4 WITHOUT A FALL, EVERY KIND PINNED TO COMMON.
 	DarkFloorPinEveryRung(Mode, 0);
-	if (!TestTrue(TEXT("CONTROL: set-up: floor 12 was reached without a fall"), Mode->GoToFloor(DarkFloorLeadsTo)))
+	if (!TestTrue(TEXT("CONTROL: set-up: floor 4 was reached without a fall"), Mode->GoToFloor(DarkFloorLeadsTo)))
 	{
 		return false;
 	}
 	DarkFloorRungs(Mode, 0, Standing, NotAtRung);
-	TestTrue(TEXT("CONTROL: set-up: floor 12 placed creatures"), Standing > 0);
+	TestTrue(TEXT("CONTROL: set-up: floor 4 placed creatures"), Standing > 0);
 	TestEqual(TEXT("CONTROL: without a fall no creature drawn at Common stands at another rung"), NotAtRung, 0);
 	if (const ACataclysmEnemyCharacter* const Added = ThoseInTheDarkACommonARuleAdds(Mode);
-		TestNotNull(TEXT("CONTROL: set-up: a rule adds a creature on floor 12"), Added))
+		TestNotNull(TEXT("CONTROL: set-up: a rule adds a creature on floor 4"), Added))
 	{
 		TestEqual(TEXT("CONTROL: and one a rule adds there as a Common is a Common"), Added->RarityStep, 0);
 	}
@@ -62444,7 +62466,7 @@ bool FCataclysmDarkFloorPanelTest::RunTest(const FString& Parameters)
 // Plaguebearer's rung, and one of them is chosen; the floor arrived on holds Commons, and one is raised to be its
 // bearer. The dark floor and the floor arrived on carry one number.
 //
-// CONTROL: floor 12 reached without a fall has a Plaguebearer among its own creatures.
+// CONTROL: floor 4 reached without a fall has a Plaguebearer among its own creatures.
 //
 // WHERE EACH STANDS: the player at the entrance, then on a chasm's cell for the fall. No creature is placed.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDarkFloorPlaguebearerTest,
@@ -62472,12 +62494,12 @@ bool FCataclysmDarkFloorPlaguebearerTest::RunTest(const FString& Parameters)
 	Mode->DungeonModifiers = {ThoseInTheDarkRow, PlaguebearerRow};
 	DarkFloorPinEveryRung(Mode, 0);
 
-	// THE CONTROL: FLOOR 12 WITHOUT A FALL.
-	if (!TestTrue(TEXT("CONTROL: set-up: floor 12 was reached without a fall"), Mode->GoToFloor(DarkFloorLeadsTo)))
+	// THE CONTROL: FLOOR 4 WITHOUT A FALL.
+	if (!TestTrue(TEXT("CONTROL: set-up: floor 4 was reached without a fall"), Mode->GoToFloor(DarkFloorLeadsTo)))
 	{
 		return false;
 	}
-	TestTrue(TEXT("CONTROL: floor 12 reached without a fall has a Plaguebearer among its own creatures"),
+	TestTrue(TEXT("CONTROL: floor 4 reached without a fall has a Plaguebearer among its own creatures"),
 			 Mode->PlaguebearerOnTheFloor() != nullptr && Mode->FloorEnemies.Contains(Mode->PlaguebearerOnTheFloor()));
 
 	// THE DARK FLOOR HAS ITS OWN.
@@ -62515,7 +62537,7 @@ bool FCataclysmDarkFloorPlaguebearerTest::RunTest(const FString& Parameters)
 // lowest rung that leads, and its groups have leaders; the floor arrived on holds Commons and has none. A group kept
 // from the dark floor would be found leaderless on the first beat and the panel would say a leader had fallen.
 //
-// CONTROL: floor 12 reached without a fall, after a beat, says no leader has fallen.
+// CONTROL: floor 4 reached without a fall, after a beat, says no leader has fallen.
 //
 // WHERE EACH STANDS: the player at the entrance, then on a chasm's cell for the fall. No creature is placed.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDarkFloorMoraleBreakTest,
@@ -62543,14 +62565,14 @@ bool FCataclysmDarkFloorMoraleBreakTest::RunTest(const FString& Parameters)
 	Mode->DungeonModifiers = {ThoseInTheDarkRow, MoraleRow};
 	DarkFloorPinEveryRung(Mode, 0);
 
-	// THE CONTROL: FLOOR 12 WITHOUT A FALL, AFTER A BEAT.
-	if (!TestTrue(TEXT("CONTROL: set-up: floor 12 was reached without a fall"), Mode->GoToFloor(DarkFloorLeadsTo)))
+	// THE CONTROL: FLOOR 4 WITHOUT A FALL, AFTER A BEAT.
+	if (!TestTrue(TEXT("CONTROL: set-up: floor 4 was reached without a fall"), Mode->GoToFloor(DarkFloorLeadsTo)))
 	{
 		return false;
 	}
 	Beat(Mode, 1);
 	const FString WithoutAFall = DarkFloorPanelLineFor(Mode, MoraleRow);
-	TestEqual(TEXT("CONTROL: floor 12 reached without a fall says no leader has fallen"), WithoutAFall,
+	TestEqual(TEXT("CONTROL: floor 4 reached without a fall says no leader has fallen"), WithoutAFall,
 			  FString(TEXT("morale break: no leader has fallen")));
 
 	// THE DARK FLOOR HAS GROUPS WITH LEADERS.
@@ -62580,7 +62602,7 @@ bool FCataclysmDarkFloorMoraleBreakTest::RunTest(const FString& Parameters)
 // The row is on both floors. On the dark floor a drop is put where one of the floor's creatures stands, and a beat
 // lets it eat. The dark floor and the floor arrived on carry one number.
 //
-// CONTROL, FIRST: the same on floor 11, and then floor 12 reached without a fall counts none.
+// CONTROL, FIRST: the same on floor 3, and then floor 4 reached without a fall counts none.
 //
 // WHERE EACH STANDS: the player at the entrance of each floor, which the populator keeps every creature away from.
 // Each drop lies where the first living creature of the floor stands. No creature is placed.
@@ -62633,14 +62655,14 @@ bool FCataclysmDarkFloorFamishedBeastsTest::RunTest(const FString& Parameters)
 						 Mode->FamishedBeastsDropsEatenNow(), 1);
 	};
 
-	// THE CONTROL: FLOOR 11, THEN FLOOR 12 WITHOUT A FALL.
-	if (!TestTrue(TEXT("CONTROL: set-up: floor 11 was reached"), Mode->GoToFloor(DarkFloorLeadsTo - 1))
-		|| !FeedOne(TEXT("CONTROL: floor 11"))
-		|| !TestTrue(TEXT("CONTROL: set-up: floor 12 was reached without a fall"), Mode->GoToFloor(DarkFloorLeadsTo)))
+	// THE CONTROL: FLOOR 3, THEN FLOOR 4 WITHOUT A FALL.
+	if (!TestTrue(TEXT("CONTROL: set-up: floor 3 was reached"), Mode->GoToFloor(DarkFloorLeadsTo - 1))
+		|| !FeedOne(TEXT("CONTROL: floor 3"))
+		|| !TestTrue(TEXT("CONTROL: set-up: floor 4 was reached without a fall"), Mode->GoToFloor(DarkFloorLeadsTo)))
 	{
 		return false;
 	}
-	TestEqual(TEXT("CONTROL: floor 12 reached without a fall counts no drop eaten"), Mode->FamishedBeastsDropsEatenNow(), 0);
+	TestEqual(TEXT("CONTROL: floor 4 reached without a fall counts no drop eaten"), Mode->FamishedBeastsDropsEatenNow(), 0);
 
 	// THE DARK FLOOR, THEN THE FLOOR ITS STAIRS LEAD TO.
 	int32 Seed = 0;
@@ -62659,7 +62681,7 @@ bool FCataclysmDarkFloorFamishedBeastsTest::RunTest(const FString& Parameters)
 
 // D10. LEAVING THE DUNGEON ENDS THE DARK FLOOR: THE FLAG IS CLEAR, AND THE NEXT FLOOR BUILT IS AN ORDINARY ONE.
 //
-// CONTROL, IN THE SAME TEST: on the dark floor, before leaving, the plan's seed is not the ordinary floor 12's.
+// CONTROL, IN THE SAME TEST: on the dark floor, before leaving, the plan's seed is not the ordinary floor 4's.
 //
 // WHERE EACH STANDS: the player at the entrance, then on a chasm's cell for the fall. No creature is placed.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDarkFloorLeavingTest,
@@ -62691,7 +62713,7 @@ bool FCataclysmDarkFloorLeavingTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	const int32 OrdinaryPlanSeed = FCataclysmFloorGenerator::SeedForFloor(Seed, DarkFloorLeadsTo);
-	TestTrue(TEXT("CONTROL: on the dark floor the plan's seed is not ordinary floor 12's"),
+	TestTrue(TEXT("CONTROL: on the dark floor the plan's seed is not ordinary floor 4's"),
 			 Mode->CurrentFloor->GetPlan().Seed != OrdinaryPlanSeed);
 	TestEqual(TEXT("CONTROL: and the game mode keeps the floor fallen from"), Mode->TheDarkFloorFellFromFloor(),
 			  DarkFloorFallsFrom);
@@ -62704,11 +62726,11 @@ bool FCataclysmDarkFloorLeavingTest::RunTest(const FString& Parameters)
 	// THE NEXT FLOOR OF THAT NUMBER IS THE ORDINARY ONE.
 	Mode->DungeonModifiers = {ThoseInTheDarkRow};
 	Mode->DungeonSeed = Seed;
-	if (!TestTrue(TEXT("set-up: floor 12 was reached after leaving"), Mode->GoToFloor(DarkFloorLeadsTo)))
+	if (!TestTrue(TEXT("set-up: floor 4 was reached after leaving"), Mode->GoToFloor(DarkFloorLeadsTo)))
 	{
 		return false;
 	}
-	TestEqual(TEXT("floor 12 built after leaving has ordinary floor 12's plan seed"), Mode->CurrentFloor->GetPlan().Seed,
+	TestEqual(TEXT("floor 4 built after leaving has ordinary floor 4's plan seed"), Mode->CurrentFloor->GetPlan().Seed,
 			  OrdinaryPlanSeed);
 	TestEqual(TEXT("and the seed handed to it is the dungeon's own"), Mode->ChooseSeedForThisFloor(), Seed);
 	return true;
@@ -62940,7 +62962,7 @@ bool FCataclysmDarkSaveRecordTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("and the trigger it raised is the change of floor"), static_cast<int32>(Writer->LastTrigger()),
 			  static_cast<int32>(ECataclysmSaveTrigger::ChangedFloor));
 	TestTrue(TEXT("after a fall the record says the dark floor"), Dark.bOnTheDarkFloor);
-	TestEqual(TEXT("and holds the dark floor's number, 12"), Dark.Floor, DarkFloorLeadsTo);
+	TestEqual(TEXT("and holds the dark floor's number, 4"), Dark.Floor, DarkFloorLeadsTo);
 	TestEqual(TEXT("and holds floor 2 as the floor fallen from"), Dark.DarkFloorFellFrom, DarkFloorFallsFrom);
 	TestEqual(TEXT("and names the dungeon"), Dark.Dungeon, Mode->DungeonName);
 
@@ -62969,7 +62991,7 @@ bool FCataclysmDarkSaveRecordTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("read back, the record says the dark floor"), Back->Floor.bOnTheDarkFloor);
 	TestEqual(TEXT("read back, it holds floor 2 as the floor fallen from"), Back->Floor.DarkFloorFellFrom,
 			  DarkFloorFallsFrom);
-	TestEqual(TEXT("read back, it holds the dark floor's number, 12"), Back->Floor.Floor, DarkFloorLeadsTo);
+	TestEqual(TEXT("read back, it holds the dark floor's number, 4"), Back->Floor.Floor, DarkFloorLeadsTo);
 
 	// THE DARK FLOOR'S STAIRS: THE SAME NUMBER, AND STILL A CHANGE.
 	const int32 NotedBeforeTheStairs = Writer->FloorChangesNoted();
@@ -62981,13 +63003,13 @@ bool FCataclysmDarkSaveRecordTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("the dark floor's stairs are told to the save as one change, though the floor number is the same"),
 			  Writer->FloorChangesNoted(), NotedBeforeTheStairs + 1);
-	TestEqual(TEXT("after the dark floor's stairs the record holds the same number, 12"), Arrived.Floor, DarkFloorLeadsTo);
+	TestEqual(TEXT("after the dark floor's stairs the record holds the same number, 4"), Arrived.Floor, DarkFloorLeadsTo);
 	TestFalse(TEXT("and no longer says the dark floor"), Arrived.bOnTheDarkFloor);
 	TestEqual(TEXT("and holds no floor fallen from"), Arrived.DarkFloorFellFrom, 0);
 
 	// THE CONTROL: THE SAME FLOOR AGAIN, NOTHING CHANGED.
 	const int32 NotedBeforeTheSameFloor = Writer->FloorChangesNoted();
-	if (!TestTrue(TEXT("CONTROL: set-up: floor 12 was built a second time"), Mode->GoToFloor(DarkFloorLeadsTo)))
+	if (!TestTrue(TEXT("CONTROL: set-up: floor 4 was built a second time"), Mode->GoToFloor(DarkFloorLeadsTo)))
 	{
 		return false;
 	}
@@ -63062,7 +63084,7 @@ bool FCataclysmDarkSaveEnteringTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	TestTrue(TEXT("CONTROL: on the dark floor the record says the dark floor"), Dark.bOnTheDarkFloor);
-	TestEqual(TEXT("CONTROL: and holds the number 13"), Dark.Floor, 13);
+	TestEqual(TEXT("CONTROL: and holds the number 5"), Dark.Floor, 5);
 	TestEqual(TEXT("CONTROL: and holds floor 3 as the floor fallen from"), Dark.DarkFloorFellFrom, 3);
 
 	const int32 NotedBeforeEntering = Writer->FloorChangesNoted();
@@ -65951,7 +65973,7 @@ bool FCataclysmAoeShareBloodGatesTest::RunTest(const FString& Parameters)
 // ---------------------------------------------------------------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAscendantSilenceCapTest,
-	"Cataclysm.DungeonModifierEffects.AnAscendantsSilenceLastsATenthLongerAFloorUpToItsCap",
+	"Cataclysm.DungeonModifierEffects.AnAscendantsSilenceLastsAQuarterLongerAFloorUpToItsCap",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmAscendantSilenceCapTest::RunTest(const FString& Parameters)
@@ -65960,28 +65982,28 @@ bool FCataclysmAscendantSilenceCapTest::RunTest(const FString& Parameters)
 	using Effects = UCataclysmDungeonModifierEffects;
 	using Rules = UCataclysmDungeonModifierRules;
 
-	// THE NUMBERS. The cap is three quarters of the cycle, 67.5 of 90, and it is reached: floor 70's 7.9 times 15
-	// would be 118.5 seconds, longer than the cycle, and skills would never come back.
+	// THE NUMBERS. The cap is three quarters of the cycle, 67.5 of 90, and it is reached: floor 15 with its Core standing, 6.75
+	// times 15, would be 101 seconds, longer than the cycle, and skills would never come back.
 	TestEqual(TEXT("the cap is 67.5 seconds"), Effects::EdictOfSilenceMostLastsSeconds, 67.5f, 0.0001f);
 	TestTrue(TEXT("inside the 90 second cycle"),
 			 Effects::EdictOfSilenceMostLastsSeconds < Effects::EdictOfSilenceEverySeconds);
-	TestTrue(TEXT("and floor 70 uncapped would not be"),
-			 Effects::EdictOfSilenceLastsSeconds * Rules::EdictStrengthOn(70, false)
+	TestTrue(TEXT("and floor 15 with its Core, uncapped, would not be"),
+			 Effects::EdictOfSilenceLastsSeconds * Rules::EdictStrengthOn(15, true)
 				 > Effects::EdictOfSilenceEverySeconds);
 
 	TestEqual(TEXT("at base strength it lasts its 15"), Effects::EdictOfSilenceLastsSecondsAt(1.0f), 15.0f, 0.0001f);
-	TestEqual(TEXT("on floor 2, 16.5"), Effects::EdictOfSilenceLastsSecondsAt(Rules::EdictStrengthOn(2, false)),
-			  16.5f, 0.001f);
-	TestEqual(TEXT("on floor 6, 22.5"), Effects::EdictOfSilenceLastsSecondsAt(Rules::EdictStrengthOn(6, false)),
+	TestEqual(TEXT("on floor 2, 18.75"), Effects::EdictOfSilenceLastsSecondsAt(Rules::EdictStrengthOn(2, false)),
+			  18.75f, 0.001f);
+	TestEqual(TEXT("on floor 3, 22.5"), Effects::EdictOfSilenceLastsSecondsAt(Rules::EdictStrengthOn(3, false)),
 			  22.5f, 0.001f);
-	TestEqual(TEXT("on floor 4 with its Core standing, 29.25"),
-			  Effects::EdictOfSilenceLastsSecondsAt(Rules::EdictStrengthOn(4, true)), 29.25f, 0.001f);
-	TestEqual(TEXT("on floor 70, the cap"), Effects::EdictOfSilenceLastsSecondsAt(Rules::EdictStrengthOn(70, false)),
+	TestEqual(TEXT("on floor 3 with its Core standing, 33.75"),
+			  Effects::EdictOfSilenceLastsSecondsAt(Rules::EdictStrengthOn(3, true)), 33.75f, 0.001f);
+	TestEqual(TEXT("on floor 20, the cap"), Effects::EdictOfSilenceLastsSecondsAt(Rules::EdictStrengthOn(20, false)),
 			  67.5f, 0.0001f);
 	TestEqual(TEXT("and with its Core standing, still the cap"),
-			  Effects::EdictOfSilenceLastsSecondsAt(Rules::EdictStrengthOn(70, true)), 67.5f, 0.0001f);
+			  Effects::EdictOfSilenceLastsSecondsAt(Rules::EdictStrengthOn(20, true)), 67.5f, 0.0001f);
 
-	// AND IN PLAY: FLOOR 6 OF AN ASCENDANT CARRYING THE EDICT OF SILENCE AMONG ITS OWN MODIFIERS, WHICH IT SCALES AS
+	// AND IN PLAY: FLOOR 3 OF AN ASCENDANT CARRYING THE EDICT OF SILENCE AMONG ITS OWN MODIFIERS, WHICH IT SCALES AS
 	// IT SCALES THE EDICTS IT ADDS, SILENCES FOR 22.5 SECONDS.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
@@ -66000,7 +66022,7 @@ bool FCataclysmAscendantSilenceCapTest::RunTest(const FString& Parameters)
 
 	Mode->DungeonSubType = ECataclysmDungeonSubType::Ascendant;
 	Mode->DungeonModifiers = {EdictOfSilence};
-	Mode->FloorNumber = 6;
+	Mode->FloorNumber = 3;
 	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor())
 		|| !TestTrue(TEXT("and carries the Edict of Silence, its own modifier"),
 					 Mode->FloorBrief.Modifiers.Contains(EdictOfSilence)))
@@ -66048,9 +66070,9 @@ bool FCataclysmAscendantBaseStrengthTest::RunTest(const FString& Parameters)
 	}
 
 	// THE SAME FLOOR NUMBER, THREE SUB-TYPES: only the Ascendant scales its Edicts.
-	Mode->FloorNumber = 6;
+	Mode->FloorNumber = 3;
 	Mode->DungeonSubType = ECataclysmDungeonSubType::None;
-	TestEqual(TEXT("floor 6 of an ordinary dungeon is at base strength"), Mode->EdictStrengthHere(), 1.0f, 0.0001f);
+	TestEqual(TEXT("floor 3 of an ordinary dungeon is at base strength"), Mode->EdictStrengthHere(), 1.0f, 0.0001f);
 	Mode->DungeonSubType = ECataclysmDungeonSubType::Hollow;
 	TestEqual(TEXT("and of a Hollow"), Mode->EdictStrengthHere(), 1.0f, 0.0001f);
 	Mode->DungeonSubType = ECataclysmDungeonSubType::Ascendant;
@@ -66058,7 +66080,7 @@ bool FCataclysmAscendantBaseStrengthTest::RunTest(const FString& Parameters)
 	Mode->FloorNumber = 1;
 	TestEqual(TEXT("an Ascendant's floor 1 is the base"), Mode->EdictStrengthHere(), 1.0f, 0.0001f);
 	Mode->FloorNumber = 2;
-	TestEqual(TEXT("and its floor 2 a tenth stronger"), Mode->EdictStrengthHere(), 1.1f, 0.0001f);
+	TestEqual(TEXT("and its floor 2 a quarter stronger"), Mode->EdictStrengthHere(), 1.25f, 0.0001f);
 	TestFalse(TEXT("with no Core standing off the empire"), Mode->HeavenlyCoreStands());
 	return true;
 }
@@ -66167,7 +66189,7 @@ bool FCataclysmAscendantCoreTest::RunTest(const FString& Parameters)
 
 	// WHILE IT STANDS THE WAY OUT IS SEALED, AND THE EDICTS ARE HALF AGAIN AS STRONG.
 	TestTrue(TEXT("while it stands the Core seals the stairs"), Mode->StairsSealedBy().Contains(CoreSeal));
-	TestEqual(TEXT("and the Edicts are 1.1 times 1.5"), Mode->EdictStrengthHere(), 1.65f, 0.0001f);
+	TestEqual(TEXT("and the Edicts are floor 2's 1.25 times 1.5"), Mode->EdictStrengthHere(), 1.875f, 0.0001f);
 	Mode->HandleStairsTaken();
 	TestNotNull(TEXT("so taking the stairs does not clear the dungeon"), Run->FindDungeon(DungeonId));
 
@@ -66186,7 +66208,7 @@ bool FCataclysmAscendantCoreTest::RunTest(const FString& Parameters)
 	// keeps both seals. Until then this asserted that nothing sealed them.
 	TestTrue(TEXT("only the floor's own boss still seals them"),
 			 Mode->StairsSealedBy() == TArray<FName>({FName(ACataclysmDungeonGameMode::FloorBossSealKey)}));
-	TestEqual(TEXT("and the Edicts are back to the floor's 1.1"), Mode->EdictStrengthHere(), 1.1f, 0.0001f);
+	TestEqual(TEXT("and the Edicts are back to the floor's 1.25"), Mode->EdictStrengthHere(), 1.25f, 0.0001f);
 
 	Mode->ClearFloorEnemies();
 	TestTrue(TEXT("with the floor's boss gone nothing seals them"), Mode->StairsSealedBy().IsEmpty());
@@ -66277,8 +66299,8 @@ bool FCataclysmAscendantTitheTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("a strength below 1 asks the base charges"), Effects::ForcedTithesPotionChargesAt(0.5f), 10);
 	TestEqual(TEXT("and the base materials"), Effects::ForcedTithesMaterialsAt(0.5f), 5);
 	TestEqual(TEXT("the health share at 2.4 is 48"), Effects::ForcedTithesHealthPercentAt(2.4f), 48.0f, 0.001f);
-	TestEqual(TEXT("and at 7.9, floor 70, held at 50 where it would be 158"),
-			  Effects::ForcedTithesHealthPercentAt(UCataclysmDungeonModifierRules::EdictStrengthOn(70, false)), 50.0f,
+	TestEqual(TEXT("and at 4.5, floor 15, held at 50 where it would be 90"),
+			  Effects::ForcedTithesHealthPercentAt(UCataclysmDungeonModifierRules::EdictStrengthOn(15, false)), 50.0f,
 			  0.0001f);
 
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -66302,10 +66324,10 @@ bool FCataclysmAscendantTitheTest::RunTest(const FString& Parameters)
 		return Choice ? Choice->Label : FString(TEXT("no altar"));
 	};
 
-	// FLOOR 41 OF AN ASCENDANT CARRYING FORCED TITHES: STRENGTH 5. Not its last floor: off the empire it has none.
+	// FLOOR 17 OF AN ASCENDANT CARRYING FORCED TITHES: STRENGTH 5. Not its last floor: off the empire it has none.
 	Mode->DungeonSubType = ECataclysmDungeonSubType::Ascendant;
 	Mode->DungeonModifiers = {TithesRow};
-	if (!TestTrue(TEXT("floor 41 was reached"), Mode->GoToFloor(41))
+	if (!TestTrue(TEXT("floor 17 was reached"), Mode->GoToFloor(17))
 		|| !TestNotNull(TEXT("and a tithe altar stands"), Mode->TitheAltarNow()))
 	{
 		return false;
@@ -66330,13 +66352,13 @@ bool FCataclysmAscendantTitheTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("half of maximum health was taken"), HealthOf(Player), Before - 0.5f * Maximum, 0.01f);
 
-	// THE CONTROLS: FLOOR 1 OF THE SAME ASCENDANT, STRENGTH 1, ASKS THE BASE; AND FLOOR 41 OF A DUNGEON THAT IS NO
+	// THE CONTROLS: FLOOR 1 OF THE SAME ASCENDANT, STRENGTH 1, ASKS THE BASE; AND FLOOR 17 OF A DUNGEON THAT IS NO
 	// ASCENDANT ASKS THE BASE TOO.
 	for (const ECataclysmDungeonSubType SubType : { ECataclysmDungeonSubType::Ascendant,
 													 ECataclysmDungeonSubType::None })
 	{
 		Mode->DungeonSubType = SubType;
-		const int32 Floor = SubType == ECataclysmDungeonSubType::Ascendant ? 1 : 41;
+		const int32 Floor = SubType == ECataclysmDungeonSubType::Ascendant ? 1 : 17;
 		if (!TestTrue(FString::Printf(TEXT("CONTROL: floor %d was reached"), Floor), Mode->GoToFloor(Floor)))
 		{
 			return false;
@@ -66411,15 +66433,15 @@ bool FCataclysmTemperanceNumbersTest::RunTest(const FString& Parameters)
 
 	TestEqual(TEXT("at base it withholds half"), Effects::PlayerEffectsFor({TemperanceRow}, 6).TemperanceHealingLessPercent,
 			  50.0f, 0.001f);
-	TestEqual(TEXT("on an Ascendant's floor 6, three quarters"),
-			  Effects::PlayerEffectsFor({TemperanceRow}, 6, 0, Rules::EdictStrengthOn(6, false)).TemperanceHealingLessPercent,
+	TestEqual(TEXT("on an Ascendant's floor 3, three quarters"),
+			  Effects::PlayerEffectsFor({TemperanceRow}, 3, 0, Rules::EdictStrengthOn(3, false)).TemperanceHealingLessPercent,
 			  75.0f, 0.001f);
-	TestEqual(TEXT("on floor 70, held at 90 where it would be 395"),
-			  Effects::PlayerEffectsFor({TemperanceRow}, 70, 0, Rules::EdictStrengthOn(70, false))
+	TestEqual(TEXT("on floor 15, held at 90 where it would be 225"),
+			  Effects::PlayerEffectsFor({TemperanceRow}, 15, 0, Rules::EdictStrengthOn(15, false))
 				  .TemperanceHealingLessPercent,
 			  90.0f, 0.001f);
 	TestEqual(TEXT("and with its Core standing, still 90"),
-			  Effects::EdictOfTemperanceHealingLessPercentAt(Rules::EdictStrengthOn(70, true)), 90.0f, 0.001f);
+			  Effects::EdictOfTemperanceHealingLessPercentAt(Rules::EdictStrengthOn(15, true)), 90.0f, 0.001f);
 
 	// LIFE LEECH REMOVED AT EVERY STRENGTH, AND THE HEALING SHARE A FLAT ADDITION.
 	for (const float Strength : {0.5f, 1.0f, 1.5f, 7.9f, 11.85f})
@@ -66470,15 +66492,15 @@ bool FCataclysmPatienceNumbersTest::RunTest(const FString& Parameters)
 
 	const FCataclysmPlayerFloorEffects AtBase = Effects::PlayerEffectsFor({PatienceRow}, 6);
 	TestEqual(TEXT("at base every cooldown is 50 longer"), AtBase.PatienceCooldownLongerPercent, 50.0f, 0.001f);
-	TestEqual(TEXT("on an Ascendant's floor 6, 75"),
-			  Effects::PlayerEffectsFor({PatienceRow}, 6, 0, Rules::EdictStrengthOn(6, false)).PatienceCooldownLongerPercent,
+	TestEqual(TEXT("on an Ascendant's floor 3, 75"),
+			  Effects::PlayerEffectsFor({PatienceRow}, 3, 0, Rules::EdictStrengthOn(3, false)).PatienceCooldownLongerPercent,
 			  75.0f, 0.001f);
-	TestEqual(TEXT("on floor 70, 395: no cap"),
-			  Effects::PlayerEffectsFor({PatienceRow}, 70, 0, Rules::EdictStrengthOn(70, false))
+	TestEqual(TEXT("on floor 15, 225: no cap"),
+			  Effects::PlayerEffectsFor({PatienceRow}, 15, 0, Rules::EdictStrengthOn(15, false))
 				  .PatienceCooldownLongerPercent,
-			  395.0f, 0.01f);
-	TestEqual(TEXT("and with its Core standing, 592.5"),
-			  Effects::EdictOfPatienceCooldownLongerPercentAt(Rules::EdictStrengthOn(70, true)), 592.5f, 0.01f);
+			  225.0f, 0.01f);
+	TestEqual(TEXT("and with its Core standing, 337.5"),
+			  Effects::EdictOfPatienceCooldownLongerPercentAt(Rules::EdictStrengthOn(15, true)), 337.5f, 0.01f);
 
 	const TArray<FCataclysmStatModifier> Cooldown =
 		ModifiersOn(Effects::StatModifiersFor(AtBase), TEXT("cooldown_lengthening"));
@@ -66510,12 +66532,12 @@ bool FCataclysmStillnessNumbersTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("at base, just after a movement skill, 40"), Effects::EdictOfStillnessSlowPercentAt(1.0f, 0.0f), 40.0f,
 			  0.001f);
 	TestEqual(TEXT("and still 40 at 2.9 seconds"), Effects::EdictOfStillnessSlowPercentAt(1.0f, 2.9f), 40.0f, 0.001f);
-	TestEqual(TEXT("on an Ascendant's floor 6, 60"),
-			  Effects::EdictOfStillnessSlowPercentAt(Rules::EdictStrengthOn(6, false), 1.0f), 60.0f, 0.001f);
-	TestEqual(TEXT("on floor 70, held at 90 where it would be 316"),
-			  Effects::EdictOfStillnessSlowPercentAt(Rules::EdictStrengthOn(70, false), 1.0f), 90.0f, 0.001f);
-	TestEqual(TEXT("its 3 seconds do not scale: on floor 70 nothing at 3.1"),
-			  Effects::EdictOfStillnessSlowPercentAt(Rules::EdictStrengthOn(70, false), 3.1f), 0.0f, 0.0001f);
+	TestEqual(TEXT("on an Ascendant's floor 3, 60"),
+			  Effects::EdictOfStillnessSlowPercentAt(Rules::EdictStrengthOn(3, false), 1.0f), 60.0f, 0.001f);
+	TestEqual(TEXT("on floor 15, held at 90 where it would be 180"),
+			  Effects::EdictOfStillnessSlowPercentAt(Rules::EdictStrengthOn(15, false), 1.0f), 90.0f, 0.001f);
+	TestEqual(TEXT("its 3 seconds do not scale: on floor 15 nothing at 3.1"),
+			  Effects::EdictOfStillnessSlowPercentAt(Rules::EdictStrengthOn(15, false), 3.1f), 0.0f, 0.0001f);
 
 	// THE CONTROLS: nothing at 3 seconds, and nothing before any movement skill.
 	TestEqual(TEXT("CONTROL: nothing at 3 seconds"), Effects::EdictOfStillnessSlowPercentAt(1.0f, 3.0f), 0.0f, 0.0001f);
@@ -66864,10 +66886,10 @@ bool FCataclysmEdictsInAnAscendantTest::RunTest(const FString& Parameters)
 	Mode->DungeonModifiers = {TemperanceRow, PatienceRow, StillnessRow};
 	struct FCase { ECataclysmDungeonSubType SubType; int32 Floor; float Healing; float Cooldown; float Slow; };
 	const FCase Cases[] = {
-		{ECataclysmDungeonSubType::Ascendant, 6, 75.0f, 75.0f, 60.0f},
-		{ECataclysmDungeonSubType::Ascendant, 70, 90.0f, 395.0f, 90.0f},
-		// THE CONTROL: floor 70 of a dungeon that is no Ascendant is at base strength.
-		{ECataclysmDungeonSubType::None, 70, 50.0f, 50.0f, 40.0f},
+		{ECataclysmDungeonSubType::Ascendant, 3, 75.0f, 75.0f, 60.0f},
+		{ECataclysmDungeonSubType::Ascendant, 15, 90.0f, 225.0f, 90.0f},
+		// THE CONTROL: floor 14 of a dungeon that is no Ascendant is at base strength.
+		{ECataclysmDungeonSubType::None, 14, 50.0f, 50.0f, 40.0f},
 	};
 	for (const FCase& Case : Cases)
 	{
@@ -66956,10 +66978,10 @@ bool FCataclysmEdictsAfterTheCoreTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	// WHILE IT STANDS: 1.1 TIMES 1.5, SO 82.5; AND A BEAT CHANGES NOTHING.
+	// WHILE IT STANDS: 1.25 TIMES 1.5, SO 93.75; AND A BEAT CHANGES NOTHING.
 	Beat(Mode, 1);
-	TestEqual(TEXT("while the Core stands, cooldowns 82.5 longer"), PlayerStat(Player, TEXT("cooldown_lengthening")),
-			  82.5f, 0.05f);
+	TestEqual(TEXT("while the Core stands, cooldowns 93.75 longer"), PlayerStat(Player, TEXT("cooldown_lengthening")),
+			  93.75f, 0.05f);
 
 	WoundCreatureTo(Core, 100.0f, 0.0f);
 	Core->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
@@ -66969,14 +66991,14 @@ bool FCataclysmEdictsAfterTheCoreTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	// THE NEXT BEAT TAKES IT TO THE FLOOR'S 1.1: 55.
+	// THE NEXT BEAT TAKES IT TO THE FLOOR'S 1.25: 62.5.
 	Beat(Mode, 1);
-	TestEqual(TEXT("a beat after the Core falls, cooldowns 55 longer"), PlayerStat(Player, TEXT("cooldown_lengthening")),
-			  55.0f, 0.05f);
+	TestEqual(TEXT("a beat after the Core falls, cooldowns 62.5 longer"), PlayerStat(Player, TEXT("cooldown_lengthening")),
+			  62.5f, 0.05f);
 
 	// THE CONTROL: and further beats leave it there.
 	Beat(Mode, 4);
-	TestEqual(TEXT("CONTROL: and it stays at 55"), PlayerStat(Player, TEXT("cooldown_lengthening")), 55.0f, 0.05f);
+	TestEqual(TEXT("CONTROL: and it stays at 62.5"), PlayerStat(Player, TEXT("cooldown_lengthening")), 62.5f, 0.05f);
 	return true;
 }
 
@@ -67151,16 +67173,16 @@ bool FCataclysmAbstinenceNumbersTest::RunTest(const FString& Parameters)
 	const TCHAR* const Stat = UCataclysmGameplayAbility::ManaCostAlsoTakenFromHealthPercentStat;
 	TestEqual(TEXT("at base a quarter"), Effects::PlayerEffectsFor({AbstinenceRow}, 6).AbstinenceManaAlsoAsHealthPercent,
 			  25.0f, 0.001f);
-	TestEqual(TEXT("on an Ascendant's floor 6, 37.5"),
-			  Effects::PlayerEffectsFor({AbstinenceRow}, 6, 0, Rules::EdictStrengthOn(6, false))
+	TestEqual(TEXT("on an Ascendant's floor 3, 37.5"),
+			  Effects::PlayerEffectsFor({AbstinenceRow}, 3, 0, Rules::EdictStrengthOn(3, false))
 				  .AbstinenceManaAlsoAsHealthPercent,
 			  37.5f, 0.001f);
-	TestEqual(TEXT("on floor 70, held at 100 where it would be 197.5"),
-			  Effects::PlayerEffectsFor({AbstinenceRow}, 70, 0, Rules::EdictStrengthOn(70, false))
+	TestEqual(TEXT("on floor 15, held at 100 where it would be 112.5"),
+			  Effects::PlayerEffectsFor({AbstinenceRow}, 15, 0, Rules::EdictStrengthOn(15, false))
 				  .AbstinenceManaAlsoAsHealthPercent,
 			  100.0f, 0.001f);
 	TestEqual(TEXT("and with its Core standing, still 100"),
-			  Effects::EdictOfAbstinenceManaAlsoAsHealthPercentAt(Rules::EdictStrengthOn(70, true)), 100.0f, 0.001f);
+			  Effects::EdictOfAbstinenceManaAlsoAsHealthPercentAt(Rules::EdictStrengthOn(15, true)), 100.0f, 0.001f);
 
 	const FCataclysmPlayerFloorEffects AtBase = Effects::PlayerEffectsFor({AbstinenceRow}, 6);
 	const TArray<FCataclysmStatModifier> Share = ModifiersOn(Effects::StatModifiersFor(AtBase), Stat);
@@ -67199,8 +67221,8 @@ bool FCataclysmHumilityNumbersTest::RunTest(const FString& Parameters)
 	const TCHAR* const Stat = UCataclysmDamageCalculation::CriticalStrikesDealNoExtraDamageStat;
 	const FCataclysmPlayerFloorEffects AtBase = Effects::PlayerEffectsFor({HumilityRow}, 6);
 	TestEqual(TEXT("at base the flag is set"), AtBase.HumilityNoExtraCriticalDamageValue, 1.0f, 0.0001f);
-	TestEqual(TEXT("and on an Ascendant's floor 70 with its Core standing it is the same flag: it does not scale"),
-			  Effects::PlayerEffectsFor({HumilityRow}, 70, 0, Rules::EdictStrengthOn(70, true))
+	TestEqual(TEXT("and on an Ascendant's floor 15 with its Core standing it is the same flag: it does not scale"),
+			  Effects::PlayerEffectsFor({HumilityRow}, 15, 0, Rules::EdictStrengthOn(15, true))
 				  .HumilityNoExtraCriticalDamageValue,
 			  1.0f, 0.0001f);
 	TestEqual(TEXT("it holds the critical multiplier at 100"), UCataclysmDamageCalculation::NoExtraCriticalMultiplier,
@@ -67245,12 +67267,12 @@ bool FCataclysmVigilNumbersTest::RunTest(const FString& Parameters)
 			  0.0001f);
 
 	TestEqual(TEXT("at base a tenth of maximum health"), Effects::EdictOfVigilSmitePercentAt(1.0f), 10.0f, 0.001f);
-	TestEqual(TEXT("on an Ascendant's floor 6, 15"), Effects::EdictOfVigilSmitePercentAt(Rules::EdictStrengthOn(6, false)),
+	TestEqual(TEXT("on an Ascendant's floor 3, 15"), Effects::EdictOfVigilSmitePercentAt(Rules::EdictStrengthOn(3, false)),
 			  15.0f, 0.001f);
-	TestEqual(TEXT("on floor 70, held at 50 where it would be 79"),
-			  Effects::EdictOfVigilSmitePercentAt(Rules::EdictStrengthOn(70, false)), 50.0f, 0.001f);
+	TestEqual(TEXT("on floor 20, held at 50 where it would be 57.5"),
+			  Effects::EdictOfVigilSmitePercentAt(Rules::EdictStrengthOn(20, false)), 50.0f, 0.001f);
 	TestEqual(TEXT("and with its Core standing, still 50"),
-			  Effects::EdictOfVigilSmitePercentAt(Rules::EdictStrengthOn(70, true)), 50.0f, 0.001f);
+			  Effects::EdictOfVigilSmitePercentAt(Rules::EdictStrengthOn(20, true)), 50.0f, 0.001f);
 
 	// THE CONTROLS: never sampled calls nothing, and the floor's own rules leave the Edict to the beat.
 	TestFalse(TEXT("CONTROL: a player never sampled calls nothing"), Effects::EdictOfVigilIsDue(-1.0f));
@@ -67293,8 +67315,8 @@ bool FCataclysmAbstinenceInPlayTest::RunTest(const FString& Parameters)
 				   const TCHAR* Where; };
 	const FCase Cases[] = {
 		{ECataclysmDungeonSubType::None, 2, {AbstinenceRow}, 0, 25.0f, TEXT("on an ordinary floor")},
-		{ECataclysmDungeonSubType::Ascendant, 6, {AbstinenceRow}, 0, 37.5f, TEXT("on an Ascendant's floor 6")},
-		{ECataclysmDungeonSubType::Ascendant, 70, {AbstinenceRow}, 0, 100.0f, TEXT("on an Ascendant's floor 70, held")},
+		{ECataclysmDungeonSubType::Ascendant, 3, {AbstinenceRow}, 0, 37.5f, TEXT("on an Ascendant's floor 3")},
+		{ECataclysmDungeonSubType::Ascendant, 15, {AbstinenceRow}, 0, 100.0f, TEXT("on an Ascendant's floor 15, held")},
 		// THE CONTROL: a floor without the row takes no health for the same use.
 		{ECataclysmDungeonSubType::None, 3, {}, 0, 0.0f, TEXT("CONTROL: on a floor without the row")},
 		// LAST, AFTER FORTY BEATS: the Edict of Silence an Ascendant above may have drawn counts its ninety seconds in
@@ -67628,8 +67650,8 @@ bool FCataclysmVigilAscendantTest::RunTest(const FString& Parameters)
 	struct FCase { ECataclysmDungeonSubType SubType; int32 Floor; };
 	const FCase Cases[] = {
 		{ECataclysmDungeonSubType::None, 2},
-		{ECataclysmDungeonSubType::Ascendant, 6},
-		{ECataclysmDungeonSubType::Ascendant, 70},
+		{ECataclysmDungeonSubType::Ascendant, 3},
+		{ECataclysmDungeonSubType::Ascendant, 20},
 	};
 	float Lost[3] = {};
 	for (int32 Index = 0; Index < 3; ++Index)
@@ -67664,8 +67686,8 @@ bool FCataclysmVigilAscendantTest::RunTest(const FString& Parameters)
 			return false;
 		}
 	}
-	TestEqual(TEXT("an Ascendant's floor 6 smites half again as hard"), Lost[1] / Lost[0], 1.5f, 0.02f);
-	TestEqual(TEXT("and its floor 70 five times as hard, held at half of maximum health"), Lost[2] / Lost[0], 5.0f,
+	TestEqual(TEXT("an Ascendant's floor 3 smites half again as hard"), Lost[1] / Lost[0], 1.5f, 0.02f);
+	TestEqual(TEXT("and its floor 20 five times as hard, held at half of maximum health"), Lost[2] / Lost[0], 5.0f,
 			  0.05f);
 	return true;
 }
@@ -70787,9 +70809,9 @@ bool FCataclysmCorruptedStalkerExperienceTest::RunTest(const FString& Parameters
 	{
 		return false;
 	}
-	const int32 Boss = UCataclysmEnemyScore::ScoreFor(UCataclysmEnemyScore::FloorIn(World),
+	const int32 Boss = UCataclysmEnemyScore::ExperienceForAKill(UCataclysmEnemyScore::FloorIn(World),
 													  ACataclysmEnemyCharacter::FirstBossRarityStep);
-	const int32 Common = UCataclysmEnemyScore::ScoreFor(UCataclysmEnemyScore::FloorIn(World), 0);
+	const int32 Common = UCataclysmEnemyScore::ExperienceForAKill(UCataclysmEnemyScore::FloorIn(World), 0);
 	if (!TestTrue(FString::Printf(TEXT("set-up: a Boss is worth more than a Common, %d and %d"), Boss, Common),
 				  Boss > Common && Common > 0))
 	{
@@ -74314,8 +74336,8 @@ bool FCataclysmVoidMinionKillTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	TestEqual(TEXT("a kill by the player's minion feeds 5% of its maximum health"),
-			  Mode->NothingIsForgottenHealthHeld(), Figures.Health * 0.05f, 0.01f);
+	TestEqual(TEXT("a kill by the player's minion feeds an eighth of its maximum health"),
+			  Mode->NothingIsForgottenHealthHeld(), Figures.Health * 0.125f, 0.01f);
 	return true;
 }
 

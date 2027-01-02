@@ -136,11 +136,38 @@ TArray<FCataclysmDungeonModifier> UCataclysmDungeonModifierRules::HollowPoolFor(
 	return PoolWithout(RiftPoolFor(Pool, DifficultyTier), Never);
 }
 
+TArray<FCataclysmDungeonModifier> UCataclysmDungeonModifierRules::SiegePoolFor(
+	const TArray<FCataclysmDungeonModifier>& Pool)
+{
+	static const TArray<FName> Never = { FName(TEXT("Void_Those_in_the_Dark")), FName(TEXT("War_Morale_Break")) };
+	return PoolWithout(Pool, Never);
+}
+
 const TArray<FName>& UCataclysmDungeonModifierRules::RowsThatNeedHalls()
 {
 	static const TArray<FName> Rows = { FName(TEXT("Celestial_Lightforged_Walls")), FName(TEXT("Chaos_Fragmented_Reality")),
 										FName(TEXT("Death_Soul_Chains")), FName(TEXT("Chaos_The_Labrynth")),
 										FName(TEXT("War_Siege_Lines")) };
+	return Rows;
+}
+
+const TArray<FName>& UCataclysmDungeonModifierRules::RowsTheCommandersFieldNeverHas()
+{
+	// ALL THAT PLACE SOMETHING 20 METRES FROM THE ENTRANCE, and two that raise a pillar or open a pit before the player.
+	static const TArray<FName> Rows = {
+		FName(TEXT("Celestial_Eternal_Chorus")), FName(TEXT("Celestial_Angelic_Wardens")),
+		FName(TEXT("Celestial_Golden_Spires")), FName(TEXT("Celestial_Heaven_s_Quake")),
+		FName(TEXT("Chaos_Pandora_s_Box")), FName(TEXT("Chaos_Reality_Rifts")),
+		FName(TEXT("Death_Cryptquake")), FName(TEXT("Death_Grim_Totems")),
+		FName(TEXT("Death_Necrotic_Bloom")), FName(TEXT("Death_Obsidian_Sarcophagi")),
+		FName(TEXT("Demonic_Abyssal_Rifts")), FName(TEXT("Demonic_Infernal_Beacons")),
+		FName(TEXT("Famine_Luxury_Hoarders")), FName(TEXT("Famine_Swarm_of_Locusts")),
+		FName(TEXT("Pestilence_Carrion_Feast")), FName(TEXT("Pestilence_Infection_Bloom")),
+		FName(TEXT("Pestilence_Infested_Veins")), FName(TEXT("Pestilence_Pestilent_Empowerment")),
+		FName(TEXT("Pestilence_Quarantine_Breach")), FName(TEXT("Pestilence_Raw_Sewage")),
+		FName(TEXT("Void_Portal_Unleashing")), FName(TEXT("Void_Void_Parasite")),
+		FName(TEXT("War_Battlefield_Relics")), FName(TEXT("War_Siege_Lines")),
+		FName(TEXT("War_War_Banner")), FName(TEXT("War_Warzone_Control_Points")) };
 	return Rows;
 }
 
@@ -197,7 +224,9 @@ TArray<FCataclysmDungeonModifier> UCataclysmDungeonModifierRules::PoolThatWorksI
 	{
 		return {};
 	}
-	return PoolWithout(Dungeon.IsHollow() ? HollowPoolFor(Pool, DifficultyTier) : Pool, LeftOutOf(Dungeon));
+	return PoolWithout(Dungeon.IsHollow() ? HollowPoolFor(Pool, DifficultyTier)
+						   : Dungeon.IsTheSiege() ? SiegePoolFor(Pool) : Pool,
+					   LeftOutOf(Dungeon));
 }
 
 TArray<FCataclysmDungeonModifier> UCataclysmDungeonModifierRules::PoolWithout(

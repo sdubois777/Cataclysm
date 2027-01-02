@@ -103,3 +103,17 @@ enum class ECataclysmDungeonPlace : uint8
 	/** Death's silent village at night: each floor one of the baked ones (`FCataclysmVillageFile`). 2026-12-31. */
 	DeathVillage,
 };
+
+/** What a floor of the siege, War's Quest dungeon, asks of the player. `UCataclysmSurgeScheduler::SiegePartOfFloor`. */
+UENUM()
+enum class ECataclysmSiegePart : uint8
+{
+	/** Any floor of any other dungeon. */
+	None,
+	/** An army whose every soldier is an Elite or higher: most of it must fall. */
+	Army,
+	/** Four siege weapons, each to be destroyed. */
+	Weapons,
+	/** The last floor and its boss. */
+	Commander,
+};

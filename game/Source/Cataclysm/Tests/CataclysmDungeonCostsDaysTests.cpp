@@ -96,13 +96,16 @@ namespace CataclysmDungeonCostsDaysTest
 	 * CHOOSING BY WHAT IT COSTS RATHER THAN BY SEED. A seed that happens to
 	 * produce an ordinary dungeon would work until the next distribution change
 	 * and then fail the same way; asking each dungeon what its walk costs cannot.
+	 *
+	 * NO HORDE EITHER, since 2027-01-01: two of its waves cost one day, so a
+	 * descent there costs a day or none.
 	 */
 	int32 FirstOrdinaryDungeon(const UCataclysmEmpireRun& Run)
 	{
 		for (int32 Index = 0; Index < Run.Dungeons.Num(); ++Index)
 		{
-			if (Run.Dungeons[Index].SubType
-				!= ECataclysmDungeonSubType::CowLevel)
+			if (Run.Dungeons[Index].SubType != ECataclysmDungeonSubType::CowLevel
+				&& Run.Dungeons[Index].SubType != ECataclysmDungeonSubType::Horde)
 			{
 				return Index;
 			}
@@ -589,14 +592,12 @@ bool FCataclysmDungeonWholeWaveTest::RunTest(const FString& Parameters)
 	// WHAT THIS TEST DELIBERATELY DOES NOT CLAIM: that a dungeon of the wave
 	// is gone before its turn, or that none is. Since 2026-10-13 an ordinary
 	// dungeon hits its city when its timer runs out and leaves the map. An
-	// ordinary Outpost dungeon's timer is about 15 to 30 days, and walking the
-	// opening wave's twelve dungeons, an ordinary one 5 to 10 floors and a
-	// Quest one 20 to 30 on an Outpost, costs about 90 days if all twelve are
-	// ordinary at the typical 7.5 floors, and more for each Quest one. (Before
-	// issue #2749 the ordinary row was 8 to 15: timers of about 19 to 39 days
-	// and about 138 days for twelve at 11.5 floors.) Against about
-	// 44 for the four ordinary dungeons of the wave of five before
-	// 2026-10-20. So a dungeon of the wave can be gone before the player
+	// ordinary Outpost dungeon's timer is about 13 to 21 days, and walking the
+	// opening wave's twenty-four dungeons, an ordinary one 3 to 5 floors on an
+	// Outpost, costs about 96 days if all are ordinary at the typical 4 floors,
+	// and more for each Quest one. Since 2027-01-01; before it the wave was
+	// twelve dungeons of 5 to 10 floors and about 90 days.
+	// So a dungeon of the wave can be gone before the player
 	// reaches it, and the test counts that rather than asserting it: claiming
 	// it would have been a test that passed only on the seeds where it
 	// happened.
@@ -673,7 +674,8 @@ bool FCataclysmDungeonWholeWaveTest::RunTest(const FString& Parameters)
 			continue;
 		}
 
-		const int32 Floors = Standing->Floors;
+		// A HORDE IS WALKED BY ITS WAVES, two for each floor of its depth.
+		const int32 Floors = Standing->FloorsWalked();
 
 		// WHAT THIS ONE COSTS TO WALK, WHICH IS NOT ALWAYS ITS FLOOR COUNT. One
 		// floor costs one day as a starting rate; a Cow Level costs two, and
@@ -911,7 +913,8 @@ bool FCataclysmDungeonCarriesItsSubTypeTest::RunTest(const FString& Parameters)
 		Trial->AdvanceDay();
 
 		if (Trial->DungeonCount() > 0 &&
-			Trial->Dungeons[0].SubType != ECataclysmDungeonSubType::CowLevel)
+			Trial->Dungeons[0].SubType != ECataclysmDungeonSubType::CowLevel
+			&& Trial->Dungeons[0].SubType != ECataclysmDungeonSubType::Horde)
 		{
 			PlainSeed = Seed;
 		}
@@ -1115,6 +1118,9 @@ namespace CataclysmDeathEndsDungeonTest
 	 * THE DAMAGE IS THE CALLER'S, for every kind. A Quest dungeon and a Dungeon
 	 * City carry none in the game; a test gives them some so that a resolve
 	 * reaching them by mistake would show on the city.
+	 *
+	 * OF TODAY'S MAKING (`FCataclysmDungeon::bShortDepth`), so neither a walk's end nor a death cuts its depth, its hit
+	 * and its timer. Twenty floors on an Outpost are five times its usual four, and so is the hit: 100 points are 500.
 	 */
 	int32 PlaceByHand(UCataclysmEmpireRun& Run, ECataclysmDungeonType Type,
 					  int32 CityId, int32 Floors, float FullTimerDays,
@@ -1133,6 +1139,7 @@ namespace CataclysmDeathEndsDungeonTest
 		Dungeon.CityId = CityId;
 		Dungeon.CityTier = City->Tier;
 		Dungeon.Floors = Floors;
+		Dungeon.bShortDepth = true;
 		Dungeon.ResolveDays = FullTimerDays;
 		Dungeon.SpawnedDay = Run.Day();
 		Dungeon.DefenceDamage = DefencePoints;
@@ -1457,7 +1464,7 @@ bool FCataclysmDeathResolvesOnceTest::RunTest(const FString& Parameters)
 
 		const int32 DungeonId = PlaceByHand(
 			*Scene.Run, ECataclysmDungeonType::Basic, AnOutpostOf(*Scene.Run), 20,
-			FullTimer, DaysLeft, 100.0f, 50.0f);
+			FullTimer, DaysLeft, 50.0f, 25.0f);
 		if (!TestTrue(TEXT("set-up: the control's dungeon was placed"),
 					  DungeonId != INDEX_NONE)
 			|| !EnterAndStand(*this, Scene, DungeonId))
@@ -1497,9 +1504,10 @@ bool FCataclysmDeathResolvesOnceTest::RunTest(const FString& Parameters)
 	PlaceByHand(*Scene.Run, ECataclysmDungeonType::Basic, Scene.Run->Map->PillarId, 20,
 				UCataclysmSurgeScheduler::NeverResolveDays, UCataclysmSurgeScheduler::NeverResolveDays, 0.0f, 0.0f);
 	const int32 CityId = AnOutpostOf(*Scene.Run);
+	// 50 DEFENCE AND 25 PEOPLE BEFORE SCALING, so five times that, 250 and 125, is a hit the Outpost's 1,000 can pay twice.
 	const int32 DungeonId = PlaceByHand(
 		*Scene.Run, ECataclysmDungeonType::Basic, CityId, 20, FullTimer, DaysLeft,
-		100.0f, 50.0f);
+		50.0f, 25.0f);
 	const FCataclysmDungeon* Placed =
 		DungeonId != INDEX_NONE ? Scene.Run->FindDungeon(DungeonId) : nullptr;
 	if (!TestNotNull(TEXT("set-up: a dungeon was placed on an Outpost"), Placed))
@@ -2560,6 +2568,46 @@ bool FCataclysmEnteringLeavesTheWalkFirstTest::RunTest(const FString& Parameters
 	TestFalse(TEXT("after leaving no walk is under way"), Scene.Run->IsAWalkUnderWay());
 	TestEqual(TEXT("and nothing is owed"), Scene.Run->DaysOwed(), 0);
 
+	return true;
+}
+
+/**
+ * TWO WAVES OF A HORDE ARE ONE FLOOR FOR WHATEVER COUNTS FLOORS, the owner's order of 2027-01-01: its waves are halved,
+ * rounded up, where a rule reads how deep the player is, and a rule that adds two stacks a floor adds one a wave.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAHordesWaveIsHalfAFloorTest,
+	"Cataclysm.DungeonMode.AHordesWaveCountsAsHalfAFloorForTheRulesThatCountFloors",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmAHordesWaveIsHalfAFloorTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonCostsDaysTest;
+
+	FBound Bound = Make();
+	if (!TestNotNull(TEXT("a test world was created"), Bound.World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { Bound.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const int32 Ordinary = Bound.Run ? FirstOrdinaryDungeon(*Bound.Run) : INDEX_NONE;
+	if (!TestTrue(TEXT("set-up: an ordinary dungeon stands"), Bound.Mode != nullptr && Ordinary != INDEX_NONE))
+	{
+		return false;
+	}
+
+	FCataclysmDungeon& Dungeon = Bound.Run->Dungeons[Ordinary];
+	if (!TestTrue(TEXT("the ordinary dungeon is entered"), Bound.Mode->EnterEmpireDungeon(Dungeon.DungeonId)))
+	{
+		return false;
+	}
+	TestEqual(TEXT("CONTROL: floor 5 of it is floor 5"), Bound.Mode->FloorsDown(5), 5);
+	TestEqual(TEXT("CONTROL: and a floor adds two stacks"), Bound.Mode->StacksAddedHere(), 2);
+
+	Dungeon.SubType = ECataclysmDungeonSubType::Horde;
+	TestEqual(TEXT("wave 1 of a Horde is floor 1"), Bound.Mode->FloorsDown(1), 1);
+	TestEqual(TEXT("and so is wave 2"), Bound.Mode->FloorsDown(2), 1);
+	TestEqual(TEXT("wave 5 is floor 3"), Bound.Mode->FloorsDown(5), 3);
+	TestEqual(TEXT("and a wave adds one stack"), Bound.Mode->StacksAddedHere(), 1);
 	return true;
 }
 

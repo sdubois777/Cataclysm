@@ -1492,6 +1492,82 @@ bool FCataclysmSaveLoadDeeperThanTheArenasTest::RunTest(const FString&)
 }
 
 /**
+ * A character saved on floor 11 of 20 of a Quest dungeon of War, as every run saved before 2027-01-01 holds one, comes back on floor 5 of
+ * the siege's eight, among its weapons: none of the saved floor's creatures, and its items at the entrance. Prints "SIEGE LOAD".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadOldSiegeTest,
+	"Cataclysm.SaveLoad.AWalkSavedInAQuestDungeonOfWarOfTwentyFloorsGoesOnInTheSiege",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadOldSiegeTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+
+	FSavedInADungeon Saved;
+	ON_SCOPE_EXIT { Saved.Forget(); };
+	if (!SaveInADungeon(*this, /*bDies=*/false, /*bWithTheGuide=*/false, /*Floor=*/11, Saved, ECataclysmType::None, [](FDungeonScene& Scene)
+		{
+			UCataclysmEmpireRun* Run = UCataclysmGameInstance::EmpireRunFor(Scene.Base.World);
+			FCataclysmDungeon* Dungeon = Run == nullptr ? nullptr : Run->Dungeons.FindByPredicate(
+				[&Scene](const FCataclysmDungeon& One) { return One.DungeonId == Scene.Mode->EmpireDungeonId; });
+			if (Dungeon == nullptr || !Run->Clock->SetFloors(Dungeon->DungeonId, 20))
+			{
+				return false;
+			}
+			Dungeon->Type = ECataclysmDungeonType::Quest;
+			Dungeon->SubType = ECataclysmDungeonSubType::Siege;
+			Dungeon->Cataclysm = ECataclysmType::War;
+			Dungeon->Place = ECataclysmDungeonPlace::Carved;
+			Dungeon->Floors = 20;
+			FCataclysmSavedGroundItem Pile;
+			Pile.Gold = 77;
+			Pile.Location = Scene.Base.Character->GetActorLocation();
+			return FCataclysmSaveApply::GroundItemInto(*Scene.Base.World, Pile) != nullptr;
+		}))
+	{
+		return false;
+	}
+	FDungeonScene Scene = MakeDungeonScene();
+	ON_SCOPE_EXIT
+	{
+		if (Scene.Base.World)
+		{
+			Scene.Base.World->DestroyWorld(/*bInformEngineOfWorld=*/false);
+		}
+	};
+	if (!TestTrue(TEXT("set-up: the loading dungeon world was built"), Scene.IsUsable()))
+	{
+		return false;
+	}
+	const FCataclysmLoadReport Report = FCataclysmSaveLoad::CharacterAndRun(*Scene.Base.World, *Scene.Base.Character, Saved.CharacterId);
+	const UCataclysmEmpireRun* Run = UCataclysmGameInstance::EmpireRunFor(Scene.Base.World);
+	const FCataclysmDungeon* Dungeon = Run ? Run->FindDungeon(Saved.DungeonId) : nullptr;
+	if (!TestNotNull(TEXT("the siege is on the loaded map"), Dungeon))
+	{
+		return false;
+	}
+	AddInfo(FString::Printf(TEXT("SIEGE LOAD: %s (%s), floor %d of %d, %d restored, %d weapons"), FCataclysmSaveLoad::Describe(Report.Outcome),
+							*Report.Why, Scene.Mode->FloorNumber, Dungeon->Floors, Report.CreaturesRestored, Scene.Mode->SiegeWeaponsNow().Num()));
+	TestTrue(TEXT("set-up: the saved floor had creatures"), Saved.CreaturesSaved > 0);
+	TestTrue(TEXT("the walk was resumed"), Report.bResumedAWalk);
+	TestEqual(TEXT("**the siege has eight floors**"), Dungeon->Floors, 8);
+	TestTrue(TEXT("on the battlefield"), Dungeon->Place == ECataclysmDungeonPlace::WarField);
+	TestTrue(TEXT("**the load says it is another floor**"), Report.bStartedOnASiegesNewFloor && Report.OnAnotherFloor());
+	TestEqual(TEXT("**floor 5**"), Scene.Mode->FloorNumber, 5);
+	TestEqual(TEXT("with its four weapons"), Scene.Mode->SiegeWeaponsNow().Num(), 4);
+	TestEqual(TEXT("and none of the saved creatures"), Report.CreaturesRestored, 0);
+	TestFalse(TEXT("and the character is not put where it stood"), Report.bPutWhereSaved);
+	int32 PilesAtTheEntrance = 0;
+	for (TActorIterator<ACataclysmDroppedItem> It(Scene.Base.World); It; ++It)
+	{
+		PilesAtTheEntrance += It->Gold == 77 && Scene.Mode->CurrentFloor
+			&& FVector::Dist2D(It->GetActorLocation(), Scene.Mode->CurrentFloor->EntranceWorld()) < 1000.0f ? 1 : 0;
+	}
+	TestEqual(TEXT("**the gold pile lies at the entrance**"), PilesAtTheEntrance, 1);
+	return true;
+}
+
+/**
  * A character saved on floor 11 of a Hollow of 20 floors, as every run saved before 2026-12-23 holds one, comes back on
  * floor 3 of its four: none of the saved floor's creatures, the items that lay there at the entrance, and the next write
  * holds the new floor. THE CONTROL: a Hollow of four floors saved on floor 2 comes back on floor 2 where it was saved.
@@ -2250,8 +2326,8 @@ bool FCataclysmSaveLoadWalkTest::RunTest(const FString&)
 }
 
 /**
- * A floor's start adds a Starvation curse; a load enters the saved floor again, and must not add the saved floor's
- * stack a second time. And the stacks reach the player. Issue #753, Group 1, ruled 2026-10-30.
+ * A floor's start adds `StacksAFloor` Starvation curses, two since 2027-01-01; a load enters the saved floor again, and must not add the saved floor's
+ * stacks a second time. And the stacks reach the player. Issue #753, Group 1, ruled 2026-10-30.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadFloorStartOnceTest,
 	"Cataclysm.SaveLoad.AFloorStartIsNotCountedTwiceByALoad",
@@ -2290,7 +2366,8 @@ bool FCataclysmSaveLoadFloorStartOnceTest::RunTest(const FString&)
 		}
 		const FCataclysmSavedWalk Walk = Scene.Mode->WalkStateNow();
 		StacksSaved = Walk.StarvationCurseMovementStacks + Walk.StarvationCurseHealthStacks;
-		if (!TestEqual(TEXT("set-up: two floor starts gave two Starvation stacks"), StacksSaved, 2))
+		if (!TestEqual(TEXT("set-up: two floor starts gave two Starvation stacks each"), StacksSaved,
+					   2 * UCataclysmDungeonModifierEffects::StacksAFloor))
 		{
 			return false;
 		}
@@ -11666,7 +11743,7 @@ bool FCataclysmSaveLoadLoadedDrawTest::RunTest(const FString&)
 // ---------------------------------------------------------------------------
 // The first surge at run start, issue #2733.
 //
-// "A Surge is triggered at run start" and "The first Surge, at run start, brings 12 dungeons" (`docs/Cataclysm_GDD_v2.md`,
+// "A Surge is triggered at run start" and "The first Surge, at run start, brings 24 dungeons" (`docs/Cataclysm_GDD_v2.md`,
 // the Surge section). Every run the game begins comes through `UCataclysmGameInstance::BeginACharactersEmpireRun`, which
 // fires it on day 0 (`UCataclysmEmpireRun::FireOpeningSurge`); a run restored from a save does not, and keeps the dungeons
 // it was saved with. THE GROUP IS `Cataclysm.FirstSurge.`, WITH THE TRAILING DOT, all three of its tests here; the empire
@@ -11776,23 +11853,23 @@ bool FCataclysmFirstSurgeDoorsTest::RunTest(const FString&)
 							Character->DungeonCount()));
 
 	TestEqual(TEXT("the console's run is on day 0"), Console->Day(), 0);
-	TestEqual(TEXT("with its opening wave of twelve standing"), Console->DungeonCount(), 12);
+	TestEqual(TEXT("with its opening wave of twenty-four standing"), Console->DungeonCount(), 24);
 	TestEqual(TEXT("an empty instance's run is on day 0"), Asked->Day(), 0);
-	TestEqual(TEXT("with twelve standing"), Asked->DungeonCount(), 12);
+	TestEqual(TEXT("with twenty-four standing"), Asked->DungeonCount(), 24);
 	TestEqual(TEXT("a character's run is at tier 3"), Character->DifficultyTier, 3);
 	TestEqual(TEXT("on day 0"), Character->Day(), 0);
-	TestEqual(TEXT("with twelve standing"), Character->DungeonCount(), 12);
+	TestEqual(TEXT("with twenty-four standing"), Character->DungeonCount(), 24);
 	TestEqual(TEXT("one surge has fired in it"), Character->Surges->SurgesFired, 1);
-	TestEqual(TEXT("a Heretic run opens with fifteen standing"), Heretic ? Heretic->DungeonCount() : -1, 15);
+	TestEqual(TEXT("a Heretic run opens with thirty standing"), Heretic ? Heretic->DungeonCount() : -1, 30);
 	TestFalse(TEXT("asking the run again fires nothing"), Again.bSurged);
-	TestEqual(TEXT("so twelve still stand"), Character->DungeonCount(), 12);
+	TestEqual(TEXT("so twenty-four still stand"), Character->DungeonCount(), 24);
 	return true;
 }
 
 /**
  * A new character, made as the new-character screen's Start makes one (`ACataclysmGameMode::LoadThePendingCharacter`),
  * begins a run that stands its opening wave on day 0, every dungeon as the wave lands it; and the run record written at
- * once (`CharacterCreated`) holds the same twelve, on day 0, with one surge fired. Prints "NEW CHARACTER OPENING".
+ * once (`CharacterCreated`) holds the same twenty-four, on day 0, with one surge fired. Prints "NEW CHARACTER OPENING".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFirstSurgeNewCharacterTest,
 	"Cataclysm.FirstSurge.ANewCharactersRunStandsTheOpeningWaveOnDayZeroAndItsRecordHoldsIt",
@@ -11863,14 +11940,14 @@ bool FCataclysmFirstSurgeNewCharacterTest::RunTest(const FString&)
 							Record ? Record->SurgesFired : -1, Record ? Record->NextSurgeDay : -1.0f));
 
 	TestEqual(TEXT("the new character's run is on day 0"), Run->Day(), 0);
-	TestEqual(TEXT("with its opening wave of twelve standing"), Run->DungeonCount(), 12);
+	TestEqual(TEXT("with its opening wave of twenty-four standing"), Run->DungeonCount(), 24);
 	TestEqual(TEXT("from one surge"), Run->Surges->SurgesFired, 1);
 	if (!TestNotNull(TEXT("its run record was written at once"), Record))
 	{
 		return true;
 	}
 	TestEqual(TEXT("the record is on day 0"), Record->Day, 0);
-	TestEqual(TEXT("holding the twelve, by number"), RecordIds, LiveIds);
+	TestEqual(TEXT("holding the twenty-four, by number"), RecordIds, LiveIds);
 	TestEqual(TEXT("and one surge fired"), Record->SurgesFired, 1);
 	TestEqual(TEXT("with the next due on day 90"), Record->NextSurgeDay, UCataclysmSurgeScheduler::IntervalDays, 0.001f);
 	return true;
@@ -11878,7 +11955,7 @@ bool FCataclysmFirstSurgeNewCharacterTest::RunTest(const FString&)
 
 /**
  * A run saved on day 0 -- a new character's, written at its creation -- comes back with a Continue
- * (`PendingCharacterId`, then `LoadThePendingCharacter`) holding the same twelve dungeons, on the same cities, as deep,
+ * (`PendingCharacterId`, then `LoadThePendingCharacter`) holding the same twenty-four dungeons, on the same cities, as deep,
  * with the same modifiers and timers, on day 0 with one surge fired: the load restores and does not begin, so no second
  * wave lands. Asking the loaded run for its opening surge fires nothing, and neither does its first day. Prints
  * "LOADED OPENING".
@@ -11930,7 +12007,7 @@ bool FCataclysmFirstSurgeLoadedTest::RunTest(const FString&)
 		if (!TestEqual(TEXT("set-up: the new character was made"), static_cast<int32>(Made),
 					   static_cast<int32>(ACataclysmGameMode::EPendingLoad::Created))
 			|| !TestNotNull(TEXT("set-up: and its run begun"), Run)
-			|| !TestEqual(TEXT("set-up: with twelve standing on day 0"), Run->DungeonCount(), 12)
+			|| !TestEqual(TEXT("set-up: with twenty-four standing on day 0"), Run->DungeonCount(), 24)
 			|| !TestTrue(TEXT("set-up: the character record was written"), WaitForSlot(Saving.Writer->CharacterSlotName()))
 			|| !TestTrue(TEXT("set-up: and the run record"), WaitForSlot(Saving.Writer->RunSlotName())))
 		{
@@ -12008,13 +12085,13 @@ bool FCataclysmFirstSurgeLoadedTest::RunTest(const FString&)
 							LoadedNextId, LoadedNextSurge, Asked.bSurged ? TEXT("YES") : TEXT("no"), AfterAsking,
 							FirstDay.bSurged ? TEXT("YES") : TEXT("no")));
 
-	TestEqual(TEXT("CONTROL: twelve were saved"), SavedDungeons.Num(), 12);
+	TestEqual(TEXT("CONTROL: twenty-four were saved"), SavedDungeons.Num(), 24);
 	TestEqual(TEXT("the loaded run is on day 0"), LoadedDay, 0);
 	TestEqual(TEXT("its next surge still due on day 90"), LoadedNextSurge, UCataclysmSurgeScheduler::IntervalDays,
 			  0.001f);
-	TestEqual(TEXT("the loaded run stands the twelve it was saved with"), LoadedStanding, 12);
+	TestEqual(TEXT("the loaded run stands the twenty-four it was saved with"), LoadedStanding, 24);
 	TestEqual(TEXT("with one surge fired, not two"), LoadedFired, 1);
-	TestEqual(TEXT("and the next dungeon number after the twelve"), LoadedNextId, 12);
+	TestEqual(TEXT("and the next dungeon number after the twenty-four"), LoadedNextId, 24);
 	for (int32 Index = 0; Index < SavedDungeons.Num(); ++Index)
 	{
 		const FCataclysmDungeon& Was = SavedDungeons[Index];
@@ -12038,7 +12115,7 @@ bool FCataclysmFirstSurgeLoadedTest::RunTest(const FString&)
 				  LoadedTimers[Index], SavedTimers[Index], 0.0001f);
 	}
 	TestFalse(TEXT("asking the loaded run for its opening surge fires nothing"), Asked.bSurged);
-	TestEqual(TEXT("so twelve still stand"), AfterAsking, 12);
+	TestEqual(TEXT("so twenty-four still stand"), AfterAsking, 24);
 	TestFalse(TEXT("and its first day does not surge"), FirstDay.bSurged);
 	return true;
 }
@@ -12491,18 +12568,18 @@ bool FCataclysmCapitalNewCharacterTest::RunTest(const FString&)
 		return true;
 	}
 	TestEqual(TEXT("on day 0"), Run->Day(), 0);
-	TestEqual(TEXT("with its opening wave of twelve"), Run->DungeonCount(), 12);
+	TestEqual(TEXT("with its opening wave of twenty-four"), Run->DungeonCount(), 24);
 	if (TestNotNull(TEXT("its run record was written at once"), Record))
 	{
 		TestEqual(TEXT("on no floor: floor 0"), Record->Floor.Floor, 0);
-		TestEqual(TEXT("holding the twelve"), Record->Dungeons.Num(), 12);
+		TestEqual(TEXT("holding the twenty-four"), Record->Dungeons.Num(), 24);
 	}
 	return true;
 }
 
 /**
  * A character saved in the capital continues there: its record, on floor 0, loads in a capital with no floor to
- * match, its run comes back with its twelve dungeons, and the map opens. Prints "CAPITAL CONTINUE".
+ * match, its run comes back with its twenty-four dungeons, and the map opens. Prints "CAPITAL CONTINUE".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCapitalContinueTest,
 	"Cataclysm.Capital.ACharacterSavedInTheCapitalContinuesThereAndTheMapOpens",
@@ -12611,7 +12688,7 @@ bool FCataclysmCapitalContinueTest::RunTest(const FString&)
 			  static_cast<int32>(ACataclysmGameMode::EPendingLoad::Loaded));
 	TestTrue(TEXT("then the map opens"), bOpened);
 	TestEqual(TEXT("its run came back with the dungeons it was saved with"), LoadedIds, SavedIds);
-	TestEqual(TEXT("CONTROL: twelve of them"), SavedIds.Num(), 12);
+	TestEqual(TEXT("CONTROL: twenty-four of them"), SavedIds.Num(), 24);
 	TestEqual(TEXT("and the writer goes on on no floor"), Scene.Writer->HoldsTheFloor(), 0);
 	return true;
 }
@@ -12873,7 +12950,7 @@ bool FCataclysmCapitalNothingPendingTest::RunTest(const FString&)
 	if (TestNotNull(TEXT("on a run begun for it"), Run))
 	{
 		TestEqual(TEXT("on day 0"), Run->Day(), 0);
-		TestEqual(TEXT("standing its opening wave of twelve"), Run->DungeonCount(), 12);
+		TestEqual(TEXT("standing its opening wave of twenty-four"), Run->DungeonCount(), 24);
 	}
 	return true;
 }
@@ -13343,7 +13420,7 @@ bool FCataclysmTravelWalkTest::RunTest(const FString&)
 	TestEqual(TEXT("with no floor: floor 0"), RunRecord->Floor.Floor, 0);
 	TestEqual(TEXT("no creatures"), RunRecord->Floor.Creatures.Num(), 0);
 	TestEqual(TEXT("in no dungeon"), RunRecord->CurrentDungeonId, static_cast<int32>(INDEX_NONE));
-	TestEqual(TEXT("its run on day 0 with the opening wave's twelve"), RunRecord->Dungeons.Num(), 12);
+	TestEqual(TEXT("its run on day 0 with the opening wave's twenty-four"), RunRecord->Dungeons.Num(), 24);
 	if (TestNotNull(TEXT("and the character's one placement"), Placement))
 	{
 		TestEqual(TEXT("holding its health"), Placement->Health, 37.0f);
@@ -13401,13 +13478,14 @@ bool FCataclysmTravelArriveTest::RunTest(const FString&)
 	const FVector At = Scene.Base.Character->GetActorLocation();
 	// THE DUNGEON THIS RUN DREW, AND WHAT ITS FLOOR COSTS, read before entering with the part of a day the clock
 	// carries. A new character's run is seeded from the clock (`ACataclysmGameMode::LoadThePendingCharacter`), so the
-	// dungeon walked differs from run to run: a Cow Level's walk is doubled by design and owes 2 days a floor, every
-	// other dungeon 1 on day 0. Until 2026-11-18 this test asserted 1 and failed whenever the draw put a Cow Level
+	// dungeon walked differs from run to run: a Cow Level's walk is doubled by design and owes 2 days a floor, a Horde's
+	// first wave none, because two waves are one floor and the second costs the day, and every other dungeon 1 on day 0.
+	// Until 2026-11-18 this test asserted 1 and failed whenever the draw put a Cow Level
 	// first, about 7 runs in 100: window travel-w1's third run drew one in two broken halves. Issue #2733 slice 3.
 	UCataclysmEmpireRun* Loaded = Scene.Base.Instance->EmpireRun.Get();
 	const FCataclysmDungeon* Drawn = Loaded ? Loaded->FindDungeon(Handed.DungeonId) : nullptr;
 	const float PartDayBefore = Loaded && Loaded->Clock ? Loaded->Clock->PartialDay : -1.0f;
-	const float Rate = Drawn ? Drawn->WalkDays / FMath::Max(1, Drawn->FloorsWalked()) : -1.0f;
+	const int32 FirstFloor = Drawn ? Loaded->WalkDaysForFloor(*Drawn, 1) : -1;
 	const FString SubType = Drawn ? UCataclysmSurgeScheduler::SubTypeName(Drawn->SubType) : FString(TEXT("NONE"));
 
 	// AND ENTERING SAYS IT REPLACED THE FREE-PLAY FLOOR `StartPlay` BUILT, WITH ITS CREATURES COUNTED. Issue #2749
@@ -13463,13 +13541,13 @@ bool FCataclysmTravelArriveTest::RunTest(const FString&)
 		TEXT("TRAVEL ARRIVE: before the load entered %s, walking %d; outcome %d; the character %s, potions %s (left "
 			 "%s), health %.1f (left %.1f), at %.0f %.0f (left at %.0f %.0f); then entered %s, again %s, walking %d "
 			 "(chose %d) floor %d, pending walk %d, potions %s, last trigger '%s'; the run day %d owing %d; the dungeon "
-			 "drawn '%s', %.2f days a floor, part-day before entering %.2f; the record in dungeon %d on floor %d"),
+			 "drawn '%s', %d days for its first floor, part-day before entering %.2f; the record in dungeon %d on floor %d"),
 		bBeforeTheLoad ? TEXT("YES") : TEXT("no"), WalkingBeforeTheLoad, static_cast<int32>(Outcome),
 		Json == Handed.Json ? TEXT("the same") : TEXT("DIFFERS"), *Potions, *Handed.Potions, Health, Handed.Health,
 		At.X, At.Y, Handed.PlacedAt.X, Handed.PlacedAt.Y, bEntered ? TEXT("yes") : TEXT("NO"),
 		bAgain ? TEXT("YES") : TEXT("no"), Scene.Mode->EmpireDungeonId, Handed.DungeonId, Scene.Mode->FloorNumber,
 		Scene.Base.Instance->PendingWalkDungeonId, *PotionsInside, UCataclysmSaveTriggers::NameOf(Last),
-		Run ? Run->Day() : -1, Run ? Run->DaysOwed() : -1, *SubType, Rate, PartDayBefore,
+		Run ? Run->Day() : -1, Run ? Run->DaysOwed() : -1, *SubType, FirstFloor, PartDayBefore,
 		Record ? Record->CurrentDungeonId : -2, Record ? Record->Floor.Floor : -1));
 
 	TestFalse(TEXT("CONTROL: the walk is not entered while the character is still to load"), bBeforeTheLoad);
@@ -13505,13 +13583,14 @@ bool FCataclysmTravelArriveTest::RunTest(const FString&)
 		&& TestNotNull(TEXT("set-up: the dungeon drawn is in the run"), Drawn))
 	{
 		TestEqual(TEXT("still on day 0"), Run->Day(), 0);
-		// BY THIS DUNGEON'S OWN RATE: whole days of its walk per floor, the part-day before entering being 0 -- 1 for
-		// most dungeons, 2 for a Cow Level. The CONTROL keeps the check able to fail: a floor costing less than a day
-		// would make it compare 0 with 0.
+		// WHOLE DAYS, WHAT THIS DUNGEON'S FIRST FLOOR COSTS: 1 for most dungeons, 2 for a Cow Level, and none for a Horde's
+		// first wave, whose day is its second wave's. The CONTROL keeps the check able to fail: no node shortens a walk here,
+		// so by default the first floor of every other dungeon is charged one day or two.
 		TestEqual(TEXT("set-up: no part of a day carried before entering"), PartDayBefore, 0.0f);
-		TestTrue(TEXT("CONTROL: entering this dungeon costs at least one whole day"), FMath::FloorToInt(Rate) >= 1);
-		TestEqual(TEXT("owing the whole days entering this dungeon's floor 1 cost"), Run->DaysOwed(),
-				  FMath::FloorToInt(Rate));
+		TestTrue(TEXT("CONTROL: entering this dungeon costs a day at least, or is a Horde's first wave"),
+				 Drawn->SubType == ECataclysmDungeonSubType::Horde ? FirstFloor == 0 : FirstFloor >= 1);
+		TestEqual(TEXT("owing the whole days entering this dungeon's floor 1 cost"), Run->DaysOwed(), FirstFloor);
+		TestEqual(TEXT("and carrying no part of one"), Run->Clock->PartialDay, 0.0f);
 	}
 	return true;
 }

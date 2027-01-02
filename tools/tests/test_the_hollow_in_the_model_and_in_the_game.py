@@ -119,10 +119,7 @@ def test_a_hollow_is_exactly_its_floors_in_both() -> None:
     make = code_of(read(SURGE_CPP), MAKE)
     parts = ["const bool bAHollow = Kind == ECataclysmDungeonType::Quest && Cataclysm == ECataclysmType::Void;",
              "if (bAHollow) { Spec.LeastFloors = HollowFloors; Spec.MostFloors = HollowFloors; }",
-             "const bool bFixedFloors = bARift || bAHollow;",
-             "Stream.RandRange(Spec.LeastFloors, Spec.MostFloors)",
-             "if (!bFixedFloors) { Dungeon.Floors = HalvedByTacticalEntry(",
-             "if (!bFixedFloors) { Dungeon.Floors = UpgradedFloors(Rolled, "]
+             "Stream.RandRange(Spec.LeastFloors, Spec.MostFloors)"]
     at = [make.find(part) for part in parts]
     assert -1 not in at, parts[at.index(-1)]
     assert at == sorted(at)

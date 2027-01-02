@@ -105,9 +105,11 @@ def test_every_screen_that_offers_a_dungeon_shows_both_scores() -> None:
     for widget in ("CataclysmEmpireMapWidget.cpp", "CataclysmCityScreenWidget.cpp"):
         text = flat(code(interface / widget))
         assert "UCataclysmPowerScore::LiveScoreOf(" in text, widget
-        # Since #2824 slice c through `DungeonScoreAndRewardsLine`, which is `DungeonScoreLine` with the rewards after it;
-        # `tools/tests/test_power_gap_rewards_port.py` checks that it begins with `DungeonScoreLine`.
-        assert "UCataclysmEmpireMapLayout::DungeonScoreAndRewardsLine(Run, " in text, widget
+        # Since #2824 slice c through `DungeonScoreAndRewardsLine`, which is `DungeonScoreLine` with the rewards after it, and
+        # since 2027-01-01 the map calls it through `CityDetailDungeonLines`. `tools/tests/test_power_gap_rewards_port.py`
+        # checks both functions.
+        written = "CityDetailDungeonLines" if "EmpireMap" in widget else "DungeonScoreAndRewardsLine"
+        assert f"UCataclysmEmpireMapLayout::{written}(Run, " in text, widget
     mode = code(SOURCE / "Dungeon" / "CataclysmDungeonGameMode.cpp")
     walked = body(mode, "void ACataclysmDungeonGameMode::RefreshFloorModifierPanel(")
     # Since #2824 slice c the panel's line is `FloorScoreLineHere`'s, and the two scores are `GapScoresHere`'s, which a

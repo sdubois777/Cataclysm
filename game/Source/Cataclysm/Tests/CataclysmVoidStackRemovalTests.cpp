@@ -223,10 +223,10 @@ bool FCataclysmVoidStackRemovalSavesTest::RunTest(const FString& Parameters)
 	for (UCataclysmEmpireRun* Each : { Cleared, Left })
 	{
 		Each->Map->AddVoidStacks(Outposts[0], 9);
-		// 6 FLOORS, THE TOP OF THE FIRST THIRD OF AN OUTPOST'S 5 TO 10, ADD ONE STACK. The second's timer runs out
+		// 3 FLOORS, THE LEAST OF AN OUTPOST'S 3 TO 5, ADD ONE STACK; 4 add two and 5 three. The second's timer runs out
 		// tomorrow.
-		Place(*Each, 9721, ECataclysmDungeonType::Basic, ECataclysmType::Void, Outposts[0], NeverDays, 6);
-		Place(*Each, 9722, ECataclysmDungeonType::Basic, ECataclysmType::Void, Outposts[0], 1.0f, 6);
+		Place(*Each, 9721, ECataclysmDungeonType::Basic, ECataclysmType::Void, Outposts[0], NeverDays, 3);
+		Place(*Each, 9722, ECataclysmDungeonType::Basic, ECataclysmType::Void, Outposts[0], 1.0f, 3);
 	}
 	if (!TestEqual(TEXT("set-up: the timer adds one stack"), Cleared->FindDungeon(9722)->VoidStacksItAdds(), 1))
 	{
@@ -310,7 +310,7 @@ bool FCataclysmVoidStackRemovalFallenTest::RunTest(const FString& Parameters)
 	Run->Map->AddVoidStacks(Outposts[1], 9);
 	Place(*Run, 9741, ECataclysmDungeonType::Basic, ECataclysmType::None, Outposts[0], 1.0f, 20);
 	Run->Dungeons.Last().DefenceDamage = 1000000.0f;
-	Place(*Run, 9742, ECataclysmDungeonType::Basic, ECataclysmType::Void, Outposts[1], 1.0f, 6);
+	Place(*Run, 9742, ECataclysmDungeonType::Basic, ECataclysmType::Void, Outposts[1], 1.0f, 3); // 3 floors: one stack.
 	Run->AdvanceDay();
 
 	const FCataclysmCity* Fallen = Run->Map->Find(Outposts[0]);

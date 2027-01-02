@@ -9009,6 +9009,9 @@ protected:
 		 *  one that is then dropped. Hollow Edge's skill enchantment, VOI-DAG-P-1, 2026-12-23. */
 		float PassesOnWithinCm = 0.0f;
 		FVector LastSeenAt = FVector::ZeroVector;
+		/** For Hollow Edge's: the skill whose look shows the wound that opens again, and its damage type. None for any other. */
+		FName OpensAs;
+		FName DrawnAsType;
 	};
 	TArray<FPendingEcho> PendingEchoes;
 	bool bStrikingAnEcho = false;
@@ -9016,7 +9019,7 @@ protected:
 	/** Record the hit being announced to land again after `AfterSeconds` for `Share` of what a hit sends. */
 	void HoldAnEchoOfThisHit(const AActor* Target, float Share, float AfterSeconds,
 							 const FGameplayTagContainer* EventTags, const class UCataclysmSkillTemplate* SeenAs = nullptr,
-							 float PassesOnWithinCm = 0.0f);
+							 float PassesOnWithinCm = 0.0f, FName OpensAs = NAME_None, FName DrawnAsType = NAME_None);
 
 	/** Strike every echo whose time has come; drop those whose target is gone or dead, unless a row passes them on to the
 	 *  nearest living enemy. Run by `StepTimedGrants`. */

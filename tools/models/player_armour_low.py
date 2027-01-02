@@ -22,6 +22,7 @@ import math
 import numpy as np
 
 import player_armour as pa
+import player_armour_arms as pa_arms
 import player_body
 
 SLOTS = ("CINCH", "GREAVES", "SABATONS")
@@ -39,6 +40,7 @@ KNEE = (7.5, 2.0, 1.4)     # the knee's plate: it reaches this far above and bel
 SHIN_TOP = 43.6             # the iron boot's top, cm over the floor: above the wraps' top (42.6), under the knee's lame
 SABATON_OVER = 1.0          # the iron boot's foot lies this far over the wrapped foot
 SHIN_OVER = 1.7             # and its shin this far over the skin: the wraps and the trousers' ends lie pressed under it
+CUISSE_PICTURE, KNEE_PICTURE = (40.0, 27.0), (36.0, 20.5)      # the thigh plate's and the knee's etched pictures, cm
 PRESSED = 0.4               # cloth under a plate lies this far under it
 
 
@@ -168,19 +170,17 @@ def hip_at(m, z: float, turn: float, room: float):
 
 # ------------------------------------------------------------------ the chest piece's cloth
 def sleeve_net(m, limb):
-    """The left arming sleeve [24 round, 13 down]: from under the mail down the upper arm, over the elbow, to under the
-    gauntlet's cuff. Its first strand lies on the arm's outer side."""
-    upper, fore = limb["upper"], limb["fore"]
-    start = 1.0 - pa.SLEEVE_ENDS / upper.long - 0.07
-    end = 1.0 - SLEEVE_HIDDEN / fore.long
-    net = np.zeros((TURNS, 13, 3))
+    """The left arming sleeve [24 round, 10 down]: from under the mail at the elbow down to under the gauntlet's cuff. Its first strand lies on
+    the arm's outer side. IT IS HEAVY WOOL: three soft rings of slack under the elbow's steel, deepest behind, where a sleeve sags."""
+    fore = limb["fore"]
+    first, end = (pa_arms.MAIL_LOW - 2.2) / fore.long, 1.0 - SLEEVE_HIDDEN / fore.long
+    net = np.zeros((TURNS, 10, 3))
     for i in range(TURNS):
         turn = 360.0 * i / TURNS
-        for j in range(6):                                  # its first ring lies under the mail's hem, nearer the arm than the mail
-            net[i, j] = upper.at(start + (0.93 - start) * j / 5.0, turn, 0.3 if j == 0 else SLEEVE_OVER + 0.25 * j / 5.0)
-        net[i, 6] = 0.5 * (upper.at(1.0, turn, SLEEVE_OVER + 0.5) + fore.at(0.0, turn, SLEEVE_OVER + 0.5))
-        for j in range(6):
-            net[i, 7 + j] = fore.at(0.08 + (end - 0.08) * j / 5.0, turn, SLEEVE_OVER + 0.25 * (1.0 - j / 5.0))
+        for j in range(10):
+            share = j / 9.0
+            slack = 0.0 if j < 2 else 0.34 * math.sin(math.pi * (1.5 * j + 0.35 * math.sin(math.radians(turn + 40.0)))) * (1.0 - 0.45 * share) * (0.7 - 0.3 * math.sin(math.radians(turn)))
+            net[i, j] = fore.at(first + (end - first) * share, turn, 0.35 if j == 0 else 0.45 if j == 1 else SLEEVE_OVER + 0.2 + slack)
     return net
 
 
@@ -196,16 +196,19 @@ def skirt_net(m):
     a fold's ridge hangs lower than its valley. The folds are laid by rule and not by a simulation, so they are the same
     folds on every body and mix between the ends without tearing."""
     waist, crotch = float(m["waist"]), float(m["crotch"])
-    rows = ((waist - 9.0, 1.3, 0.0), (waist - 14.5, 1.7, 0.3), (crotch + 7.0, 2.2, 0.9), (crotch - 1.0, 2.7, 1.5), (crotch - 7.0, 3.1, 2.0),
-            (crotch - 12.0, 3.4, 2.4), (crotch - 15.5, 3.6, 2.7), (crotch - SKIRT_ENDS, 3.8, 3.0))
+    rows = ((waist - 9.0, 1.3, 0.0), (waist - 14.5, 1.7, 0.3), (crotch + 7.0, 2.3, 1.2), (crotch - 1.0, 2.8, 2.1), (crotch - 7.0, 3.3, 2.9),
+            (crotch - 12.0, 3.7, 3.5), (crotch - 15.5, 4.0, 3.9), (crotch - SKIRT_ENDS, 4.2, 4.2))
     net = np.zeros((SKIRT_TURNS, len(rows), 3))
     for i in range(SKIRT_TURNS):
         turn = 360.0 * i / SKIRT_TURNS
         a = math.radians(turn)
-        fold = math.sin(SKIRT_FOLDS * a + 1.1 * math.sin(2 * a + 0.6) + 0.5 * math.sin(5 * a + 2.0))
-        fold *= 1.5 - 0.5 * fold * fold                       # broad ridges, narrow valleys
-        hem = -0.8 * fold + 0.5 * math.sin(3 * a + 0.7) + 0.3 * math.sin(13 * a)
         for j, (z, room, deep) in enumerate(rows):
+            # HEAVY WOOL: few broad folds of unlike depth, which lean a little to one side as they go down; a small one dies out half way up
+            lean = 0.35 * (j / 7.0) * math.sin(2 * a + 1.9)
+            fold = math.sin(SKIRT_FOLDS * a + 1.3 * math.sin(2 * a + 0.6) + 0.6 * math.sin(5 * a + 2.0) + lean)
+            fold *= (1.5 - 0.5 * fold * fold) * (1.05 + 0.40 * math.sin(3 * a + 1.3) * math.cos(a + 0.4))
+            fold += 0.22 * (j / 7.0) ** 2 * math.sin(2 * SKIRT_FOLDS * a + 2.4 * math.sin(3 * a))
+            hem = -0.9 * fold + 0.5 * math.sin(3 * a + 0.7) + 0.3 * math.sin(13 * a)
             net[i, j] = hip_at(m, z, turn, room + deep * (0.5 * fold - 0.2)) + UP * (hem if j == len(rows) - 1 else 0.0)
     for first in SKIRT_OPEN:                                  # the two openings: their edges hang a little apart
         for j in range(2, len(rows)):
@@ -219,6 +222,7 @@ def skirt_net(m):
 SKIRT_OPEN = (SKIRT_TURNS // 4, 3 * SKIRT_TURNS // 4 - 1)       # the strand before each opening: at the left side and at the right
 
 
+GORE = 0.7                  # how far inside the skirt the gore behind an opening hangs at the hem, cm
 SKIRT_UNDER = 0.6           # where the skirt lies behind the waist's lames it lies at least this far under them, cm
 SKIRT_HELD = 1.0            # a row less than this far under the lowest lame's rim is held under that rim as well, cm
 
@@ -257,6 +261,17 @@ def skirt(s: pa.Set, m) -> None:
     net = under_lames(m, skirt_net(m), s.pieces)[0]
     holes = {(first, j) for first in SKIRT_OPEN for j in range(2, net.shape[1] - 1)}
     s.put("skirt", "cloth", pa.SKIN, *pa.grid(net, True, holes), inside=np.array((0.0, float(m["hip_y"][0]), float(m["crotch"]))))
+    # BEHIND EACH OPENING HANGS A GORE OF THE SAME CLOTH, a hand wide: without it the slit showed what is darkest, the shade between skirt and leg, as a black
+    # stripe. It hangs on the skin like the skirt, so it opens with the step and no leg stands in the slit
+    for side, first in zip(("left", "right"), SKIRT_OPEN, strict=True):
+        strands = [(first + k) % SKIRT_TURNS for k in (-3, -1, 0, 1, 2, 4)]
+        gore = net[strands, 1:].copy()
+        gore[2:4] = 0.5 * (gore[1:2] + gore[4:5]) + np.array((-0.15, 0.15))[:, None, None] * (gore[4:5] - gore[1:2])       # straight across, whatever the edges beside it do
+        middle = np.array((0.0, float(m["hip_y"][0]), 0.0))
+        away = pa.unit((gore - middle) * np.array((1.0, 1.0, 0.0)))
+        gore = gore - away * np.linspace(0.25, GORE, gore.shape[1])[None, :, None]
+        gore[:, -1, 2] += 0.8                                            # a little shorter than the skirt
+        s.put(f"skirt gore {side}", "cloth", pa.SKIN, *pa.grid(gore), inside=np.array((0.0, float(m["hip_y"][0]), float(m["crotch"]))))
 
 
 # ------------------------------------------------------------------ the belt
@@ -279,6 +294,10 @@ def belt(s: pa.Set, m) -> None:
     out = np.array((math.sin(math.radians(turn)), -math.cos(math.radians(turn)), 0.0))
     seat = hip_at(m, at - 2.4 * math.sin(math.radians(turn)), turn, 3.3)
     twisted, faces, places = pa.ring_of_rope(seat, out, 2.9, 0.5, around=20)
+    around = twisted - seat                                     # the ring's own faces look away from its middle line, not into it
+    line = np.array([seat + 2.9 * pa.unit(a - out * float(a @ out)) for a in around])
+    if sum(float(np.cross(twisted[b] - twisted[a], twisted[c] - twisted[a]) @ (twisted[a] - line[a])) for a, b, c, *_ in faces) < 0:
+        faces = [tuple(reversed(face)) for face in faces]
     s.put("belt buckle", "gilt", "pelvis", twisted, faces, picture="cord", uv=places)
     beside = np.cross(UP, out)
     prong = pa.tube(np.array([seat - beside * 3.3 + out * 0.5, seat + out * 0.75, seat + beside * 3.3 + out * 0.5]), 0.24, 5, first=out)
@@ -332,15 +351,32 @@ def knee_lame_net(m, limb):
     return net
 
 
+def moved_off(net, row: int, limb, more: float) -> None:
+    """One row of a plate [across, rows, 3] moved away from a limb's own line, cm."""
+    away = net[:, row] - limb.a - np.outer((net[:, row] - limb.a) @ limb.along, limb.along)
+    net[:, row] = net[:, row] + away / np.linalg.norm(away, axis=1, keepdims=True) * more
+
+
 def greaves(s: pa.Set, m, limb) -> None:
     thigh, shin = limb["thigh"], limb["shin"]
     inside = thigh.a + thigh.along * 0.6 * thigh.long
-    s.plate("cuisse left", "thigh_l", pa.forged(m, "cuisse left", lambda m: cuisse_net(limbs(m))), inside, rolled=("low", "high"), rivets=[(1, 1), (11, 1), (1, 6), (11, 6)], gilt=True)
+    plate = pa.forged(m, "cuisse left", lambda m: cuisse_net(limbs(m)))
+    for row, more in ((-3, 0.15), (-2, 0.4), (-1, 0.45)):          # clear of the trousers under it, which stood through its lower part
+        moved_off(plate, row, thigh, more)
+    s.plate("cuisse left", "thigh_l", plate, inside, rolled=("low", "high"), rivets=[(1, 1), (11, 1), (1, 6), (11, 6)], picture="cuisse", **pa_arms.centred(plate, CUISSE_PICTURE))
     for k, share in enumerate((CUISSE[0] + 0.1, CUISSE[1] - 0.09)):
         round_strap(s, f"cuisse left strap {k + 1}", "thigh_l", thigh, share, CUISSE[3] - 4.0, 360.0 + CUISSE[2] + 4.0)
     knee = thigh.a + thigh.along * thigh.long
-    s.plate("knee left", "calf_l", pa.forged(m, "knee left", lambda m: knee_net(limbs(m))), knee, rolled=("low", "high"), gilt=True)
-    s.plate("knee left lame", "calf_l", pa.forged(m, "knee left lame", lambda m: knee_lame_net(m, limbs(m))), knee + shin.along * 8.0, rolled=("high",), rivets=[(1, 1), (11, 1)], gilt=True)
+    plate, lame = pa.forged(m, "knee left", lambda m: knee_net(limbs(m))), pa.forged(m, "knee left lame", lambda m: knee_lame_net(m, limbs(m)))
+    # THREE PLATES LIE OVER EACH OTHER HERE, and each needs its thickness: the lame over the boot's rolled rim, the knee's edge over the lame
+    for row, more in ((0, 0.25), (1, 0.45), (2, 0.35)):
+        moved_off(lame, row, shin, more)
+    for row, more in ((0, 0.55), (1, 0.5), (2, 0.3)):
+        moved_off(plate, row, thigh, more)
+    for row, more in ((4, 0.25), (5, 0.7), (6, 1.15)):
+        moved_off(plate, row, shin, more)
+    s.plate("knee left", "calf_l", plate, knee, rolled=("low", "high"), picture="knee", **pa_arms.centred(plate, KNEE_PICTURE))
+    s.plate("knee left lame", "calf_l", lame, knee + shin.along * 8.0, rolled=("high",), rivets=[(1, 1), (11, 1)], picture="cannon", **pa.strip_places(lame, pa_arms.CANNON_PICTURE, start=5.0))
     round_strap(s, "knee left strap", "calf_l", shin, (KNEE[0] - 2.0) / shin.long, 92.0, 360.0 - 72.0)
 
 
@@ -374,7 +410,7 @@ def foot_net(m):
 
 def sabatons(s: pa.Set, m, limb) -> None:
     shin = limb["shin"]
-    s.plate("sabaton left shin", "calf_l", pa.forged(m, "sabaton left shin", lambda m: shin_net(m, limbs(m))), shin.a + shin.along * 0.5 * shin.long, wrap=True, rolled=("low",), gilt=True)
+    s.plate("sabaton left shin", "calf_l", pa.forged(m, "sabaton left shin", lambda m: shin_net(m, limbs(m))), shin.a + shin.along * 0.5 * shin.long, wrap=True, rolled=("low",))
     net = pa.forged(m, "sabaton left foot", foot_net)
     corners, faces = pa.grid(net)
     # Closed at the toe and at the heel, each looking out of the shoe, as the net between them does: the two in opposite orders of corners.
@@ -391,8 +427,11 @@ def sabatons(s: pa.Set, m, limb) -> None:
     corners, faces = pa.grid(ring, True)
     faces = pa.facing(corners, faces, inside) + [tuple(i * 3 for i in range(len(line)))]       # and what it stands on
     s.put("sabaton left sole", "rim", "foot_l", corners, faces)
-    for k, j in enumerate((3, 4, 5, 6, 7)):                    # its lames over the foot's back: each edge a low band
-        s.put(f"sabaton left foot lame {k + 1}", "rim", "foot_l", *pa.band(net[:, j] + out[:, j] * 0.02, out[:, j], 0.5, 0.16))
+    for k, j in enumerate((2, 3, 4, 5, 6)):                    # six narrow lames in all over the foot's back, each lying over the next one towards the toes
+        under, over = net[:, j + 1] + out[:, j + 1] * 0.06, net[:, j] + out[:, j] * 0.45
+        over = over + (net[:, j - 1] - net[:, j]) * np.minimum(1.0, 0.45 / np.maximum(np.linalg.norm(net[:, j - 1] - net[:, j], axis=1, keepdims=True), 0.1))
+        lame = np.stack((under, 0.45 * under + 0.55 * over + 0.06 * out[:, j], over), 1)
+        s.put(f"sabaton left foot lame {k + 1}", "plate", "foot_l", *pa.grid(lame), inside=inside)
 
 
 def under_plates(m, points, pieces):

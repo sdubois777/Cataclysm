@@ -19,6 +19,7 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Cataclysm.h"
+#include "Data/CataclysmCityUpgradeMapping.h"
 #include "Character/CataclysmCorruptedStalkerCharacter.h"
 #include "Character/CataclysmFloorSourceCharacter.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
@@ -987,6 +988,22 @@ bool FCataclysmSaveApply::RunInto(const UCataclysmRunSave& Record, UCataclysmEmp
 		City->Upgrades = Saved.Upgrades;
 		// AND WHAT IT IS BUILDING, with the days left on it, run record version 13. Issue #2825.
 		City->Building = Saved.Building;
+		// WHAT EACH DOES IS ITS ROW'S, READ NOW, and only which it is and how far it has come are the save's: three rows do
+		// something else since 2027-01-01, and a city that holds one of them has the new effect. A row the table no longer has
+		// keeps what the save says.
+		for (TArray<FCataclysmCityUpgrade>* Held : {&City->Upgrades, &City->Building})
+		{
+			for (FCataclysmCityUpgrade& Upgrade : *Held)
+			{
+				const FCataclysmCityUpgrade Now = UCataclysmCityUpgradeMapping::MakeAtTier(Upgrade.RowName, Upgrade.Tier);
+				if (Now.Effect != ECataclysmCityUpgradeEffect::None)
+				{
+					Upgrade.Effect = Now.Effect;
+					Upgrade.Value = Now.Value;
+					Upgrade.IntervalDays = Now.IntervalDays;
+				}
+			}
+		}
 	}
 
 	// THE CLOCK, THE DUNGEONS AND THE DAYS OWED.
@@ -995,6 +1012,17 @@ bool FCataclysmSaveApply::RunInto(const UCataclysmRunSave& Record, UCataclysmEmp
 	Run.Clock->CurrentDungeonId = Record.CurrentDungeonId;
 	Run.Clock->Timers = Record.DungeonTimers;
 	Run.Dungeons = Record.Dungeons;
+
+	// A QUEST DUNGEON OF WAR MADE BEFORE 2027-01-01, of 20 floors or more, IS GIVEN THE SIEGE'S EIGHT, as a Hollow is given its four
+	// below. BEFORE ITS MODIFIERS ARE ASKED, for some cannot work in the siege; after the cities and the clock, which it reads.
+	for (const int32 SiegeId : Run.GiveOldSiegesEightFloors())
+	{
+		const FCataclysmDungeon* Now = Run.FindDungeon(SiegeId);
+		UE_LOG(LogCataclysm, Log,
+			   TEXT("Save: War's Quest dungeon %d was saved with the floors it had before 2027-01-01. It is a siege of %d now, "
+					"and %.0f days until it bites."),
+			   SiegeId, Now->Floors, Run.Clock->DaysUntilResolveFor(SiegeId));
+	}
 	if (const int32 Dropped = Run.DropModifiersThatCannotWork(); Dropped > 0)
 	{
 		UE_LOG(LogCataclysm, Log, TEXT("The saved dungeons carried %d modifiers that cannot work in them; they are gone."), Dropped);
@@ -1115,6 +1143,14 @@ bool FCataclysmSaveApply::RunInto(const UCataclysmRunSave& Record, UCataclysmEmp
 			   HollowId, Now->Floors, Run.Clock->DaysUntilResolveFor(HollowId));
 	}
 
+	// (d) AND EVERY DUNGEON MADE BEFORE 2027-01-01 THE DEPTH OF TODAY, but the one being walked. Again no version raise.
+	const TArray<int32> Shortened = Run.GiveOldDungeonsTodaysDepth();
+	for (const int32 DungeonId : Shortened)
+	{
+		UE_LOG(LogCataclysm, Log, TEXT("Save: dungeon %d was made before 2027-01-01. It has %d floors now, and %.0f days left."),
+			   DungeonId, Run.FindDungeon(DungeonId)->Floors, Run.Clock->DaysUntilResolveFor(DungeonId));
+	}
+
 	OutWhy.Reset();
 	return true;
 }
@@ -1179,6 +1215,9 @@ bool FCataclysmSaveApply::CharacterInto(const UCataclysmCharacterSave& Record, A
 	State->SetOwnEmpireTree(Record.PrivateEmpireUpgradePoints, Record.PrivateEmpireTree);
 	// And its free respecs: 1 from a file saved before 2026-12-30, which does not hold the field.
 	State->SetOwnFreeEmpireTreeRespecs(Record.PrivateFreeEmpireTreeRespecs);
+	// And one again for a tree saved before 2027-01-01, whose changed nodes do something else now.
+	int32 NodesMade = Record.PrivateEmpireTreeNodesMade;
+	UCataclysmEmpireTree::GiveAFreeRespecForOlderNodes(NodesMade, State->EditOwnFreeEmpireTreeRespecs());
 	// And a retired node's points back to its bank, free (the coordinating session, 2026-12-06).
 	UCataclysmEmpireTree::ReturnPointsOfRetiredNodes(UCataclysmEmpireTree::LoadNodeTable(), State->EditOwnEmpireTree(),
 													 State->EditOwnEmpireUpgradePoints());

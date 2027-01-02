@@ -178,10 +178,13 @@ public:
 	 *
 	 * @return whether a weapon is drawn: false without the mesh, as `DrawIn`
 	 */
-	static bool DrawWeaponIn(AActor* Host, FName InBase, const FVector& CameFrom, TObjectPtr<UStaticMeshComponent>& InOutDrawn);
+	static bool DrawWeaponIn(AActor* Host, FName InBase, const FVector& CameFrom, TObjectPtr<UStaticMeshComponent>& InOutDrawn, float InKept);
 
 	/** The base of the weapon a shot is, or of the one its thrower wears for a skill with these tags when it is drawn as none. */
 	static FName BaseOf(const ACataclysmProjectile& Shot, const FGameplayTagContainer& InSkillTags, FName InSkillRow);
+
+	/** And how well kept that one is drawn. */
+	static float KeptOf(const ACataclysmProjectile& Shot, const FGameplayTagContainer& InSkillTags, FName InSkillRow);
 
 	/** The bone of a creature's drawn body nearest a place, and that body; its root and no bone for one without a body. */
 	static USceneComponent* PartNearest(const AActor& Host, const FVector& Where, FName& OutBone);
@@ -245,6 +248,9 @@ public:
 	/** The base it is drawn as: `BuryIn` asks what the thrower wears, the throwing skill names the one that flew, and a leap carries it on. */
 	UPROPERTY()
 	FName Base;
+
+	/** And how well kept it is drawn, which goes everywhere `Base` goes; 0.6 is as it was made. */
+	float Kept = 0.6f;
 
 	/**
 	 * The Fervour each host it leaves dead pays its thrower, or nought. Issue #2885, the Death draft's N6, slice DS3:
@@ -342,6 +348,7 @@ struct FCataclysmReturningWeapon
 	TWeakObjectPtr<AActor> CastBy;
 	FName SkillRow;
 	FName Base;
+	float Kept = 0.6f;
 	FString SkillName;
 	float KillFervour = 0.0f;
 	FString StatedAilment;

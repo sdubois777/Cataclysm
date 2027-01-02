@@ -176,7 +176,7 @@ class TestTheMultiplierReachesTheSurge:
     def test_a_surge_never_spawns_nothing(self):
         """The max(1, ...) floor. A multiplier below 1 is not used today but
         the enum is data and someone will add one."""
-        assert self.surge_count(surge_dungeon_count=1,
+        assert self.surge_count(surge_dungeon_count=1, surge_opening_count=1,
                                 surge_dungeon_multiplier=0.1) == 1
 
     def dungeons_met_per_day(self, cfg, seeds) -> float:

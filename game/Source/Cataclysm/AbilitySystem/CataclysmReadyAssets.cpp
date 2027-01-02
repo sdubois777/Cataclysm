@@ -28,12 +28,13 @@ namespace CataclysmReadyAssetsFile
 		static TMap<FName, FKnown> All;
 		return All;
 	}
-	int32 DrawnGames = 0;
+	/** The newest of a test's, or none. */
+	FCataclysmReadyAssets::FScopedDrawnGame* DrawnGame = nullptr;
 	int32 Ended = 0;
 
 	bool NeverWaits()
 	{
-		return (FApp::CanEverRender() || DrawnGames > 0) && CVarLoadLooksAhead.GetValueOnGameThread() != 0;
+		return (FApp::CanEverRender() || DrawnGame) && CVarLoadLooksAhead.GetValueOnGameThread() != 0;
 	}
 
 	void Keep(FKnown& Entry, UObject* Asset)
@@ -124,6 +125,10 @@ void FCataclysmReadyAssets::LoadAhead(TConstArrayView<FString> Paths, bool bWait
 	{
 		return;
 	}
+	if (DrawnGame)
+	{
+		DrawnGame->AskedAhead.Append(Paths.GetData(), Paths.Num());
+	}
 	TArray<FSoftObjectPath> Wanted;
 	for (const FString& Path : Paths)
 	{
@@ -168,10 +173,11 @@ int32 FCataclysmReadyAssets::LoadsEnded()
 
 FCataclysmReadyAssets::FScopedDrawnGame::FScopedDrawnGame()
 {
-	++CataclysmReadyAssetsFile::DrawnGames;
+	Before = CataclysmReadyAssetsFile::DrawnGame;
+	CataclysmReadyAssetsFile::DrawnGame = this;
 }
 
 FCataclysmReadyAssets::FScopedDrawnGame::~FScopedDrawnGame()
 {
-	--CataclysmReadyAssetsFile::DrawnGames;
+	CataclysmReadyAssetsFile::DrawnGame = Before;
 }

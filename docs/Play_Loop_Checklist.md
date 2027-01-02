@@ -33,12 +33,12 @@ capital with the days away shown, a second walk ended by a death, and a Continue
 | What | On screen | In the log |
 | :-- | :-- | :-- |
 | Its floors | The city screen: "12 floors" in the dungeon's line. Hovering a city on the map: "Horde dungeon of 12 floors, 9 days left", with "Quest" after the sub-type for a Quest dungeon (issue #2800) | The `standing:` lines |
-| Its timer | The city screen: "9 days until it bites". The map's hover line: "9 days left" | The `standing:` lines |
+| Its timer | The city screen: "9 days until it bites". The map's hover line: "9 days left". Under the city's name on the map: how many dungeons stand on it and the days until the first of them hits, "5 dungeons, 13 days" | The `standing:` lines |
 | Its sub-type (Horde, Timed, Cow Level, and the rest) | The city screen: the first word of the dungeon's line, when it has one | The `standing:` lines, in its name: "the Horde dungeon" |
 | A Timed dungeon's clock | In the dungeon only: the time left, at the top of the screen, red from 0:30 down | `Timed dungeon: the clock ran out on floor 3.`, only when it did |
 | **Its kind** (ordinary, Quest, Fallen City, Cataclysm) | **Not shown on any screen** | The `standing:` lines, in its name: "the Quest dungeon"; an ordinary one has no kind word |
 | **Its modifiers** | **Not shown on any screen before the walk.** In the dungeon, each floor's modifiers are listed on the floor | The `standing:` lines: "modifiers Brand of the Aggressor, Hard Mode", or "no modifiers" |
-| Its city's damage | The city screen's status line: the city's tier, its defence "X of Y" and its people "X of Y". The map's city box: the share of defence left, and "Void 4/10" on a second line while the city holds Void stacks | The capital's line after a walk: "cities hit: ... lost ... defence and ... people", and "took 3 Void stacks (7 / 10)" for a dungeon of the Void |
+| Its city's damage | The city screen's status line: the city's tier, its defence "X of Y" and its people "X of Y". The map's city box: the share of defence left, and "Void 4/10" on a line of its own while the city holds Void stacks | The capital's line after a walk: "cities hit: ... lost ... defence and ... people", and "took 3 Void stacks (7 / 10)" for a dungeon of the Void |
 
 ## The steps
 
@@ -56,7 +56,7 @@ capital with the days away shown, a second walk ended by a death, and a Continue
 ### 3. The capital opens, with the empire map
 
 - **On screen:** a nearly empty level, and the empire map open over it. The map's status line begins "Day 0", says
-  "12 dungeons standing", with how many of them are Quest dungeons in brackets when any is, such as "(2 Quest)"
+  "24 dungeons standing", with how many of them are Quest dungeons in brackets when any is, such as "(2 Quest)"
   (issue #2800), and ends with the gold balance, "0 gold" for a new lethality mode. Each city's box shows its tier and the share of its defence left, "Outpost 100%".
   **M** closes the map and opens it again.
 - **The new character is level 1, with no experience.** Close the map with **M** and look at the bottom-left corner:
@@ -67,7 +67,7 @@ capital with the days away shown, a second walk ended by a death, and a Continue
   yet**, so floor 1 may be too hard; note how it goes.
 - **In the log:** one line for the capital, then one `standing:` line for each dungeon:
 
-  `PLAY LOOP: in the capital on day 0, tier 1: 12 dungeons standing, 0 cities fallen; level 1, 0 experience into it`
+  `PLAY LOOP: in the capital on day 0, tier 1: 24 dungeons standing, 0 cities fallen; level 1, 0 experience into it`
 
   `PLAY LOOP: standing: dungeon 3, the Horde dungeon on Outpost (-3,0): 12 floors, 9 days until it bites, modifiers Brand of the Aggressor, Hard Mode`
 
@@ -266,12 +266,6 @@ The days away are the two numbers after "while away, days": 12 days in the examp
   When a dungeon's timer runs out within the respec's days, the first press says which, the city it hits and the
   day, under the branch ("Within 5 days, 1 dungeon's timer runs out: ..."), and the second says what the days did
   ("Meanwhile, days 20 to 25: dungeons resolved: ...").
-
-- **Dungeons already on the map change with the tree** (2026-12-31). When a point you buy or a respec changes how many
-  floors dungeons have, or a run is loaded whose dungeons were made under another tree, the map shows the new floors and
-  days at once, and the log names each dungeon that changed by its number. The run's first seconds may say it too:
-
-  `PLAY LOOP: 2 standing dungeons follow the upgrades held now: 3 has 12 floors and 41 days left, 7 has 9 floors and 30 days left`
 
 - **A centre capstone's choice is not reached in one session**: the first, Foundations of the Empire, opens at 25
   points spent in the tree. When it has, click it in the fifth list entry, "The centre", then one of the three options

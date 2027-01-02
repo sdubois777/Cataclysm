@@ -107,7 +107,7 @@ bool FCataclysmEmpireTreeTablesTest::RunTest(const FString& Parameters)
 	//
 	// THIS USED TO SAY "ONE EDGE FEWER THAN NODES, SINCE THE TREE IS A TREE", and that was never a rule. On 2026-12-09
 	// the tree held 159 nodes, 20 roots and 19 nodes with two parents, so 159 - 20 + 19 = 158 edges: one fewer only
-	// because 20 and 19 differ by one. The owner's second route to Exclusionary Mapping, from Bounty, made it the
+	// because 20 and 19 differ by one. The owner's second route to Lessons of War (Exclusionary Mapping then), from Bounty, made it the
 	// twentieth node with two parents.
 	const int32 NodeCount = Nodes->GetRowMap().Num();
 	TestTrue(TEXT("CONTROL: the node table holds nodes"), NodeCount > 0);
@@ -218,11 +218,11 @@ bool FCataclysmEmpireTreeAnyParentTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeExclusionaryFromBountyTest,
-	"Cataclysm.EmpireTree.ExclusionaryMappingOpensFromBountyWithoutTheArchitectRoute",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeLessonsOfWarFromBountyTest,
+	"Cataclysm.EmpireTree.LessonsOfWarOpensFromBountyWithoutTheArchitectRoute",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FCataclysmEmpireTreeExclusionaryFromBountyTest::RunTest(const FString& Parameters)
+bool FCataclysmEmpireTreeLessonsOfWarFromBountyTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmEmpireTreeTestNodes;
 
@@ -235,13 +235,14 @@ bool FCataclysmEmpireTreeExclusionaryFromBountyTest::RunTest(const FString& Para
 
 	// A SECOND ROUTE TO EXCLUSIONARY MAPPING, FROM BOUNTY AT 3. The owner, 2026-12-09: "give exclusionary mapping a
 	// secound route from bounty"; the 3 points are the coordinating session's, the same as Bounty to Scout Parties.
-	// Before it the node was reached only through Deep Boring at 2 and Architectural Insight at 8, both of which add
-	// floors. The route here is Pacing 2, Opportunist 4, Bounty 3, with no point in either floor-adding node.
+	// Before it the node was reached only through Deep Boring at 2 and Architectural Insight at 8, both of which added
+	// floors then. The route here is Pacing 2, Opportunist 4, Bounty 3, with no point in either. SINCE 2027-01-01 DEEP
+	// BORING IS CROWDED HALLS AND EXCLUSIONARY MAPPING IS LESSONS OF WAR, in the same places.
 	const FName Opportunist(TEXT("basic_expl_t1e"));			// <- Pacing at 2
 	const FName Bounty(TEXT("basic_0000002e"));					// <- Opportunist at 4, or Architectural Insight at 8
-	const FName DeepBoring(TEXT("basic_0000002g"));				// a root; adds floors
-	const FName ArchitecturalInsight(TEXT("basic_expl_t2g"));	// <- Deep Boring at 2; adds floors
-	const FName Exclusionary(TEXT("basic_0000002f"));			// <- Architectural Insight at 8, or Bounty at 3
+	const FName CrowdedHalls(TEXT("basic_0000002g"));			// a root
+	const FName ArchitecturalInsight(TEXT("basic_expl_t2g"));	// <- Crowded Halls at 2
+	const FName LessonsOfWar(TEXT("basic_0000002f"));			// <- Architectural Insight at 8, or Bounty at 3
 
 	FCataclysmPassiveAllocation Route;
 	Route.Add(Pacing, 2);
@@ -250,20 +251,20 @@ bool FCataclysmEmpireTreeExclusionaryFromBountyTest::RunTest(const FString& Para
 	Route.Add(Opportunist, 4);
 	TestTrue(TEXT("CONTROL: Opportunist at 4 opens Bounty"), UCataclysmEmpireTree::EdgesAllow(Nodes, Edges, Route, Bounty));
 	Route.Add(Bounty, 2);
-	TestFalse(TEXT("CONTROL: with Bounty at 2, Exclusionary Mapping is shut"),
-			  UCataclysmEmpireTree::EdgesAllow(Nodes, Edges, Route, Exclusionary));
+	TestFalse(TEXT("CONTROL: with Bounty at 2, Lessons of War is shut"),
+			  UCataclysmEmpireTree::EdgesAllow(Nodes, Edges, Route, LessonsOfWar));
 	Route.Add(Bounty, 1);
-	TestEqual(TEXT("CONTROL: no point in Deep Boring"), Route.PointsIn(DeepBoring), 0);
+	TestEqual(TEXT("CONTROL: no point in Crowded Halls"), Route.PointsIn(CrowdedHalls), 0);
 	TestEqual(TEXT("CONTROL: no point in Architectural Insight"), Route.PointsIn(ArchitecturalInsight), 0);
 	TestEqual(TEXT("Bounty holds 3"), Route.PointsIn(Bounty), 3);
-	TestTrue(TEXT("**with Bounty at 3, a point can go into Exclusionary Mapping**"),
-			 UCataclysmEmpireTree::RefusalForSpending(Nodes, Edges, Route, Exclusionary, 50.0).IsEmpty());
+	TestTrue(TEXT("**with Bounty at 3, a point can go into Lessons of War**"),
+			 UCataclysmEmpireTree::RefusalForSpending(Nodes, Edges, Route, LessonsOfWar, 50.0).IsEmpty());
 
 	// THE FIRST ROUTE STAYS: Architectural Insight at 8 still opens it, with nothing in Bounty.
 	FCataclysmPassiveAllocation Architect;
 	Architect.Add(ArchitecturalInsight, 8);
 	TestTrue(TEXT("Architectural Insight at 8 still opens it"),
-			 UCataclysmEmpireTree::EdgesAllow(Nodes, Edges, Architect, Exclusionary));
+			 UCataclysmEmpireTree::EdgesAllow(Nodes, Edges, Architect, LessonsOfWar));
 	return true;
 }
 
@@ -315,10 +316,10 @@ bool FCataclysmEmpireTreeWaitsOnTest::RunTest(const FString& Parameters)
 
 	// GAMBLE, NOT BUILT, OPENS ARCHITECT OF GREED BEHIND IT at 2 points: the path the owner found shut.
 	const FName Gamble(TEXT("basic_0000002h"));
-	const FName ExclusionaryMapping(TEXT("basic_0000002f"));
+	const FName LessonsOfWar(TEXT("basic_0000002f"));
 	const FName ArchitectOfGreed(TEXT("basic_0000002l"));
 	FCataclysmPassiveAllocation Path;
-	Path.Add(ExclusionaryMapping, 2);
+	Path.Add(LessonsOfWar, 2);
 	TestFalse(TEXT("CONTROL: Gamble waits on a system"), UCataclysmEmpireTree::WaitsOn(Nodes, Gamble).IsEmpty());
 	TestFalse(TEXT("CONTROL: with Gamble empty, Architect of Greed is shut"),
 			  UCataclysmEmpireTree::EdgesAllow(Nodes, Edges, Path, ArchitectOfGreed));

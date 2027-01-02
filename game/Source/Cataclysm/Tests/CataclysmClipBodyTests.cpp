@@ -385,7 +385,9 @@ bool FCataclysmOwnBodiesMaterialsTest::RunTest(const FString&)
 							 FBody{TEXT("SplintererTear"), 1}, FBody{TEXT("Unburied"), 2}, FBody{TEXT("Heap/SK_UnburiedHeap.SK_UnburiedHeap"), 1, TEXT("Unburied")},
 							 FBody{TEXT("WalkingGrave"), 2}, FBody{TEXT("Coffin0/SK_WalkingGrave_Coffin0.SK_WalkingGrave_Coffin0"), 1, TEXT("WalkingGrave")},
 							 FBody{TEXT("Coffin1/SK_WalkingGrave_Coffin1.SK_WalkingGrave_Coffin1"), 1, TEXT("WalkingGrave")},
-							 FBody{TEXT("Coffin2/SK_WalkingGrave_Coffin2.SK_WalkingGrave_Coffin2"), 1, TEXT("WalkingGrave")}})
+							 FBody{TEXT("Coffin2/SK_WalkingGrave_Coffin2.SK_WalkingGrave_Coffin2"), 1, TEXT("WalkingGrave")},
+							 // ITS TWO SETS OF THE DEAD AND ITS OWN HEAD.
+							 FBody{TEXT("Abomination"), 3}})
 	{
 		const FString Folder = FString::Printf(TEXT("/Game/Creatures/%s/"), One.Of ? One.Of : One.Name);
 		const FString Path = Folder + (One.Of ? FString(One.Name) : FString::Printf(TEXT("SK_%s.SK_%s"), One.Name, One.Name));

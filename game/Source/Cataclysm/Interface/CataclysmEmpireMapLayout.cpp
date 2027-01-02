@@ -6,6 +6,7 @@
 #include "Empire/CataclysmEmpireRun.h"
 #include "Empire/CataclysmRoster.h"
 #include "Empire/CataclysmSurge.h"
+#include "Interface/CataclysmCityScreenLayout.h"
 #include "Interface/CataclysmWalkFromTheScreen.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmDroppedItem.h"
@@ -74,7 +75,10 @@ float UCataclysmEmpireMapLayout::ScaleToFit(FVector2D PanelSize)
 FVector2D UCataclysmEmpireMapLayout::PositionFor(int32 R, int32 C, float Scale,
 												 FVector2D PanelSize)
 {
-	const FVector2D Centre = PanelSize * 0.5;
+	// ACROSS, THE PANEL'S MIDDLE. DOWN, FROM ITS TOP EDGE, since 2027-01-01: the line under the map lists a city's dungeons one below
+	// another, and the panel gets the room that line leaves. Placed by the middle, the map moved under the cursor each time the list
+	// grew or shrank. In a panel the diamond just fits, both are the same place.
+	const FVector2D Centre(PanelSize.X * 0.5, FitMarginPx + DiamondSize().Y * Scale * 0.5);
 
 	// THE ROW GROWS DOWNWARDS AND THE COLUMN RIGHTWARDS, which is what turns the
 	// taxicab ball into the diamond the design document draws: the Pillar at
@@ -220,10 +224,27 @@ FString UCataclysmEmpireMapLayout::VoidMark(const UCataclysmEmpireMap* Map, int3
 		: FString();
 }
 
-float UCataclysmEmpireMapLayout::CityLabelScale(const UCataclysmEmpireMap* Map, int32 CityId, float Scale)
+FString UCataclysmEmpireMapLayout::DungeonsMark(const UCataclysmEmpireRun* Run, int32 CityId)
 {
+	const FCataclysmCity* City = Run != nullptr && Run->Map != nullptr ? Run->Map->Find(CityId) : nullptr;
+	if (City == nullptr || City->bFallen || Run->Clock == nullptr)
+	{
+		return FString();
+	}
+	// THE CITY SCREEN'S OWN LIST, soonest first. One without a timer, which answers below nought, never hits.
+	const TArray<int32> Standing = UCataclysmCityScreenLayout::DungeonIdsFor(Run, CityId);
+	const int32* First = Standing.FindByPredicate([Run](int32 Id) { return Run->Clock->DaysUntilResolveFor(Id) >= 0.0f; });
+	return First == nullptr
+		? FString()
+		: FString::Printf(TEXT("\n%d dungeon%s, %s"), Standing.Num(), Standing.Num() == 1 ? TEXT("") : TEXT("s"), *DaysLeftShown(Run, *First));
+}
+
+float UCataclysmEmpireMapLayout::CityLabelScale(const UCataclysmEmpireRun* Run, int32 CityId, float Scale)
+{
+	const UCataclysmEmpireMap* Map = Run != nullptr ? Run->Map.Get() : nullptr;
 	const FCataclysmCity* City = Map != nullptr ? Map->Find(CityId) : nullptr;
-	return VoidMark(Map, CityId).IsEmpty() && !(City != nullptr && City->bErased) ? Scale : Scale * TwoLineLabelShare;
+	const bool bOneLine = VoidMark(Map, CityId).IsEmpty() && DungeonsMark(Run, CityId).IsEmpty();
+	return bOneLine && !(City != nullptr && City->bErased) ? Scale : Scale * TwoLineLabelShare;
 }
 
 int32 UCataclysmEmpireMapLayout::VoidStacksShown(const FCataclysmCity& City)
@@ -324,9 +345,15 @@ FString UCataclysmEmpireMapLayout::CityDetailDungeonLine(const UCataclysmEmpireR
 	if (Dungeon->IsARift())
 	{
 		const int32 Sends = Run->DaysUntilRiftSends(DungeonId);
-		return FString::Printf(TEXT("Infernal Rift of %d floors, %s, %.0f days left, sends a dungeon in %d day%s"),
-							   Dungeon->Floors, *Walk, Run->Clock->DaysUntilResolveFor(DungeonId), Sends,
-							   Sends == 1 ? TEXT("") : TEXT("s"));
+		return FString::Printf(TEXT("Infernal Rift of %d floors, %s, %s left, sends a dungeon in %s"), Dungeon->Floors, *Walk,
+							   *DaysLeftShown(Run, DungeonId), *DaysShown(static_cast<float>(Sends)));
+	}
+
+	// WAR'S SIEGE SAYS WHAT WAITS ON ITS EIGHT FLOORS, since 2027-01-01. Its sub-type is not named twice: every one is a Siege.
+	if (Dungeon->IsTheSiege())
+	{
+		return FString::Printf(TEXT("Siege Quest dungeon of %d floors: the army, the siege weapons, their commander, %s, %s left"),
+							   Dungeon->Floors, *Walk, *DaysLeftShown(Run, DungeonId));
 	}
 
 	// AN ABOMINATION LAIR IS NAMED AS ONE, WITH HOW STRONG ITS ABOMINATION IS, since issue #51 slice B5: "Abomination
@@ -334,8 +361,8 @@ FString UCataclysmEmpireMapLayout::CityDetailDungeonLine(const UCataclysmEmpireR
 	// killed)". Its sub-type is not named: every lair is a Horde.
 	if (Dungeon->IsALair())
 	{
-		return FString::Printf(TEXT("Abomination lair of %d floors, %s, %.0f days left, %s"),
-							   Dungeon->Floors, *Walk, Run->Clock->DaysUntilResolveFor(DungeonId),
+		return FString::Printf(TEXT("Abomination lair of %d floors, %s, %s left, %s"),
+							   Dungeon->Floors, *Walk, *DaysLeftShown(Run, DungeonId),
 							   *AbominationPartFor(Run, DungeonId));
 	}
 
@@ -358,16 +385,49 @@ FString UCataclysmEmpireMapLayout::CityDetailDungeonLine(const UCataclysmEmpireR
 	const FString Then = Adds > 0
 		? FString::Printf(TEXT(", then it adds %d Void stack%s"), Adds, Adds == 1 ? TEXT("") : TEXT("s"))
 		: FString();
-	return FString::Printf(TEXT("%s of %d floors, %s, %.0f days left%s"), *FString::Join(Words, TEXT(" ")), Dungeon->Floors,
-						   *Walk, Run->Clock->DaysUntilResolveFor(DungeonId), *Then);
+	return FString::Printf(TEXT("%s of %d floors, %s, %s left%s"), *FString::Join(Words, TEXT(" ")), Dungeon->Floors,
+						   *Walk, *DaysLeftShown(Run, DungeonId), *Then);
+}
+
+TArray<FString> UCataclysmEmpireMapLayout::CityDetailDungeonLines(const UCataclysmEmpireRun* Run, int32 CityId, int32 PlayerScore)
+{
+	TArray<FString> Lines;
+	const TArray<int32> Standing = UCataclysmCityScreenLayout::DungeonIdsFor(Run, CityId);
+	for (int32 Index = 0; Index < FMath::Min(Standing.Num(), DetailDungeonsNamed); ++Index)
+	{
+		Lines.Add(FString::Printf(TEXT("%s   %s"), *CityDetailDungeonLine(Run, Standing[Index]),
+								  *DungeonScoreAndRewardsLine(Run, Standing[Index], PlayerScore)));
+	}
+	if (const int32 More = Standing.Num() - DetailDungeonsNamed; More > 0)
+	{
+		Lines.Add(FString::Printf(TEXT("and %d more, which hit later: press the city to read about all of them"), More));
+	}
+	return Lines;
+}
+
+FString UCataclysmEmpireMapLayout::DetailAtFirst()
+{
+	return TEXT("Under a city's name: how many dungeons stand on it, and the days until the first of them hits it. Point at a city to "
+				"read about them, press it to walk one.");
 }
 
 FString UCataclysmEmpireMapLayout::WalkDaysShown(float Days)
 {
-	// WHOLE DAYS ONLY, the owner, 2026-12-21: "you can't have .x of a day". The run's figure is whole already
-	// (`UCataclysmEmpireRun::EffectiveWalkDaysFor`); this rounds the same way, so no caller can put a fraction on screen.
+	return TEXT("walk ") + DaysShown(Days);
+}
+
+FString UCataclysmEmpireMapLayout::DaysShown(float Days)
+{
+	// WHOLE DAYS ONLY, the owner, 2026-12-21: "you can't have .x of a day". Every figure that comes here is whole already
+	// (`UCataclysmEmpireRun::EffectiveWalkDaysFor`, a dungeon's timer); this rounds, so no caller can put a fraction on
+	// the screen.
 	const int64 Whole = FMath::RoundToInt64(static_cast<double>(UCataclysmDayClock::WholeDays(Days)));
-	return FString::Printf(TEXT("walk %lld day%s"), Whole, Whole == 1 ? TEXT("") : TEXT("s"));
+	return FString::Printf(TEXT("%lld day%s"), Whole, Whole == 1 ? TEXT("") : TEXT("s"));
+}
+
+FString UCataclysmEmpireMapLayout::DaysLeftShown(const UCataclysmEmpireRun* Run, int32 DungeonId)
+{
+	return Run != nullptr && Run->Clock != nullptr ? DaysShown(Run->Clock->DaysUntilResolveFor(DungeonId)) : FString();
 }
 
 FString UCataclysmEmpireMapLayout::AbominationPartFor(const UCataclysmEmpireRun* Run, int32 DungeonId)
@@ -905,7 +965,7 @@ FVector2D UCataclysmEmpireMapLayout::CataclysmDungeonWalkPosition(float Scale)
 
 FVector2D UCataclysmEmpireMapLayout::CataclysmDungeonWalkSize(float Scale)
 {
-	return CitySize(Scale);
+	return FVector2D(CityWidthPx, OneLineBoxHeightPx) * Scale;
 }
 
 int32 UCataclysmEmpireMapLayout::CataclysmBossesStanding(const UCataclysmEmpireRun* Run)
@@ -1105,6 +1165,11 @@ FString UCataclysmEmpireMapLayout::ArenaBossLine(const UCataclysmEmpireRun* Run,
 		&& (FCataclysmArenaBossStrength::Calls(Default->EnemyAbilities()) || Default->TakesHordeAsMoreOfItsOwn());
 	// THE DEATH BOSS, whose Horde raises headstones and Risen and not a call (2026-12-11).
 	const bool bHeadstones = Cast<ACataclysmGraveGatekeeperCharacter>(Default) != nullptr;
+	if (bHeadstones)
+	{
+		// AS LARGE AS IT GETS, whatever was killed in the lairs, so the player does not count them against this fight.
+		Name += TEXT(" in its full form");
+	}
 	// THE WARLORD, whose Horde plants Siege Standards at each Reforged (slice L3 of the War boss, ruling U13).
 	const bool bStandards = Cast<ACataclysmWarlordCharacter>(Default) != nullptr;
 
@@ -1318,7 +1383,7 @@ FVector2D UCataclysmEmpireMapLayout::ForgeButtonPosition(float Scale, FVector2D 
 
 FVector2D UCataclysmEmpireMapLayout::ForgeButtonSize(float Scale)
 {
-	return CitySize(Scale);
+	return FVector2D(CityWidthPx, OneLineBoxHeightPx) * Scale;
 }
 
 FString UCataclysmEmpireMapLayout::ForgeButtonText()

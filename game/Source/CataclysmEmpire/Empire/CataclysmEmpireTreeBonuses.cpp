@@ -144,17 +144,3 @@ float FCataclysmEmpireTreeBonuses::GoldDamageFactorFor(double GoldHeldAtTierOne,
 		* CataclysmEmpireTreeBonuses::KeptAfter(ReductionPerHeldGoldStep, HeldGoldStepPoints, GildedSteps,
 												HeldGoldReductionCap);
 }
-
-bool FCataclysmEmpireTreeBonuses::ReachesTheWalk() const
-{
-	// NOT TACTICAL ENTRY SINCE 2026-12-17: it halves a dungeon's floors where the dungeon is made, not its walk.
-	return WalkTimeFactor != 1.0f || WalkDaysFewer > 0.0f || WalkDaysFewerWhenAlone > 0.0f
-		|| WalkDaysFewerPerActiveType > 0.0f || WalkDaysFewerOnFallenCities > 0.0f
-		|| OneDayWalkWithinDaysOfFalling > 0;
-}
-
-int32 FCataclysmEmpireTreeBonuses::FloorsAddedTo(bool bTheBoss, int32 ActiveCataclysmTypes) const
-{
-	// INFINITE DEPTHS: "to every dungeon except the Cataclysm boss dungeon" (W3).
-	return FloorsAdded + (bTheBoss ? 0 : FloorsAddedPerActiveType * FMath::Max(0, ActiveCataclysmTypes));
-}

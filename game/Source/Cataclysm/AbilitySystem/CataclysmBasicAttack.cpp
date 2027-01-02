@@ -461,7 +461,7 @@ bool UCataclysmBasicAttack::TargetIsInReach(const AActor* Character,
 	// for the player (`UCataclysmStrikeSkill::SwingOnce`), so the walk stops where the swing reaches.
 	return UCataclysmTargeting::DistanceToTheBodyEdgeCm(
 			   FVector::Dist2D(Character->GetActorLocation(), Target->GetActorLocation()),
-			   UCataclysmTargeting::BodyRadiusOf(Target))
+			   UCataclysmTargeting::BodyRadiusToward(Target, Character->GetActorLocation()))
 		<= ReachCm;
 }
 

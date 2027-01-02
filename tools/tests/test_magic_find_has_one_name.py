@@ -158,30 +158,29 @@ def test_the_empire_tree_documents_do_not_name_the_stat_anything_else(path):
           "or in the editor. See issue #247.")
 
 
-#: What each of the seven renamed nodes still granting it in the node graph does (eight until 2026-12-17), matched on the
+#: What each of the six renamed nodes still granting it in the node graph does (eight until 2026-12-17), matched on the
 #: effect rather than on the word, so deleting a sentence cannot pass as a
 #: rename. Taken from the descriptions as they read before issue #247. THE OWNER'S EDIT OF THE TREE (2026-12-17) made
-#: Quality over Quantity count floors added rather than removed, and gave The Gilded Path a damage reduction in place of
+#: Quality over Quantity count floors added rather than removed (and 2027-01-01 made it fewer and richer enemies, no magic
+#: find), and gave The Gilded Path a damage reduction in place of
 #: its magic find ("+1% Magic Find per 10,000 Gold currently held."), so that one is no longer a magic find node.
 RENAMED_NODE_EFFECTS = (
     "Magic Find increased by 25% and loot quantity by 100%.",
     "+5% Magic Find per point.",
-    "+2% Magic Find for every Floor added to default dungeon depth.",
     "+4% Magic Find for each unique dungeon modifier active per point.",
-    "+1% Magic Find per floor cleared in the current dungeon.",
+    "+3% Magic Find per floor cleared in the current dungeon.",
     "+1% Magic Find per 5 unique dungeons cleared this run per point.",
     "Every 50,000 Gold stored grants +1% Magic Find (cap 20%) per point.",
 )
 
-#: The same effects as the keystone prose states them, four of the five since 2026-12-17. The prose and the
+#: The same effects as the keystone prose states them, three of the five since 2027-01-01. The prose and the
 #: graph word things differently -- issue #25 is open about that -- so these are
 #: listed separately rather than reused. The prose's The Gilded Path and Quality over Quantity bullets were set to the
 #: owner's texts of 2026-12-17, as the graph's were: the first is no longer a magic find bullet.
 RENAMED_KEYSTONE_EFFECTS = (
     "Magic Find is increased by **25%** and loot quantity by **100%**.",
     "+5% Magic Find per point.",
-    "+2% Magic Find for every Floor added",
-    "+1% Magic Find per floor cleared in the current dungeon.",
+    "+3% Magic Find per floor cleared in the current dungeon.",
 )
 
 

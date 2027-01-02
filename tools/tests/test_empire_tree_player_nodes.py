@@ -3,9 +3,8 @@
 WHY THIS EXISTS. Issue #2741 slice 5a makes fifteen nodes act on the player inside
 a dungeon. Their figures per point are in `EMPIRE_TREE_EFFECTS`, which
 `test_empire_tree_effects_match_their_texts.py` checks against each node's words.
-Three numbers have no column in that table and live in C++ instead:
+Two numbers have no column in that table and live in C++ instead:
 
-  Speed Runner          "per 2 full days"          `SpeedRunnerDaysAStep`
   Dungeon Legend        "per 5 unique dungeons"    `DungeonLegendClearsAStep`
   One-Day Specialist    "doubled"                  `OneDaySpecialistFactor`
 
@@ -22,9 +21,9 @@ WHAT ELSE IS CHECKED:
                         figures whole and One-Day Specialist doubles them whole; the
                         flat figures are split by branch in C++ (The Hoarder, a
                         centre capstone's option, is the one outside it)
-  issue #1428           Speed Runner says "per 2 full days" (the coordinating
-                        session's D4 of 2026-11-19), and the tree file no longer says
-                        "per 2 days" anywhere
+  the owner's order      Efficiency Premium and Speed Runner pay "for every 1% of run
+                        time removed" since 2027-01-01, when run time became a share;
+                        they paid for days until then
 
 WHAT IS NOT: what the game does with the figures. That is the Unreal group
 `Cataclysm.EmpireTreeLoot.`.
@@ -49,8 +48,8 @@ import generate_datatables as gen  # noqa: E402
 
 #: THE PLAYER KINDS WHOSE FIGURE GROWS WITH THE DUNGEON OR THE RUN. `PlayerBonusesFor`
 #: holds each in one field, not split by branch, and One-Day Specialist doubles it.
-GROWING_KINDS = {"LootQuantityPerActiveType", "LootQuantityPerTwoDaysRemoved",
-                 "LootQuantityPerDayRemoved", "MagicFindPerFloorAdded",
+GROWING_KINDS = {"LootQuantityPerActiveType", "LootQuantityPerPercentRunTimeRemoved",
+                 "LootQuantityPerCityUpgrade",
                  "MagicFindPerModifierActive", "MagicFindPerFloorCleared",
                  "MagicFindPerFiveClears", "LootQuantityPerExplorerCity",
                  "MagicFindPerExplorerCity", "LootQuantityPerCleanClear"}
@@ -90,17 +89,13 @@ def cased(body: str) -> set[str]:
     return set(re.findall(r"case ECataclysmEmpireTreeEffect::(\w+):", body))
 
 
-def test_the_three_counted_words_are_in_their_nodes_texts() -> None:
+def test_the_counted_words_are_in_their_nodes_texts() -> None:
     words = texts()
-    days = constant("SpeedRunnerDaysAStep")
     clears = constant("DungeonLegendClearsAStep")
     factor = float(constant("OneDaySpecialistFactor"))
-    assert f"per {days} full days" in words["Speed Runner"], (days, words["Speed Runner"])
     assert f"per {clears} unique dungeons" in words["Dungeon Legend"], (clears, words["Dungeon Legend"])
     assert factor == 2.0 and "doubled" in words["One-Day Specialist"], (factor, words["One-Day Specialist"])
-    # AND SLICE 5B'S: The High Roller's "For every 10 floors added".
-    floors = constant("HighRollerFloorsAStep")
-    assert f"For every {floors} floors added" in words["The High Roller"], (floors, words["The High Roller"])
+    # The counted words of the owner's new passives of 2027-01-01 are in `test_the_new_passives.py`.
 
 
 def test_every_effect_kind_has_exactly_one_reader() -> None:
@@ -123,7 +118,7 @@ def test_every_growing_figure_belongs_to_an_explorer_node() -> None:
     growing = {name for name, effects in gen.EMPIRE_TREE_EFFECTS.items()
                for effect in effects if effect[0] in GROWING_KINDS}
     # THE CONTROL: ten kinds, nine nodes (The Cartographer's Blessing carries two); Relentless Pursuit's since
-    # slice 5b.
+    # slice 5b; Architectural Insight's in Quality over Quantity's place since 2027-01-01.
     assert len(growing) == 9, sorted(growing)
     outside = sorted(name for name in growing if branch.get(name) != "Explorer")
     assert not outside, (
@@ -131,7 +126,7 @@ def test_every_growing_figure_belongs_to_an_explorer_node() -> None:
         f"would double them; split their figure by branch in PlayerBonusesFor first")
 
 
-def test_speed_runner_says_full_days_and_nothing_says_per_2_days() -> None:
-    raw = TREE_FILE.read_text(encoding="utf-8")
-    assert "per 2 full days" in texts()["Speed Runner"]
-    assert "per 2 days" not in raw, "the tree file still says \"per 2 days\" somewhere (issue #1428)"
+def test_both_nodes_paid_for_a_shorter_walk_say_for_each_percent() -> None:
+    words = texts()
+    for name in ("Efficiency Premium", "Speed Runner"):
+        assert "for every 1% of run time removed" in words[name], words[name]

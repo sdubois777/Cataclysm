@@ -33,6 +33,9 @@ struct CATACLYSM_API FCataclysmPlacedThingRoom
 	/** How far the edge of a solid placed thing is from its middle; 0 for everything else. */
 	static float SolidRadiusOf(const AActor* Thing);
 
+	/** The same as whoever stands at `From` and wants to strike it measures it, a weapon of War's siege included: 0 for everybody who is no thing. */
+	static float SolidRadiusToward(const AActor* Thing, const FVector& From);
+
 	/**
 	 * Whether everything that could be walked to on `Plan` still can be, by a walker `WalkerRadius` wide to each side, round
 	 * these `Things`: X and Y of each are its place and Z its radius, all in cells. A cell is lost when the walker cannot

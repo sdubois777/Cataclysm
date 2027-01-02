@@ -49,15 +49,13 @@ bool UCataclysmCityUpgradeRules::IsBuilt(ECataclysmCityUpgradeEffect Effect)
 	case ECataclysmCityUpgradeEffect::RecoverPopulationEvery:
 	case ECataclysmCityUpgradeEffect::RestoreDefenceOnClear:
 
-	// AND THE FOUR EXPLORER UPGRADES THAT SHAPE THE DUNGEONS A CITY RECEIVES.
-	// The surge scheduler applies all four as a dungeon is rolled: two move the
-	// floor count, one lowers the days walking it costs WITHOUT moving the floor
-	// count, and the cap takes a full city out of the target list so the wave
-	// lands elsewhere.
+	// AND THE FOUR EXPLORER UPGRADES ON THE DUNGEONS A CITY RECEIVES: the cap takes a full city out of the target list
+	// so the wave lands elsewhere, and the three of 2027-01-01 make what stands here wait longer, hold more enemies and
+	// have enemies with less health.
 	case ECataclysmCityUpgradeEffect::DungeonCap:
-	case ECataclysmCityUpgradeEffect::DungeonWalkDaysFewer:
-	case ECataclysmCityUpgradeEffect::DungeonFloorsMore:
-	case ECataclysmCityUpgradeEffect::DungeonFloorsFewer:
+	case ECataclysmCityUpgradeEffect::DungeonsWaitLonger:
+	case ECataclysmCityUpgradeEffect::DungeonEnemiesMore:
+	case ECataclysmCityUpgradeEffect::DungeonEnemyHealthLess:
 
 	// AND THE FIVE THAT CHANGE WHAT A KILL THERE PAYS, issue #2781: the four
 	// Treasurer upgrades and the Artisan one. A kill in a dungeon standing on the
@@ -108,9 +106,14 @@ TArray<ECataclysmCityUpgradeEffect> UCataclysmCityUpgradeRules::AllEffects()
 	// first test, which compares against this same literal -- but it cannot
 	// reach a player, because an upgrade only enters the game through a table
 	// row and a twenty-fifth row fails the second test loudly.
-	for (int32 Value = 1; Value <= 24; ++Value)
+	//
+	// 12 TO 14 LEFT THE SHEET ON 2027-01-01 AND 25 TO 27 STAND ON THEIR ROWS, so there are still 24.
+	for (int32 Value = 1; Value <= static_cast<int32>(ECataclysmCityUpgradeEffect::DungeonEnemyHealthLess); ++Value)
 	{
-		Effects.Add(static_cast<ECataclysmCityUpgradeEffect>(Value));
+		if (Value < 12 || Value > 14) // No effect holds these numbers since 2027-01-01.
+		{
+			Effects.Add(static_cast<ECataclysmCityUpgradeEffect>(Value));
+		}
 	}
 
 	return Effects;
@@ -178,9 +181,6 @@ FString UCataclysmCityUpgradeRules::EffectName(
 	case ECataclysmCityUpgradeEffect::RecoverPopulationEvery:	return TEXT("RecoverPopulationEvery");
 	case ECataclysmCityUpgradeEffect::RestoreDefenceOnClear:	return TEXT("RestoreDefenceOnClear");
 	case ECataclysmCityUpgradeEffect::DungeonCap:				return TEXT("DungeonCap");
-	case ECataclysmCityUpgradeEffect::DungeonWalkDaysFewer:	return TEXT("DungeonWalkDaysFewer");
-	case ECataclysmCityUpgradeEffect::DungeonFloorsMore:		return TEXT("DungeonFloorsMore");
-	case ECataclysmCityUpgradeEffect::DungeonFloorsFewer:		return TEXT("DungeonFloorsFewer");
 	case ECataclysmCityUpgradeEffect::SubTypeChanceHorde:		return TEXT("SubTypeChanceHorde");
 	case ECataclysmCityUpgradeEffect::SubTypeChanceElite:		return TEXT("SubTypeChanceElite");
 	case ECataclysmCityUpgradeEffect::SubTypeChanceSacrificial:	return TEXT("SubTypeChanceSacrificial");
@@ -191,6 +191,9 @@ FString UCataclysmCityUpgradeRules::EffectName(
 	case ECataclysmCityUpgradeEffect::DungeonLoot:				return TEXT("DungeonLoot");
 	case ECataclysmCityUpgradeEffect::DungeonCraftingMaterials:	return TEXT("DungeonCraftingMaterials");
 	case ECataclysmCityUpgradeEffect::CleanseEveryCity:			return TEXT("CleanseEveryCity");
+	case ECataclysmCityUpgradeEffect::DungeonsWaitLonger:		return TEXT("DungeonsWaitLonger");
+	case ECataclysmCityUpgradeEffect::DungeonEnemiesMore:		return TEXT("DungeonEnemiesMore");
+	case ECataclysmCityUpgradeEffect::DungeonEnemyHealthLess:	return TEXT("DungeonEnemyHealthLess");
 	case ECataclysmCityUpgradeEffect::None:
 	default:													return TEXT("None");
 	}

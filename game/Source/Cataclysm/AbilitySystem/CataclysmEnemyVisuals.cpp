@@ -339,7 +339,8 @@ TConstArrayView<FCataclysmEnemyVisual> FCataclysmEnemyVisuals::Table()
 	static const TArray<FCataclysmEnemyVisual> All = []
 	{
 		TArray<FCataclysmEnemyVisual> Joined;
-		for (const TConstArrayView<FCataclysmEnemyVisual>& Cataclysm : {CataclysmEnemyVisualRows::Demonic()})
+		for (const TConstArrayView<FCataclysmEnemyVisual>& Cataclysm : {CataclysmEnemyVisualRows::Demonic(), CataclysmEnemyVisualRows::Death(), CataclysmEnemyVisualRows::War(),
+			 CataclysmEnemyVisualRows::Void()})
 		{
 			Joined.Append(Cataclysm.GetData(), Cataclysm.Num());
 		}
@@ -405,7 +406,7 @@ void FCataclysmEnemyVisuals::LoadAhead(FName Owner)
 FName FCataclysmEnemyVisuals::OwnerOf(const AActor* Attacker)
 {
 	const ACataclysmEnemyCharacter* const Creature = Cast<ACataclysmEnemyCharacter>(Attacker);
-	return Creature ? Creature->ArchetypeRow : NAME_None;
+	return Creature ? Creature->EffectsRow() : NAME_None;
 }
 
 int32 FCataclysmEnemyVisuals::WhichEnds(TConstArrayView<double> DistancesNow, double Distance, int32 MostAtOnce)
@@ -474,6 +475,37 @@ void FCataclysmEnemyVisuals::PlayOnTheBody(const ACataclysmCharacterBase& Creatu
 	}
 }
 
+UNiagaraComponent* FCataclysmEnemyVisuals::PlayAt(const ACataclysmCharacterBase& Creature, FName Attack, ECataclysmEnemyMoment Moment, const FVector& At,
+												   float YawDegrees, bool bEnded)
+{
+	using namespace CataclysmEnemyVisualsFile;
+	const FName Owner = OwnerOf(&Creature);
+	if (!HasOwn(Owner, Attack))
+	{
+		return nullptr;
+	}
+	for (const FCataclysmEnemyVisual* Row : RowsOf(Owner, Attack))
+	{
+		if (Row->Moment == Moment)
+		{
+			// A BLOW DRAWN AT A PLACE OF ITS OWN counts as one `PlayStrike` draws.
+			bItsStrikeIsDrawn |= Moment == EMoment::Strike && Attacker.Get() == &Creature && AttackLanding == Attack && OwnerLanding == Owner;
+			return Draw(*Row, Creature, {nullptr, NAME_None, FVector::ZeroVector, At, YawDegrees}, bEnded);
+		}
+	}
+	return nullptr;
+}
+
+void FCataclysmEnemyVisuals::EndOne(TWeakObjectPtr<UNiagaraComponent>& Effect)
+{
+	if (Effect.IsValid())
+	{
+		TArray<TWeakObjectPtr<UNiagaraComponent>> One = {Effect};
+		CataclysmEnemyVisualsFile::LetFade(One);
+	}
+	Effect.Reset();
+}
+
 void FCataclysmEnemyVisuals::PlayDeath(const ACataclysmCharacterBase& Creature, const FString& Movement)
 {
 	const FName Owner = OwnerOf(&Creature);
@@ -489,10 +521,10 @@ void FCataclysmEnemyVisuals::PlayDeath(const ACataclysmCharacterBase& Creature, 
 }
 
 void FCataclysmEnemyVisuals::PlayStrike(const ACataclysmCharacterBase& Creature, FName Attack, const FVector& At, float RadiusCm,
-										const AActor* Struck, FName Owner)
+										const AActor* Struck, FName Owner, TOptional<float> Yaw)
 {
 	using namespace CataclysmEnemyVisualsFile;
-	const FSpot Spot{nullptr, NAME_None, FVector::ZeroVector, At, YawToward(Creature, At)};
+	const FSpot Spot{nullptr, NAME_None, FVector::ZeroVector, At, Yaw ? *Yaw : YawToward(Creature, At)};
 	DrawStrike(Creature, OwnerOr(Owner, Creature), Attack, Spot, RadiusCm, Struck);
 	DrawWhatStays(Creature, OwnerOr(Owner, Creature), Attack, Spot, RadiusCm);
 }

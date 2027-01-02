@@ -30,8 +30,14 @@ struct CATACLYSM_API FCataclysmDeathBelow
 	static ACataclysmModelLook* HandsRoundTheLegs(const AActor& User, const ACharacter& Enemy);
 	static constexpr int32 Hands = 3;
 
-	/** A row of arms from one place to another, each of which swings over toward the next as what it holds comes by. */
-	static ACataclysmModelLook* ArmsPassOn(const AActor& User, const FVector& From, const FVector& To, float OverSeconds);
+	/** How long each arm of a row is, where nobody asks for another length: the player's skill and the Walking Grave. */
+	static constexpr float ArmsHighCm = 68.0f;
+
+	/**
+	 * A row of arms from one place to another, each of which swings over toward the next as what it holds comes by. `HighCm` is how long
+	 * each arm is: a lane a player is fought in asks for less than the 68 cm of the player's own.
+	 */
+	static ACataclysmModelLook* ArmsPassOn(const AActor& User, const FVector& From, const FVector& To, float OverSeconds, float HighCm = ArmsHighCm);
 
 	/** One length of the lance, out of the floor from `From` to `To`: three bones as thick as this, and thin ones out to the sides as far as it strikes. */
 	static ACataclysmModelLook* LengthOfLance(const AActor& User, const FVector& From, const FVector& To, float StrikesToEachSideCm, float ThickCm, float Seconds);

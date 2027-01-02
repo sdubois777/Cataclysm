@@ -1320,6 +1320,16 @@ void ACataclysmTelegraphMarker::LeaveItToTheFire()
 	}
 }
 
+void ACataclysmTelegraphMarker::FillAtShare(float Share)
+{
+	FilledAtShare = FMath::Clamp(Share, 0.0f, 1.0f);
+	UMeshComponent* const Fill = FillMesh();
+	if (UMaterialInstanceDynamic* const Paint = Fill ? Cast<UMaterialInstanceDynamic>(Fill->GetMaterial(0)) : nullptr)
+	{
+		Paint->SetScalarParameterValue(TelegraphOpacityParameter, DesignedFillOpacity * FilledAtShare);
+	}
+}
+
 void ACataclysmTelegraphMarker::DrawAtPriority(int32 SortPriority)
 {
 	TInlineComponentArray<UMeshComponent*> Meshes(this);

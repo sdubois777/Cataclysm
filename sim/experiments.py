@@ -22,8 +22,7 @@ from dataclasses import replace
 from cataclysm_sim import combat, policies, scoring
 from cataclysm_sim.config import (
     TREE_ARCHITECT_AS_DESIGNED, TREE_EXPLORER_AS_DESIGNED,
-    TREE_EXPLORER_DAY_NODES_ONLY, TREE_EXPLORER_DEEP,
-    TREE_EXPLORER_VIA_FLOORS, TREE_NONE, TREE_PROPOSED_FIX,
+    TREE_NONE, TREE_PROPOSED_FIX,
     CityTier, DungeonType, EmpireTree, SurgeMode, TuningConfig,
 )
 from cataclysm_sim.engine import Simulation
@@ -421,48 +420,26 @@ def exp_death_spiral(base: TuningConfig):
 
 
 def exp_explorer(base: TuningConfig):
-    rule("5. EXPLORER BRANCH -- flat day reduction")
-    print(f"{'flat days':<12}{'15fl':>7}{'30fl':>7}{'60fl':>7}{'win%':>7}"
+    rule("5. EXPLORER BRANCH -- the share of run time removed")
+    print(f"{'removed':<12}{'4fl':>7}{'8fl':>7}{'13fl':>7}{'win%':>7}"
           f"{'loss%':>7}{'floors':>8}{'crafts':>8}{'triage%':>9}{'idle%':>8}"
           f"{'spread':>8}")
     print("-" * 100)
-    for flat in (0, 3, 5, 10, 20, 70):
-        cfg = base.with_tree(EmpireTree(name=f"-{flat}d", run_days_flat=flat))
+    for share in (0.0, 0.1, 0.2, 0.3, 0.4, 0.5):
+        cfg = base.with_tree(EmpireTree(name=f"-{share:.0%}", run_time_removed=share))
         sim = Simulation(cfg, seed=0)
-        cols = [sim.run_days_for(f) for f in (15, 30, 60)]
+        cols = [sim.run_days_for(f) for f in (4, 8, 13)]
         s = summarise(batch(cfg, policies.triage, trials=150))
         _, spread = policy_spread(cfg, trials=120)
-        print(f"{flat:<12}" + "".join(f"{c:>7}" for c in cols) +
+        print(f"{share:<12.0%}" + "".join(f"{c:>7.1f}" for c in cols) +
               f"{s['win']:>7.0f}{s['lost']:>7.0f}{s['floors']:>8.0f}"
               f"{s['crafts']:>8.1f}{s['triage']:>9.1f}{s['idle']:>8.1f}"
               f"{spread:>8.0f}")
-    print("\n  The tree as written grants 70 flat days.")
+    print("\n  The tree grants 40% in the Explorer branch and 10% by The Delver.")
 
 
-def exp_days_vs_floors(base: TuningConfig):
-    rule("6. DAYS VS FLOORS -- the same speedup, bought two different ways")
-    print(f"{'tree':<32}{'30fl run':>10}{'win%':>7}{'loss%':>7}{'floors':>9}"
-          f"{'power':>8}{'crafts':>8}{'triage%':>9}{'spread':>8}")
-    print("-" * 100)
-    for label, tree in [
-        ("baseline", EmpireTree(name="b")),
-        ("-10 days flat", EmpireTree(name="d10", run_days_flat=10)),
-        ("-10 floors", EmpireTree(name="f10", floor_delta=-10)),
-        ("-25 days flat", EmpireTree(name="d25", run_days_flat=25)),
-        ("-25 floors", EmpireTree(name="f25", floor_delta=-25)),
-        ("+30 floors (deep)", EmpireTree(name="f+30", floor_delta=+30)),
-    ]:
-        cfg = base.with_tree(tree)
-        eff = max(1, int(round(
-            30 + tree.floors_added(cfg.active_cataclysm_count()))))
-        rd = Simulation(cfg, seed=0).run_days_for(eff)
-        s = summarise(batch(cfg, policies.triage, trials=150))
-        _, spread = policy_spread(cfg, trials=120)
-        print(f"{label:<32}{rd:>10}{s['win']:>7.0f}{s['lost']:>7.0f}"
-              f"{s['floors']:>9.0f}{s['power']:>8.0f}{s['crafts']:>8.1f}"
-              f"{s['triage']:>9.1f}{spread:>8.0f}")
-    print("\n  'floors' is the loot proxy. Flat day reduction keeps the reward")
-    print("  and deletes the cost. Floor reduction pays for itself.")
+# SECTION 6 COMPARED DAYS REMOVED WITH FLOORS REMOVED, and went on 2027-01-01:
+# nothing adds or takes a floor since then. The later sections keep their numbers.
 
 
 #: WHAT SECTION 7 MEASURES, head to head, once per tier and per surge size.
@@ -473,13 +450,7 @@ def exp_days_vs_floors(base: TuningConfig):
 #: one -- a session was told the report was missing a row when it was not --
 #: so each list now says what it is for.
 #:
-#: THE CHEAP EXPLORER BUILD IS IN, ruled 2026-09-14 on issue #1440: the
-#: branch's four unconditional speed nodes and none of its depth nodes, the
-#: build with the most idle time in the project (#1420), and the build every
-#: "Explorer maxed" figure quoted before #1399 describes. Its row costs one
-#: more preset's worth of section 7's campaigns.
-PRESETS = (TREE_NONE, TREE_EXPLORER_AS_DESIGNED, TREE_EXPLORER_DAY_NODES_ONLY,
-           TREE_EXPLORER_VIA_FLOORS, TREE_EXPLORER_DEEP,
+PRESETS = (TREE_NONE, TREE_EXPLORER_AS_DESIGNED,
            TREE_ARCHITECT_AS_DESIGNED, TREE_PROPOSED_FIX)
 
 
@@ -1600,7 +1571,6 @@ def main():
     exp_surge_modes(base)
     exp_death_spiral(base)
     exp_explorer(base)
-    exp_days_vs_floors(base)
     exp_presets(base)
     exp_escalation(base, SurgeMode.ACCELERATING)
     exp_boss_rules(base)

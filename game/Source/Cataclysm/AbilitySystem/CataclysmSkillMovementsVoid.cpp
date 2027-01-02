@@ -80,6 +80,44 @@ namespace CataclysmSkillMovementsVoidFile
 		{TEXT("Void_Staff_Special"), EPart::Again, OURS("Staff_Send_Over"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
 		{TEXT("Void_Staff_Special"), EPart::Again, OURS("Staff_Send_Out"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
 
+		// THE GREATSWORD. Swallowed Light: the blade laid flat before the chest. Erasure: level, out of the hip and far round; what widens it uses the clips that
+		// the greatswords of the other damage types share.
+		{TEXT("Void_Greatsword_Support"), EPart::Start, OURS("Greatsword_Flat"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Void_Greatsword_Heavy"), EPart::Start, OURS("Greatsword_Sweep"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Void_Greatsword_Heavy"), EPart::Wide, OURS("Axe_Level"), EGoes::FromTheRight, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Void_Greatsword_Heavy"), EPart::Round, OURS("Greatsword_Round"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		// Collapse: into the floor, and bent over it. Dark Star: rolled off the blade.
+		{TEXT("Void_Greatsword_Ultimate"), EPart::Start, OURS("Greatsword_Drive"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Void_Greatsword_Special"), EPart::Start, OURS("Greatsword_Roll"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		// Fall Inward: curled up in the air, and down on one knee. THE LANDING'S CLIP BEGINS AT ITS STRIKE.
+		{TEXT("Void_Greatsword_Movement"), EPart::Air, OURS("Greatsword_Curl"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Void_Greatsword_Movement"), EPart::End, OURS("Greatsword_Kneel"), EGoes::NotAcross, 0.1f, 0.0f, EHand::Both},
+		// THE DAGGER (`tools/own_movements_void_dagger.py`). Hollow Edge: the blade drawn across the open palm. Absent Cut: one short stab, the elbow high.
+		{TEXT("Void_Dagger_Support"), EPart::Start, OURS("Dagger_Palm"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Void_Dagger_Heavy"), EPart::Start, OURS("Dagger_Absent"), EGoes::NotAcross},
+		{TEXT("Void_Dagger_Heavy"), EPart::Wide, OURS("Dagger_Sweep"), EGoes::FromTheRight},
+		{TEXT("Void_Dagger_Heavy"), EPart::Round, OURS("Dagger_Round"), EGoes::NotAcross},
+		// Under Its Skin: out again, blade first. IN HEAD FIRST GOES A COPY of the body under slime, which is hidden in the same moment (`ACataclysmSlimeFigure`).
+		{TEXT("Void_Dagger_Ultimate"), EPart::End, OURS("Dagger_Climb"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Void_Dagger_Ultimate"), EPart::Otherwise, OURS("Dagger_Dive"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		// Slip Out: bent low for as long as it runs.
+		{TEXT("Void_Dagger_Movement"), EPart::Held, OURS("Dagger_Smear"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		// Trade Places: out of the second tear with a stab. Backward into the first one goes a copy.
+		{TEXT("Void_Dagger_Special"), EPart::End, OURS("Dagger_Out"), EGoes::NotAcross},
+		{TEXT("Void_Dagger_Special"), EPart::Otherwise, OURS("Dagger_Step_Back"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		// THE SPEAR (`tools/own_movements_void_spear.py`), both hands closed round the shaft unless it leaves them. Long Dark: once round, and the point draws
+		// the circle. Lance of Nothing: a long lunge.
+		{TEXT("Void_Spear_Support"), EPart::Start, OURS("Spear_Circle"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Void_Spear_Heavy"), EPart::Start, OURS("Spear_Long"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		// Axis: far back, and steeply down. Pulled back: the hands reach for it and are thrown back with it.
+		{TEXT("Void_Spear_Ultimate"), EPart::Start, OURS("Spear_Steep"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both, /*bLetsGo=*/true},
+		{TEXT("Void_Spear_Ultimate"), EPart::Otherwise, OURS("Spear_Recall"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		// Vanishing Point: open again at the other place. WHAT DRAWS ITS ARMS IN AND SHRINKS IS A COPY (`ACataclysmVioletPoint`).
+		{TEXT("Void_Spear_Movement"), EPart::End, OURS("Spear_Opens"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		{TEXT("Void_Spear_Movement"), EPart::Otherwise, OURS("Spear_Pull_In"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both},
+		// Anchor: flat, from the hip.
+		{TEXT("Void_Spear_Special"), EPart::Start, OURS("Spear_Hip"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Both, /*bLetsGo=*/true},
+
 		// THE AURA, with any weapon. Feeding Dark: the empty hand is held out and pressed toward the floor.
 		{TEXT("Void_All_Aura"), EPart::Start, OURS("Hand_Down"), EGoes::NotAcross, 0.0f, 0.0f, EHand::Holds},
 	};

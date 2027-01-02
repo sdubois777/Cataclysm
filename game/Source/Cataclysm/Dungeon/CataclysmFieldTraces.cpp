@@ -2,6 +2,7 @@
 
 #include "Dungeon/CataclysmFieldTraces.h"
 
+#include "Dungeon/CataclysmCommandersField.h"
 #include "Dungeon/CataclysmFieldPieces.h"
 #include "Dungeon/CataclysmFieldStanding.h"
 #include "Dungeon/CataclysmFloorGenerator.h"
@@ -249,7 +250,7 @@ namespace CataclysmFieldTraces
 				Trench.At = Place(static_cast<float>(Each.X), 0.0f).X;
 				Trench.From = Place(0.0f, 1.0f).Y;
 				Trench.To = Place(0.0f, static_cast<float>(Plan.Height - 1)).Y;
-				for (const int32 Way : Each.Ways)
+				for (const int32 Way : Each.WaysOver())
 				{
 					const FVector2f Over(Place(0.0f, static_cast<float>(Way)).Y, Place(0.0f, static_cast<float>(Way + FCataclysmFieldMaker::WayWide)).Y);
 					const bool bBoards = Field.Cells[Plan.IndexOf(FIntPoint(Each.X, Way))] == ECataclysmFieldCell::Boards;
@@ -266,6 +267,12 @@ namespace CataclysmFieldTraces
 				{
 					Ring.ThickCm = 130.0f;
 					Ring.HighCm = 60.0f;
+				}
+				if (!Standing.Weapons.IsEmpty())
+				{
+					// ONE WALKS INTO IT: a gap where its road ends, and a bank that leaves room round the weapon.
+					Ring.GapCm = FCataclysmSiege::GapCm;
+					Ring.ThickCm = static_cast<float>(FCataclysmFieldStanding::OpenBankThickCm(Ring.ThickCm < 200.0f));
 				}
 				Ring.At = Place(0.5f * static_cast<float>(Pit.Min.X + Pit.Max.X), 0.5f * static_cast<float>(Pit.Min.Y + Pit.Max.Y));
 				Ring.HalfCm = 0.5f * CellCm * static_cast<float>(FCataclysmFieldMaker::PitSide);
@@ -290,6 +297,17 @@ namespace CataclysmFieldTraces
 						Made.Banks.Add(Bank);
 					}
 				}
+			}
+			if (Field.bCommanders)
+			{
+				// THE HILL OF HIS STANDARD, earth heaped up behind the trench, where nobody walks.
+				const FIntRect Hill = FCataclysmCommandersField::Hill();
+				FCataclysmFieldMarks::FBank Heap;
+				Heap.Low = Place(static_cast<float>(Hill.Min.X), static_cast<float>(Hill.Min.Y));
+				Heap.High = Place(static_cast<float>(Hill.Max.X), static_cast<float>(Hill.Max.Y));
+				Heap.HighCm = FCataclysmCommandersField::HillHighCm;
+				Heap.SlopeCm = FCataclysmCommandersField::HillSlopeCm;
+				Made.Banks.Add(Heap);
 			}
 			for (const FCataclysmFieldPlaced& Group : Standing.Groups)
 			{
@@ -323,8 +341,8 @@ namespace CataclysmFieldTraces
 					continue;
 				}
 				FLine Line = Drawn(Way, CartCm, 50.0f);
-				// UP TO THE FOOT OF THE BANK, and no farther.
-				Line.Insert(MiddleOf(Gate) + FVector2f(0.5f * CellCm - 35.0f, 0.0f), 0);
+				// UP TO THE FOOT OF THE BANK, and no farther; through its gap where it has one.
+				Line.Insert(MiddleOf(Gate) + FVector2f(Standing.Weapons.IsEmpty() ? 0.5f * CellCm - 35.0f : 0.5f * CellCm + 250.0f, 0.0f), 0);
 				Lay(Line, 0.85f, 0.5f, true);
 				Walk(Line, 6, 60.0f, 0.5f);
 			}
@@ -394,7 +412,7 @@ namespace CataclysmFieldTraces
 			const FCataclysmFieldPlan& Field = Plan.Field;
 			for (const FCataclysmFieldTrench& Trench : Field.Trenches)
 			{
-				for (const int32 Way : Trench.Ways)
+				for (const int32 Way : Trench.WaysOver())
 				{
 					const float Middle = static_cast<float>(Way) + 0.5f * static_cast<float>(FCataclysmFieldMaker::WayWide);
 					Made.Worn.Add({Place(static_cast<float>(Trench.X) - 0.6f, Middle), 620.0f});

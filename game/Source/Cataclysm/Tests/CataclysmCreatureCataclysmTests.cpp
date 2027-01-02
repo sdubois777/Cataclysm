@@ -11,8 +11,12 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmGatekeeperCharacter.h"
+#include "Character/CataclysmHellhoundCharacter.h"
 #include "Character/CataclysmImpCharacter.h"
+#include "Character/CataclysmLichCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmSuccubusCharacter.h"
+#include "Character/CataclysmWraithCharacter.h"
 #include "Data/CataclysmDataRows.h"
 #include "DayClock/CataclysmDayClock.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
@@ -563,7 +567,8 @@ bool FCataclysmCreatureCataclysmDeathDungeonTest::RunTest(const FString& Paramet
  * order, every row Demonic or Generic: a Demonic dungeon is untouched, and no draw was added to any stream.
  *
  * THE CONTROLS: the floor holds creatures and some drew a Demonic row; and the same dungeon sent by Death holds the same
- * kinds in the same order (the Demonic seven stand in) carrying DIFFERENT modifiers, so the equality above is the sender
+ * kinds in the same order, with the Wraith where nobody's has a Hellhound and the Lich where it has a Succubus, carrying
+ * DIFFERENT modifiers, so the equality above is the sender
  * at work and not a floor that ignores it.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCreatureCataclysmDemonicDungeonTest,
@@ -643,9 +648,23 @@ bool FCataclysmCreatureCataclysmDemonicDungeonTest::RunTest(const FString& Param
 	TestTrue(TEXT("carrying the same modifiers in the same order, so no draw was added"),
 			 ByDemonic.ModifierLists == ByNobody.ModifierLists);
 
-	// DEATH: THE SAME BODIES, OTHER MODIFIERS.
-	TestTrue(TEXT("CONTROL: a dungeon Death sent places the same kinds in the same order"),
-			 ByDeath.Kinds == ByNobody.Kinds);
+	// DEATH: THE SAME GROUPS, OTHER MODIFIERS. Its Wraith stands where a Hellhound would and its Lich where a Succubus
+	// would (`PackKindsFor`, `EscortFor`). The dungeon's number is 24 since 2027-01-01, after an opening wave of 24, and
+	// that one's floor holds Succubi; the floor of number 12, which this read before, held neither kind.
+	TArray<FString> ExpectedOfDeath = ByNobody.Kinds;
+	for (FString& Kind : ExpectedOfDeath)
+	{
+		if (Kind == ACataclysmHellhoundCharacter::StaticClass()->GetName())
+		{
+			Kind = ACataclysmWraithCharacter::StaticClass()->GetName();
+		}
+		else if (Kind == ACataclysmSuccubusCharacter::StaticClass()->GetName())
+		{
+			Kind = ACataclysmLichCharacter::StaticClass()->GetName();
+		}
+	}
+	TestTrue(TEXT("CONTROL: a dungeon Death sent places the same groups in the same order, its two own kinds in their places"),
+			 ByDeath.Kinds == ExpectedOfDeath);
 	TestEqual(TEXT("CONTROL: every one of them Death's"), ByDeath.OfTheType, ByDeath.Creatures);
 	TestTrue(TEXT("CONTROL: and carrying other modifiers, so the sender is what the equality above held"),
 			 ByDeath.ModifierLists != ByNobody.ModifierLists);

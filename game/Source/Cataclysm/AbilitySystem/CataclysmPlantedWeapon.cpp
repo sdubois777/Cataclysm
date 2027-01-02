@@ -5,6 +5,7 @@
 #include "AbilitySystem/CataclysmGroundLook.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmMovement.h"
+#include "Character/CataclysmPlayerFigure.h"
 #include "Components/StaticMeshComponent.h"
 #include "Items/CataclysmWeaponMeshes.h"
 #include "AbilitySystem/CataclysmEffectPlacement.h"
@@ -282,6 +283,7 @@ void ACataclysmPlantedWeapon::ShowAs(const FGameplayTagContainer& InSkillTags, F
 	const FName Base = MakeItsModel(UCataclysmWeaponMeshes::WornAs(Whose, UCataclysmBuriedWeapon::WeaponBaseFor(InSkillTags), SkillRow), Scale);
 	if (!Base.IsNone())
 	{
+		CataclysmPlayerFigure::KeptAs(*DrawnWeapon, UCataclysmWeaponMeshes::WornKept(Whose, UCataclysmBuriedWeapon::WeaponBaseFor(InSkillTags), SkillRow));
 		// WITH ITS POINT IN THE FLOOR before the user, where both hands have driven it, and its hilt leaning back a little.
 		const FVector Ahead = Whose->GetActorForwardVector().GetSafeNormal2D();
 		FVector Where = GetActorLocation() + Ahead * InTheGroundAheadCm;
@@ -356,13 +358,14 @@ FName ACataclysmPlantedWeapon::MakeItsModel(FName Base, float& OutScale)
 	return Base;
 }
 
-bool ACataclysmPlantedWeapon::DrawLying(FName Base, const FVector& CameFrom)
+bool ACataclysmPlantedWeapon::DrawLying(FName Base, const FVector& CameFrom, const float Kept)
 {
 	float Scale = 1.0f;
 	if (MakeItsModel(Base, Scale).IsNone())
 	{
 		return false;
 	}
+	CataclysmPlayerFigure::KeptAs(*DrawnWeapon, Kept);
 	// LYING FLAT, ITS MESH'S FORWARD AXIS THE WAY IT FLEW. How it lies is a judgement of the building session, made
 	// without seeing the mesh; the owner is asked to look.
 	FVector Along = GetActorLocation() - CameFrom;

@@ -58,6 +58,9 @@ namespace CataclysmWarGroundFile
 	const FCataclysmGroundLookRow WarRows[] = {
 		// EARTHQUAKE'S MIDDLE, and the three fissures of its enchantment.
 		{TEXT("War_Warhammer_Heavy"), Plates, 34.0f, 0, 0.0f, 0.0f, Grinds, false, {}, Crowded, Trench, true, 0.42f},
+		// UNDER THE CURSED ABOMINATION WHERE IT FALLS (`FCataclysmAbominationLooks::FallOn`): the same broken floor, opened 3.8 m wide, with slabs
+		// that lean 5 to 18 degrees, so that the longest (1.6 m) ends under 50 cm and nothing stands above the knee of who fights in it.
+		{TEXT("Abomination_Falls"), Plates, 34.0f, 0, 0.0f, 0.0f, Grinds, false, {}, Crowded, Trench, true, 0.42f, 0.35f},
 		// WORLDBREAKER'S FISSURE, which grinds for ten seconds.
 		{TEXT("War_Warhammer_Ultimate"), Trench, 60.0f, 0, 0.0f, 0.0f, Grinds, false, {}, AlongTheFissure, nullptr, true, 0.36f},
 		// SHOCKWAVE LEAP: a star of ruts, and the trench it ploughs with its enchantment.

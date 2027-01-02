@@ -186,6 +186,10 @@ void ACataclysmModelLook::Draw()
 		{
 			Its->SetVectorParameterValue(Colour.Key, Colour.Value);
 		}
+		for (const TPair<FName, float>& Number : Numbers)
+		{
+			Its->SetScalarParameterValue(Number.Key, Number.Value);
+		}
 	}
 	for (const FToDraw& One : ToDraw)
 	{
@@ -360,6 +364,27 @@ void ACataclysmModelLook::SetLength(float Cm)
 	}
 }
 
+void ACataclysmModelLook::SeeThrough(float Share)
+{
+	using namespace CataclysmModelLookFile;
+	// WHAT BREAKS INTO DOTS counts them itself.
+	if (bEnding)
+	{
+		return;
+	}
+	for (FToDraw& One : ToDraw)
+	{
+		One.Told[SeeThroughAt] = Share;
+	}
+	for (UInstancedStaticMeshComponent* Part : Parts)
+	{
+		for (int32 Index = 0; Index < Part->GetInstanceCount(); ++Index)
+		{
+			Part->SetCustomDataValue(Index, SeeThroughAt, Share, /*bMarkRenderStateDirty=*/false);
+		}
+	}
+}
+
 void ACataclysmModelLook::GrowTo(float TimesAsLarge, float OverSeconds)
 {
 	// WHAT IS GOING goes as large as it is.
@@ -489,6 +514,19 @@ void ACataclysmModelLook::Paint(FName Parameter, const FLinearColor& Colour)
 	for (UMaterialInstanceDynamic* Its : Paints)
 	{
 		Its->SetVectorParameterValue(Parameter, Colour);
+	}
+}
+
+void ACataclysmModelLook::Paint(FName Parameter, float Number)
+{
+	if (IsWaiting())
+	{
+		Numbers.Emplace(Parameter, Number);
+		return;
+	}
+	for (UMaterialInstanceDynamic* Its : Paints)
+	{
+		Its->SetScalarParameterValue(Parameter, Number);
 	}
 }
 

@@ -86,15 +86,17 @@ CATACLYSM_VOID_LOOKS_TEST(FCataclysmVoidLooksRowsTest, "Cataclysm.VoidLooks.Ever
 		TestTrue(*(What + TEXT(": it says at least one form")), !Said.IsEmpty());
 		const bool bLasts = Row.Moment == EMoment::While || Row.Moment == EMoment::Wound || Row.Moment == EMoment::Cursed
 			|| Row.Moment == EMoment::Pinned || Row.Moment == EMoment::Mad || Row.Moment == EMoment::HoldsAPlace || Row.Moment == EMoment::Under
-			|| Row.Moment == EMoment::Flight || Row.Moment == EMoment::LeftBehind;
+			|| Row.Moment == EMoment::Flight || Row.Moment == EMoment::LeftBehind || Row.Moment == EMoment::InTheAir || Row.Moment == EMoment::Hangs;
 		for (const FCataclysmVoidFormAsk& Ask : Said)
 		{
-			TestTrue(*(What + TEXT(": a form whose files it names")), Ask.Form == Row.Form || Ask.Form == Row.AndForm);
+			TestTrue(*(What + TEXT(": a form whose files it names")), Ask.Form == Row.Form || Ask.Form == Row.AndForm || Ask.Form == Row.AlsoForm);
 			TestTrue(*(What + TEXT(": it has a size")), Ask.SizeCm > 0.0f);
 			TestFalse(*(What + TEXT(": its place is a number")), Ask.At.ContainsNaN() || Ask.Toward.ContainsNaN());
 			TestTrue(*(What + TEXT(": ONLY WHAT LASTS IS WITHOUT A TIME")), Ask.Seconds > 0.0f || (bLasts && Row.AgainEverySeconds <= 0.0f));
 			// AN ARM THAT STANDS HIGHER THAN THE WAIST, and what is large in the air, is gone in 0.6 seconds.
-			const bool bTall = (Ask.Form == ECataclysmVoidForm::Arm && Ask.LengthCm > 160.0f) || Ask.Form == ECataclysmVoidForm::Tear
+			// A SLIT UNDER TEN CENTIMETRES that stays as long as it cuts (Erasure's) is neither.
+			const bool bSlit = Row.Moment == EMoment::HoldsAPlace && Ask.SizeCm < 10.0f;
+			const bool bTall = (Ask.Form == ECataclysmVoidForm::Arm && Ask.LengthCm > 160.0f) || (Ask.Form == ECataclysmVoidForm::Tear && !bSlit)
 				|| (Ask.Form == ECataclysmVoidForm::Mouth && Ask.SizeCm > 60.0f);
 			TestTrue(*(What + TEXT(": what is tall is gone in 0.6 seconds")), !bTall || Ask.LateSeconds + Ask.Seconds <= 0.601f);
 		}

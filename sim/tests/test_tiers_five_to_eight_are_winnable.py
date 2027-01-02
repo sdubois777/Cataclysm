@@ -7,8 +7,8 @@ coordinating session ruled the parts the same day:
    tiers 4 to 8 (`TuningConfig.last_stand_floor_cap`). Tiers 2 and 3 have had a
    limit too since the same day's "Wins fall every tier", pinned in
    `test_wins_fall_at_every_tier.py`; tier 1 has none.
-2. `Infinite Depths`' per-Cataclysm floors deepen no Cataclysm-type dungeon: not
-   the earned boss dungeon and not the Last Stand, which is that dungeon moved.
+2. `Infinite Depths`' per-Cataclysm floors deepen no Cataclysm-type dungeon. GONE
+   SINCE 2027-01-01, with every other passive that added or took floors.
 3. Each active Cataclysm sends quest dungeons at its tier-1 rate
    (`Simulation.quest_chance`).
 4. A new play style, `chase_quests`, goes after the quest dungeons that open the
@@ -23,8 +23,7 @@ from dataclasses import replace
 import pytest
 
 from cataclysm_sim import policies
-from cataclysm_sim.config import (TREE_EXPLORER_AS_DESIGNED, TREE_NONE, CityTier,
-                                  DungeonType, TuningConfig)
+from cataclysm_sim.config import TREE_NONE, CityTier, DungeonType, TuningConfig
 from cataclysm_sim.engine import Simulation
 from cataclysm_sim.patterns import DEFAULT as PATTERN_DEFAULT, PATTERNS
 
@@ -83,7 +82,7 @@ def test_a_last_stand_deeper_than_its_limit_is_cut_to_it():
     assert stand.contributions == 44, (
         f"a tier 6 Last Stand over 60 dungeons holds {stand.contributions} "
         "contributions; the limit at tier 6 is 44")
-    assert stand.run_days == sim._walk_days(sim.arena_count(), stand.subtype), (
+    assert stand.run_days == sim._walk_days(sim.arena_count(), stand.subtype, stand.did), (
         "the walk was not worked out from the arena count")
 
 
@@ -95,37 +94,6 @@ def test_control_a_tier_one_last_stand_is_not_limited():
     _, stand = stand_over(1, standing=60)
     assert stand.floors > 250
     assert stand.contributions == 25 + 5 * 60
-
-
-# -- Infinite Depths and the boss dungeon ------------------------------------------
-
-def floors_of(dtype: DungeonType, tree) -> int:
-    sim = simulation(4, tree)
-    city = (sim.empire.cities[sim.empire.pillar_id] if dtype is DungeonType.CATACLYSM
-            else outpost(sim))
-    return sim._make_dungeon(dtype, city).floors
-
-
-def test_infinite_depths_does_not_deepen_a_cataclysm_dungeon():
-    """At tier 4 the Explorer's `Infinite Depths` is worth 80 floors. A
-    Cataclysm-type dungeon made with it is as deep as one made without it."""
-    without = replace(TREE_EXPLORER_AS_DESIGNED, floor_delta_per_type=0.0)
-    assert (floors_of(DungeonType.CATACLYSM, TREE_EXPLORER_AS_DESIGNED)
-            == floors_of(DungeonType.CATACLYSM, without)), (
-        "Infinite Depths deepened a Cataclysm-type dungeon. The project owner, "
-        "2026-10-30: 'Not to the boss dungeon'.")
-
-
-def test_control_infinite_depths_still_deepens_an_ordinary_dungeon():
-    """**BOTH TREES HAVE NO FLAT FLOORS**, so the difference is Infinite Depths
-    alone. Since 2026-12-06 the preset's flat floors are -25 (Charted Shortcuts
-    and Collapsed Passages), which hold an ordinary dungeon at its 1-floor
-    minimum without Infinite Depths, and the difference read 62 rather than 80
-    for that reason rather than because Infinite Depths changed."""
-    with_it = replace(TREE_EXPLORER_AS_DESIGNED, floor_delta=0.0)
-    without = replace(with_it, floor_delta_per_type=0.0)
-    assert (floors_of(DungeonType.BASIC, with_it)
-            - floors_of(DungeonType.BASIC, without)) == 80
 
 
 # -- quest dungeons per active Cataclysm ---------------------------------------------

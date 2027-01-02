@@ -788,14 +788,17 @@ bool FCataclysmKillDropRatesTest::RunTest(const FString& Parameters)
 	// it was halved to the gear figure (issue #850). Quoting both columns rather
 	// than expressing one as a multiple of the other is what makes such a change
 	// visible here instead of passing silently.
+	//
+	// EVERY RUNG BUT THE CATACLYSM BOSS PAYS A THIRD MORE since 2027-01-01, when the dungeons became short and a
+	// campaign's floors fewer: 0.08 gear became 0.1067.
 	struct FExpected { const TCHAR* Key; float Gear; float Materials; float Find; };
 	const FExpected Rows[] = {
-		{ TEXT("Common"),         0.08f,  0.04f,   0.0f },
-		{ TEXT("Elite"),          0.25f,  0.125f, 50.0f },
-		{ TEXT("Legendary"),      0.5f,   0.25f, 100.0f },
-		{ TEXT("Herald"),         1.0f,   0.5f,  150.0f },
-		{ TEXT("Boss"),           2.5f,   1.25f, 300.0f },
-		{ TEXT("Cataclysm_Boss"), 6.0f,   3.0f,  500.0f },
+		{ TEXT("Common"),         0.106667f, 0.053333f,   0.0f },
+		{ TEXT("Elite"),          0.333333f, 0.166667f,  50.0f },
+		{ TEXT("Legendary"),      0.666667f, 0.333333f, 100.0f },
+		{ TEXT("Herald"),         1.333333f, 0.666667f, 150.0f },
+		{ TEXT("Boss"),           3.333333f, 1.666667f, 300.0f },
+		{ TEXT("Cataclysm_Boss"), 6.0f,      3.0f,      500.0f },
 	};
 
 	for (const FExpected& Row : Rows)
@@ -818,9 +821,9 @@ bool FCataclysmKillDropRatesTest::RunTest(const FString& Parameters)
 	// it unchanged. An increase applied to a baseline of zero would be worth
 	// nothing, which is why the baseline is 100.
 	TestEqual(TEXT("400 percent loot quantity quadruples a Boss's gear"),
-		FDrop::ExpectedGearDrops(Drops, TEXT("Boss"), 400.0f), 10.0f);
+		FDrop::ExpectedGearDrops(Drops, TEXT("Boss"), 400.0f), 4.0f * 3.333333f, 1.0e-4f);
 	TestEqual(TEXT("and its materials"),
-		FDrop::ExpectedMaterialDrops(Drops, TEXT("Boss"), 400.0f), 5.0f);
+		FDrop::ExpectedMaterialDrops(Drops, TEXT("Boss"), 400.0f), 4.0f * 1.666667f, 1.0e-4f);
 
 	// AN UNKNOWN RARITY DROPS NOTHING rather than crashing. "Rare" is the one
 	// that would be typed by mistake: the design document's older enemy list
@@ -2062,8 +2065,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGearDropsHalvedTest,
  * rarity alike, so a tier 1 floor of 258 creatures drops about 61 gear pieces rather than 123. The Gem Drops column
  * does not move (tier 8 keeps its gem rate, ruled the same day), nor do the gold piles or the materials. Read from
  * `game/Data/EnemyDrops.csv` against each rung's figure before the change, and then counted: 40,000 Common kills' gear
- * average 0.08, within a tenth (about six standard deviations of that mean), where they averaged 0.16. Prints
- * "GEAR HALVED".
+ * average what the table says, within a tenth (about six standard deviations of that mean). Prints "GEAR HALVED".
+ *
+ * ON TOP OF THAT, SINCE 2027-01-01, a third more of everything for every rung but the Cataclysm Boss, because the
+ * dungeons became short; the figures of 2026-11-24 stand here times that third.
  */
 bool FCataclysmGearDropsHalvedTest::RunTest(const FString& Parameters)
 {
@@ -2077,14 +2082,15 @@ bool FCataclysmGearDropsHalvedTest::RunTest(const FString& Parameters)
 
 	// EACH RUNG BEFORE ISSUE #2853: its gear, its gold piles and its materials; and its gems at tier 8 NOW, which
 	// #2853 kept as they were and issue #3047 raised to the gear column times 0.0140 (ruled 2026-12-02).
-	struct FBefore { const TCHAR* Key; float Gear; float Gems; float Gold; float Materials; };
+	struct FBefore { const TCHAR* Key; float Gear; float Gems; float Gold; float Materials; float Pay; };
+	constexpr float AThirdMore = 4.0f / 3.0f;
 	const FBefore Rows[] = {
-		{ TEXT("Common"),          0.16f, 0.00112f,   0.16f, 0.04f },
-		{ TEXT("Elite"),           0.5f,  0.0035f,    0.5f,  0.125f },
-		{ TEXT("Legendary"),       1.0f,  0.007f,     1.0f,  0.25f },
-		{ TEXT("Herald"),          2.0f,  0.014f,     2.0f,  0.5f },
-		{ TEXT("Boss"),            5.0f,  0.035f,     5.0f,  1.25f },
-		{ TEXT("Cataclysm_Boss"), 12.0f,  0.084f,    12.0f,  3.0f },
+		{ TEXT("Common"),          0.16f, 0.00112f,   0.16f, 0.04f, AThirdMore },
+		{ TEXT("Elite"),           0.5f,  0.0035f,    0.5f,  0.125f, AThirdMore },
+		{ TEXT("Legendary"),       1.0f,  0.007f,     1.0f,  0.25f, AThirdMore },
+		{ TEXT("Herald"),          2.0f,  0.014f,     2.0f,  0.5f, AThirdMore },
+		{ TEXT("Boss"),            5.0f,  0.035f,     5.0f,  1.25f, AThirdMore },
+		{ TEXT("Cataclysm_Boss"), 12.0f,  0.084f,    12.0f,  3.0f, 1.0f },
 	};
 	TArray<FString> Said;
 	for (const FBefore& Row : Rows)
@@ -2092,14 +2098,15 @@ bool FCataclysmGearDropsHalvedTest::RunTest(const FString& Parameters)
 		const FName Key(Row.Key);
 		const float Gear = FDrop::ExpectedGearDrops(Drops, Key, FDrop::BaselineLootQuantity);
 		Said.Add(FString::Printf(TEXT("%s %.2f (was %.2f)"), Row.Key, Gear, Row.Gear));
-		TestEqual(*FString::Printf(TEXT("**a %s drops half the gear it did: %.3f**"), Row.Key, Row.Gear * 0.5f),
-			Gear, Row.Gear * 0.5f, 1.0e-6f);
-		TestEqual(*FString::Printf(TEXT("and its gems at tier 8 are the gear column times 0.0140: %.6f"), Row.Gems),
-			FDrop::ExpectedGemDrops(Drops, Key, FDrop::BaselineLootQuantity, 8), Row.Gems, 1.0e-7f);
-		TestEqual(*FString::Printf(TEXT("and the same gold piles: %.2f"), Row.Gold),
-			FDrop::ExpectedGoldDrops(Drops, Key), Row.Gold, 1.0e-6f);
-		TestEqual(*FString::Printf(TEXT("and the same materials: %.3f"), Row.Materials),
-			FDrop::ExpectedMaterialDrops(Drops, Key, FDrop::BaselineLootQuantity), Row.Materials, 1.0e-6f);
+		TestEqual(*FString::Printf(TEXT("**a %s drops half the gear it did, times the pay of short dungeons: %.3f**"), Row.Key,
+								   Row.Gear * 0.5f * Row.Pay),
+			Gear, Row.Gear * 0.5f * Row.Pay, 1.0e-6f);
+		TestEqual(*FString::Printf(TEXT("and its gems at tier 8 are the gear column times 0.0140: %.6f"), Row.Gems * Row.Pay),
+			FDrop::ExpectedGemDrops(Drops, Key, FDrop::BaselineLootQuantity, 8), Row.Gems * Row.Pay, 1.0e-6f);
+		TestEqual(*FString::Printf(TEXT("and the same gold piles times that pay: %.2f"), Row.Gold * Row.Pay),
+			FDrop::ExpectedGoldDrops(Drops, Key), Row.Gold * Row.Pay, 1.0e-6f);
+		TestEqual(*FString::Printf(TEXT("and the same materials times that pay: %.3f"), Row.Materials * Row.Pay),
+			FDrop::ExpectedMaterialDrops(Drops, Key, FDrop::BaselineLootQuantity), Row.Materials * Row.Pay, 1.0e-6f);
 	}
 
 	// COUNTED, as a kill counts its gear: a Poisson draw on the rung's expected figure.
@@ -2114,8 +2121,8 @@ bool FCataclysmGearDropsHalvedTest::RunTest(const FString& Parameters)
 	const float Mean = static_cast<float>(Total) / Kills;
 	AddInfo(FString::Printf(TEXT("GEAR HALVED: %s; %d Common kills dropped %d gear, %.4f a kill"),
 							*FString::Join(Said, TEXT(", ")), Kills, Total, Mean));
-	TestTrue(*FString::Printf(TEXT("**%d Common kills average 0.08 gear a kill, within a tenth (%.4f)**"), Kills, Mean),
-		FMath::Abs(Mean - 0.08f) < 0.008f);
+	TestTrue(*FString::Printf(TEXT("**%d Common kills average 0.1067 gear a kill, within a tenth (%.4f)**"), Kills, Mean),
+		FMath::Abs(Mean - 0.08f * AThirdMore) < 0.0107f);
 	return true;
 }
 

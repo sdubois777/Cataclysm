@@ -23,6 +23,13 @@ def test_no_made_effect_is_older_than_its_settings():
     assert set(SETTINGS.recorded()) <= set(SETTINGS.settings()), "a mark of an effect that no script makes"
 
 
+def test_the_effects_of_enemies_are_read_too_and_no_two_effects_share_a_name():
+    """The marks of 31 effects of Death's last boss and War's Commander belonged to no script until 2027-01-01, because those of enemies were not read."""
+    assert {"NS_Abomination_Fall", "NS_Commander_Line", "NS_Mortar_Fire", "NS_Trebuchet_Strike"} <= set(SETTINGS.settings())
+    names = [file.stem for folder in SETTINGS.FILES for file in folder.glob("*.uasset")]
+    assert len(names) == len(set(names)) > 300
+
+
 def test_no_effect_keeps_a_word_that_was_to_be_filled_in():
     """`torn` leaves UPWARD for `rising` to fill in. One effect was made without it on 2026-12-24: the engine could not compile it, and drew nothing at all."""
     left = [(name, emitter) for name, emitters in SETTINGS.settings().items() for emitter, spec in emitters.items() if "UPWARD" in str(spec)]
@@ -32,13 +39,13 @@ def test_no_effect_keeps_a_word_that_was_to_be_filled_in():
 def test_a_changed_number_makes_a_made_effect_older(tmp_path):
     made, old, new = tmp_path / "made.json", {"Dust": {"burst": 3}}, {"Dust": {"burst": 4}}
     (tmp_path / "NS_One.uasset").touch()
-    assert SETTINGS.judged({"NS_One": old, "NS_Not_Made": old}, tmp_path, made) == ([], ["NS_One"])
+    assert SETTINGS.judged({"NS_One": old, "NS_Not_Made": old}, (tmp_path,), made) == ([], ["NS_One"])
     assert not SETTINGS.is_older("NS_One", new, made), "nobody knows what it was made from"
     made.write_text('{"NS_One": null}', encoding="utf-8")
-    assert SETTINGS.judged({"NS_One": new}, tmp_path, made) == ([], ["NS_One"]) and not SETTINGS.is_older("NS_One", new, made), "made before the marks began"
+    assert SETTINGS.judged({"NS_One": new}, (tmp_path,), made) == ([], ["NS_One"]) and not SETTINGS.is_older("NS_One", new, made), "made before the marks began"
     SETTINGS.record({"NS_One": SETTINGS.mark(old)}, made)
-    assert SETTINGS.judged({"NS_One": old}, tmp_path, made) == ([], []) and not SETTINGS.is_older("NS_One", old, made)
-    assert SETTINGS.judged({"NS_One": new}, tmp_path, made) == (["NS_One"], []) and SETTINGS.is_older("NS_One", new, made)
+    assert SETTINGS.judged({"NS_One": old}, (tmp_path,), made) == ([], []) and not SETTINGS.is_older("NS_One", old, made)
+    assert SETTINGS.judged({"NS_One": new}, (tmp_path,), made) == (["NS_One"], []) and SETTINGS.is_older("NS_One", new, made)
     assert SETTINGS.mark({"A": {}, "B": {}}) != SETTINGS.mark({"B": {}, "A": {}}), "an effect is built in the order of its emitters"
 
 

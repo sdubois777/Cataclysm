@@ -196,6 +196,7 @@ USkeletalMeshComponent* FCataclysmDeathBones::DancesAlone(const ACharacter& User
 		const FName Grip = Held->GetAttachSocketName();
 		UStaticMeshComponent* Copy = NewObject<UStaticMeshComponent>(&Shown);
 		Copy->SetStaticMesh(Held->GetStaticMesh());
+		CataclysmPlayerFigure::KeptLike(*Copy, *Held);
 		Copy->SetupAttachment(Look, Users->GetSocketBoneName(Grip));
 		Copy->SetRelativeTransform(Held->GetRelativeTransform() * Users->GetSocketTransform(Grip, RTS_ParentBoneSpace));
 		Copy->SetCollisionEnabled(ECollisionEnabled::NoCollision);

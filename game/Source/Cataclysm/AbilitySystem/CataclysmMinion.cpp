@@ -945,7 +945,7 @@ TArray<AActor*> ACataclysmMinion::HostilesWithin(float Reach) const
 	Within.RemoveAll([&Here, Furthest](const AActor* Each)
 	{
 		return !IsValid(Each) || FVector::Dist2D(Here, Each->GetActorLocation())
-			> Furthest + FCataclysmPlacedThingRoom::SolidRadiusOf(Each);
+			> Furthest + FCataclysmPlacedThingRoom::SolidRadiusToward(Each, Here);
 	});
 	return Within;
 }
@@ -1322,7 +1322,7 @@ AActor* ACataclysmMinion::SkillCopyTargetFor(const FCataclysmWeaponSkill& Skill)
 	}
 	AActor* const Chosen = SkillCopyTarget();
 	return Chosen && FVector::Dist2D(GetActorLocation(), Chosen->GetActorLocation())
-			<= SkillReachCm + ReachAllowanceCm + FCataclysmPlacedThingRoom::SolidRadiusOf(Chosen)
+			<= SkillReachCm + ReachAllowanceCm + FCataclysmPlacedThingRoom::SolidRadiusToward(Chosen, GetActorLocation())
 		? Chosen
 		: EnemyToCastAt(SkillReachCm, /*bOnlyInSight=*/false);
 }
@@ -1351,7 +1351,7 @@ AActor* ACataclysmMinion::SkillCopyTarget() const
 	// AND ONLY WHILE IT STANDS WITHIN THIS GADGET'S REACH, BY THE BRAIN'S OWN MEASURE: a choice beyond it is one the
 	// gadget does not fire at either, because a gadget does not walk. See `HostilesWithinReach`.
 	return FVector::Dist2D(GetActorLocation(), Chosen->GetActorLocation())
-			<= ReachCm + ReachAllowanceCm + FCataclysmPlacedThingRoom::SolidRadiusOf(Chosen)
+			<= ReachCm + ReachAllowanceCm + FCataclysmPlacedThingRoom::SolidRadiusToward(Chosen, GetActorLocation())
 		? Chosen
 		: nullptr;
 }
@@ -2142,7 +2142,7 @@ bool ACataclysmMinion::SkillGadgetReaches(const FCataclysmWeaponSkill& Held, con
 {
 	return IsValid(Enemy)
 		&& FVector::Dist2D(GetActorLocation(), Enemy->GetActorLocation())
-			<= SkillGadgetReachCm(Held) + ReachAllowanceCm + FCataclysmPlacedThingRoom::SolidRadiusOf(Enemy);
+			<= SkillGadgetReachCm(Held) + ReachAllowanceCm + FCataclysmPlacedThingRoom::SolidRadiusToward(Enemy, GetActorLocation());
 }
 
 bool ACataclysmMinion::SkillGadgetMayCast(const FCataclysmWeaponSkill& Held)
@@ -6857,7 +6857,7 @@ bool ACataclysmMinion::CanFireAShotAt(const AActor* Enemy) const
 			&& !WaitsForAFire(Skill);
 	}
 	if (FVector::Dist2D(GetActorLocation(), Enemy->GetActorLocation())
-		<= ReachCm + ReachAllowanceCm + FCataclysmPlacedThingRoom::SolidRadiusOf(Enemy))
+		<= ReachCm + ReachAllowanceCm + FCataclysmPlacedThingRoom::SolidRadiusToward(Enemy, GetActorLocation()))
 	{
 		return true;
 	}

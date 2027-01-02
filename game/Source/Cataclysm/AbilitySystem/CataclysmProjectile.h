@@ -191,6 +191,9 @@ public:
 	 */
 	FName ThrownBase;
 
+	/** And how well kept it is drawn (`UCataclysmWeaponMeshes::WornKept`), set with `ThrownBase`; 0.6 is as it was made. 2027-01-01. */
+	float ThrownKept = 0.6f;
+
 	/**
 	 * DRAW THE BODY AS `Mesh`, turned by `Turn`, its LONGEST SIDE `DrawnRadiusCm` from its middle each way, and its
 	 * bounds centred on the shot; and pitch it along its flight each step when `bPointsAlong` (falling projectiles,
@@ -456,6 +459,17 @@ public:
 
 	/** Whether it hangs where it stopped now. */
 	bool IsHanging() const { return HangSecondsLeft > 0.0f; }
+
+	/**
+	 * WHAT IS SEEN OF IT WHILE IT HANGS, in place of what flew, and begun by this as it begins to. ASKS NOTHING OF THE SKILL, which may be gone by then. Set by
+	 * `UCataclysmProjectileSkill` just after `Fire`, for a skill that has a look for it. It is over with the shot, however that ends.
+	 */
+	TFunction<TArray<TWeakObjectPtr<UObject>>(const ACataclysmProjectile& Hanging)> ShowsItHanging;
+	TArray<TWeakObjectPtr<UObject>> HangLooks;
+
+	/** IT SINKS TO KNEE HEIGHT AS IT HANGS, in what is seen and not in the rules: so high over the floor is the middle of it, and there its burst is drawn. */
+	static constexpr float HangsSeenOverTheFloorCm = 55.0f;
+	bool bWasSeenHanging = false;
 
 	/** Whether the use that fired it ended as it left the hand, so its finish says nothing of the use running then. */
 	bool bItsUseIsOver = false;

@@ -161,8 +161,9 @@ def test_a_cataclysm_boss_that_does_not_win_the_run_takes_the_guaranteed_items_a
     earlier = death.index("if(!bWinsTheRun){")
     assert death.index(pays) < death.index("bCataclysmHoardDropped=true;") < earlier
     branch = death[earlier:death.index("return;}", earlier)]
-    assert ("SpawnTheBossesGuaranteedDropsFor(GetWorld(),Floors,true,Boss->GetActorLocation(),BossStream);" in branch), (
-        branch)
+    # TIMES WHAT THE HIGH ROLLER AND THE COLLECTOR'S DECREE MAKE OF THEM, 2027-01-01: once with neither.
+    assert ("SpawnTheBossesGuaranteedDropsFor(GetWorld(),Floors,true,Boss->GetActorLocation(),BossStream,false,0,"
+            "BossPayOf(*Boss).Times*BossPayOf(*Boss).ItemsTimes);" in branch), branch
     assert "constint32Floors=ChooseTotalFloors();" in branch, "the floors walked, as the ruling's figure (a) says"
     assert death.index("return;}", earlier) < death.index("SpawnTheHoardFor("), "the winner alone takes the hoard"
 

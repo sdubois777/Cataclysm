@@ -233,6 +233,8 @@ JUMPS = frozenset({
     "ACataclysmMinion::StepOutOfBodiesAfterACharge",
     "ACataclysmPlayerCharacter::Revive",
     "ACataclysmTerrain::SetBesideTheWall",
+    # A siege weapon is put on the floor in the frame it is made.
+    "ACataclysmSiegeWeaponCharacter::Raise",
     "ACataclysmVillageGround::Open",
     "ACataclysmVoidNexusCharacter::RaiseTheVoidlings",
     # A Kingsfall nobody wound up: he is on the stone at once. His leap itself is in STEPS.
@@ -281,10 +283,10 @@ STEPS = (
     ("AbilitySystem/CataclysmMovement.cpp", "bool UCataclysmMovement::MoveWithoutSticking("),
     ("AbilitySystem/CataclysmProjectile.cpp", "void ACataclysmProjectile::CarryBy("),
     ("AbilitySystem/CataclysmSkillEffects.cpp", "bool UCataclysmSkillEffects::MoveSteadily("),
+    ("Character/CataclysmAbominationBody.cpp", "bool ACataclysmAbominationBodyCharacter::StepTheRun("),
     ("Character/CataclysmEnemyCharacter.cpp", "void ACataclysmEnemyCharacter::StepTheClimb("),
     ("Character/CataclysmEventHorizon.cpp", "bool ACataclysmEventHorizon::Step("),
     ("Character/CataclysmGraveGatekeeperCharacter.cpp", "void ACataclysmGraveGatekeeperCharacter::StepTheHarvest("),
-    ("Character/CataclysmGraveGatekeeperCharacter.cpp", "void ACataclysmGraveGatekeeperCharacter::StepTheReaping("),
     ("Character/CataclysmPsykerCharacter.cpp", "void ACataclysmPsykerCharacter::StepTheJump("),
     ("Character/CataclysmWarlordCharacter.cpp", "void ACataclysmWarlordCharacter::PlaceOnTheLeap("),
     ("Character/CataclysmWarlordCharacter.cpp", "void ACataclysmWarlordCharacter::StepTheKingsfall("),

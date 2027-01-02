@@ -16,6 +16,7 @@
 #include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmMinionThreat.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Character/CataclysmSiegeWeaponCharacter.h"
 #include "Dungeon/CataclysmFloorHazardSource.h"
 #include "Player/CataclysmPlayerController.h"
 #include "Player/CataclysmPlayerState.h"
@@ -176,6 +177,59 @@ bool FCataclysmMinionRetaliationOneHitTest::RunTest(const FString&)
 	Strike(AtThePlayer, Rig.Player);
 	Chooses(*this, TEXT("**after one blow on the player, the Imp takes the monster that struck the player**"), Rig.Brain,
 			AtThePlayer);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionRetaliationFarWeaponTest,
+	"Cataclysm.MinionRetaliation.ASiegeWeaponFarFromThePlayerIsNoTargetAndOneNearHimIs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A trebuchet of War's siege strikes the player ten times. With its edge half a metre past the leash's resume distance the Imp, 6 m out toward
+ * it, goes after nobody, neither while the blows are fresh nor when only the threat is left, and takes a monster that strikes the player in the
+ * meantime. With its edge half a metre within that distance the Imp takes it both ways.
+ */
+bool FCataclysmMinionRetaliationFarWeaponTest::RunTest(const FString&)
+{
+	using namespace CataclysmMinionRetaliationTest;
+
+	for (const bool bNear : {false, true})
+	{
+		const FString Name = bNear ? TEXT("near: ") : TEXT("far: ");
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		const FRig Rig = MakeRig(*this, World, FVector(6.0f * M, 0.0f, 0.0f));
+		ACataclysmSiegeWeaponCharacter* Weapon = ACataclysmSiegeWeaponCharacter::Raise(World, ECataclysmSiegeWeapon::Trebuchet, FVector(14.0f * M, 0.0f, -90.0f));
+		if (!Rig.IsComplete() || !TestNotNull(*(Name + TEXT("set-up: a weapon")), Weapon))
+		{
+			return false;
+		}
+		Weapon->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		Weapon->SetHealth(100000.0f);
+		FVector Where = Weapon->GetActorLocation();
+		Where.X = ACataclysmEnemyController::LeashResumeCm() + Weapon->EdgeTowardCm(Rig.Player->GetActorLocation()) + (bNear ? -50.0f : 50.0f);
+		Weapon->SetActorLocation(Where);
+		TestTrue(*(Name + TEXT("set-up: within the leash's break distance, by which alone it would be a target")),
+				 FVector::Dist(Where, Rig.Player->GetActorLocation()) < ACataclysmEnemyController::LeashBreakCm());
+
+		const AActor* const Expected = bNear ? Weapon : nullptr;
+		Strike(Weapon, Rig.Player, 10);
+		Chooses(*this, *(Name + TEXT("**while its blows are fresh**")), Rig.Brain, Expected);
+		Pass(World, UCataclysmMinionThreat::RetaliationSeconds + 0.1);
+		TestTrue(*(Name + TEXT("set-up: its threat is left")), Rig.Threat->ThreatOf(Rig.Player, Weapon).AgainstPlayer > 0.0f);
+		Chooses(*this, *(Name + TEXT("**and when only its threat is left**")), Rig.Brain, Expected);
+		if (!bNear)
+		{
+			ACataclysmEnemyCharacter* Monster = SpawnMonsterAt(World, FVector(-4.0f * M, 0.0f, 0.0f));
+			if (TestNotNull(*(Name + TEXT("set-up: a monster")), Monster))
+			{
+				Strike(Weapon, Rig.Player);
+				Strike(Monster, Rig.Player);
+				Strike(Weapon, Rig.Player);
+				Chooses(*this, *(Name + TEXT("**the one that strikes the player from nearby is taken**")), Rig.Brain, Monster);
+			}
+		}
+	}
 	return true;
 }
 

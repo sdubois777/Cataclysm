@@ -189,7 +189,7 @@ class TestHowDeepItIs:
         clear(sim, DungeonType.BASIC)
 
         assert boss.floors == before_floors + 2
-        assert boss.run_days == sim._walk_days(sim.arena_count(), boss.subtype)
+        assert boss.run_days == sim._walk_days(sim.arena_count(), boss.subtype, boss.did)
         assert boss.run_days == before_walk
         assert sim.cataclysm_floors_earned == 2
         assert len(sim.contributions) == before_contributions + 2

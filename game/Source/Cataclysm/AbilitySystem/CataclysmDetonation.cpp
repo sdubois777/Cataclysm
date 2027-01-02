@@ -277,7 +277,7 @@ bool UCataclysmDetonation::DetonateOnContact(ACataclysmMinion* Minion, const AAc
 		return false;
 	}
 	const float Apart = FVector::Dist2D(Minion->GetActorLocation(), Target->GetActorLocation())
-		- UCataclysmTargeting::BodyRadiusOf(Minion) - UCataclysmTargeting::BodyRadiusOf(Target);
+		- UCataclysmTargeting::BodyRadiusOf(Minion) - UCataclysmTargeting::BodyRadiusToward(Target, Minion->GetActorLocation());
 	if (Apart > ContactAllowanceCm)
 	{
 		return false;

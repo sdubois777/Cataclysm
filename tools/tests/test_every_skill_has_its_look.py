@@ -18,7 +18,7 @@ TABLES = {"effect": "CataclysmSkillVisuals*.cpp", "movement": "CataclysmSkillMov
 #: How many waited when the lists began, 2026-12-22: 229 skills, and the 43 basic attacks that joined them that evening, when the
 #: owner's rule was read to cover those too. ONLY EVER LOWER THESE, in the change that
 #: shortens the list.
-AT_MOST = {"effect": 77, "movement": 77}
+AT_MOST = {"effect": 56, "movement": 56}
 
 
 def rows_of(name):
@@ -38,7 +38,7 @@ def with_one(kind):
     text = "".join(path.read_text(encoding="utf-8") for path in sorted(SOURCE.glob(TABLES[kind])))
     # A SKILL WHOSE LOOK IS A KIND OF ITS OWN (`FCataclysmOtherLook`) and has no row in a table: its file names it.
     others = "".join(path.read_text(encoding="utf-8") for path in sorted(SOURCE.glob("Cataclysm*Look.cpp"))) if kind == "effect" else ""
-    its_own = set(re.findall(r'::SkillRow = TEXT\("(\w+)"\)', others))
+    its_own = set(re.findall(r'::\w*Row = TEXT\("(\w+)"\)', others))
     # WHAT ANY TRAP OR GADGET SHOWS stands under `<type>_Device`, and any widened strike's sweep under `<type>_AnyStrike`. Neither is a skill.
     return its_own | {name for name in re.findall(r'\{TEXT\("(\w+)"\), E(?:Moment|Part)::', text) if name != "Device" and not name.endswith(("_Device", "_AnyStrike"))}
 

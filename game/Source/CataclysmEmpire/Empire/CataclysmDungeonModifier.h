@@ -156,6 +156,12 @@ public:
 														   int32 DifficultyTier);
 
 	/**
+	 * The pool the siege draws from, War's Quest dungeon: `Pool` without THOSE IN THE DARK, whose chasms would take the player
+	 * past an army or a weapon, as a Hollow's, and without MORALE BREAK, by which soldiers flee: only the dead open an army's stairs. Its place leaves out the rest (`LeftOutOf`). The model's `SIEGE_NEVER_DRAWS`.
+	 */
+	static TArray<FCataclysmDungeonModifier> SiegePoolFor(const TArray<FCataclysmDungeonModifier>& Pool);
+
+	/**
 	 * THE ONE LIST OF THE ROWS THAT DO NOTHING ON A PLACE'S FLOORS, so none of them is drawn there: a player would be shown
 	 * a rule that does not exist and be paid for it. The coordinating session, 2026-12-23. `CARVED` LEAVES OUT NONE: a
 	 * dungeon that draws one of these is made of Halls (one of arenas is not, below),
@@ -195,6 +201,13 @@ public:
 
 	/** The five rows that do nothing on a floor that is not Halls, unless the place gives them a form of its own. */
 	static const TArray<FName>& RowsThatNeedHalls();
+
+	/**
+	 * The rows that find no place on the Siege Commander's field, the last floor of War's Quest dungeon, and so are not on that
+	 * floor: nothing may stand in its strips, and its three free columns lie nearer to the entrance than any rule puts its
+	 * things. The dungeon's other floors keep them. The coordinating session, 2027-01-01.
+	 */
+	static const TArray<FName>& RowsTheCommandersFieldNeverHas();
 
 	/** `Pool` without the rows of `LeftOut`, the others in their order. */
 	static TArray<FCataclysmDungeonModifier> PoolWithout(const TArray<FCataclysmDungeonModifier>& Pool,
@@ -355,10 +368,13 @@ public:
 	static constexpr int32 AscendantMostEdicts = 4;
 
 	/**
-	 * How much stronger an Edict is for each floor below the first: a tenth.
-	 * The owner's, 2026-10-19, and "From floor 1", 2026-10-20.
+	 * How much stronger an Edict is for each floor below the first: a quarter
+	 * since 2027-01-01, when dungeons became short, so that a dungeon's last floor
+	 * is about as strong as before (x1.5 to 2.0, 2.25 to 3.25 and 3.5 to 4.5 in the
+	 * three rings). A tenth until then: the owner's, 2026-10-19, and "From floor
+	 * 1", 2026-10-20.
 	 */
-	static constexpr float EdictStrongerPerFloor = 0.10f;
+	static constexpr float EdictStrongerPerFloor = 0.25f;
 
 	/**
 	 * What an Edict's numbers are multiplied by on the Ascendant's last floor
@@ -461,10 +477,10 @@ public:
 
 	/**
 	 * What an Edict's numbers are multiplied by on this floor of an Ascendant:
-	 * `(1 + 0.10 x (N - 1))`, and half as much again on its last floor while
+	 * `(1 + 0.25 x (N - 1))`, and half as much again on its last floor while
 	 * its Heavenly Core stands.
 	 *
-	 * Floor 1 is 1, floor 2 1.1, floor 6 1.5, floor 70 7.9. A floor below 1 is
+	 * Floor 1 is 1, floor 2 1.25, floor 6 2.25, floor 15 4.5. A floor below 1 is
 	 * read as floor 1. ONLY AN ASCENDANT ASKS; an Edict anywhere else, and the
 	 * Edict an Ascendant leaves on its city, is at its base strength. What each
 	 * Edict scales, and the cap that stops one becoming permanent, is the

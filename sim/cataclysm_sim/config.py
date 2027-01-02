@@ -157,30 +157,12 @@ class EmpireTree:
     name: str = "None"
 
     # --- dungeon run time -------------------------------------------------
-    run_days_flat: float = 0.0      # flat days removed, at every tier alike
-    run_days_mult: float = 1.0      # multiplicative scalar
-
-    #: Days removed PER ACTIVE CATACLYSM TYPE, on top of `run_days_flat`, and
-    #: the most the per-type part may reach. `Sovereign's Haste` is the node:
-    #: "-1 day from dungeon run time per point for each active Cataclysm type in
-    #: your empire. (Max of -30 floors)" -- the cap says floors and means days,
-    #: which is the design document's wording and not this model's.
-    #:
-    #: A CAP OF 0 MEANS NO CAP, so a tree that has no such node leaves both at
-    #: zero and behaves exactly as it did before issue #1397.
-    run_days_flat_per_type: float = 0.0
-    run_days_flat_per_type_cap: float = 0.0
-
-    # Floors added/removed. This model charges one day a floor, so this lever
-    # changes run time AND reward together: it cannot buy speed without paying
-    # loot. `run_days_flat` above is the lever that can, and
-    # TREE_EXPLORER_VIA_FLOORS exists to contrast the two. In the game a city
-    # upgrade shortens the walk without touching the floor count at all.
-    floor_delta: float = 0.0
-
-    #: Floors added PER ACTIVE CATACLYSM TYPE. `Infinite Depths` is the node,
-    #: "+2 floors per active Cataclysm type per point" across 10 points.
-    floor_delta_per_type: float = 0.0
+    #: THE SHARE OF A DUNGEON'S RUN TIME THE TREE TAKES OFF, its nodes added up
+    #: and never more than `TuningConfig.run_time_removed_most`: the owner's
+    #: order of 2027-01-01, "keep the runtime ones up to however many get you to
+    #: the 50% cap". Nothing adds or takes floors since that day, and no node
+    #: takes whole days off. The game's `UCataclysmEmpireRun::EffectiveWalkDaysFor`.
+    run_time_removed: float = 0.0
 
     # --- city survivability ----------------------------------------------
     city_damage_mult: float = 1.0   # product of every damage-reduction node
@@ -224,37 +206,11 @@ class EmpireTree:
     # What the tree is worth AT A GIVEN NUMBER OF ACTIVE CATACLYSM TYPES
     # ---------------------------------------------------------------------
     #
-    # **READ THE TREE THROUGH THESE AND NOT OFF THE FIELDS.** Three nodes in
-    # `docs/Empire_Development_Tree_Final.json` pay per active Cataclysm type,
-    # so three of the fields above are only half of an answer: the other half
-    # depends on the difficulty tier the campaign is played at, which
-    # `TuningConfig.active_cataclysm_count` decides.
-    #
-    # A CALLER THAT READS `floor_delta` DIRECTLY GETS THE TIER-INDEPENDENT PART
-    # AND NO WARNING, which is the same shape of defect issue #1386 repaired --
-    # a number that looks complete and is not.
-    # `tools/tests/test_the_tree_is_read_per_tier.py` fails if a production file
-    # reads one of the three outside this class.
-    #
-    # THE OWNER RULED THIS RATHER THAN EITHER CONSTANT-LEVEL OPTION, on
-    # 2026-09-06, verbatim: "Make the presets hold per-tier values". Folding all
-    # three in at one active type and labelling every preset a tier 1 figure was
-    # offered and rejected, as was excluding all three. Issue #1397.
-
-    def days_removed(self, active_types: int) -> float:
-        """Flat days this tree takes off a dungeon's walk at this tier.
-
-        THE CAP APPLIES TO THE PER-TYPE PART ALONE and not to the total, because
-        it is one node's cap and not a rule about the tree.
-        """
-        per_type = self.run_days_flat_per_type * max(0, active_types)
-        if self.run_days_flat_per_type_cap:
-            per_type = min(per_type, self.run_days_flat_per_type_cap)
-        return self.run_days_flat + per_type
-
-    def floors_added(self, active_types: int) -> float:
-        """Floors this tree adds to a dungeon at this tier. May be negative."""
-        return self.floor_delta + self.floor_delta_per_type * max(0, active_types)
+    # **READ CITY DAMAGE THROUGH `damage_taken` AND NOT OFF THE FIELD.**
+    # `Unyielding Defense` pays per active Cataclysm type, so the field is only
+    # half of the answer. The owner ruled it on 2026-09-06, verbatim: "Make the
+    # presets hold per-tier values". Issue #1397. Two accessors stood beside it
+    # for walk days and for floors until 2027-01-01, when no node gave either.
 
     def damage_taken(self, active_types: int) -> float:
         """The share of a dungeon's damage a city actually takes at this tier.
@@ -274,9 +230,7 @@ class EmpireTree:
         without saying so; that is what issue #1397 is about.
         """
         return (f"{self.name} @{active_types} active: "
-                f"run -{self.days_removed(active_types):g}d "
-                f"x{self.run_days_mult:.2f}, "
-                f"floors {self.floors_added(active_types):+g}, "
+                f"run -{100 * self.run_time_removed:g}%, "
                 f"city dmg x{self.damage_taken(active_types):.3f}, "
                 f"city hp x{self.city_health_mult:.2f}, "
                 f"resolve +{self.resolve_bonus_days:g}d, "
@@ -285,6 +239,13 @@ class EmpireTree:
 
 @dataclass
 class TuningConfig:
+    #: THE MOST RUN TIME THE TREE CAN TAKE OFF A DUNGEON: half. The owner's
+    #: limit of 2026-12-17, read since 2027-01-01 as the cap of one sum. A walk
+    #: is whole days whatever it takes (`Simulation.run_days_for`): fifteen
+    #: floors at half are 8 days and five are 3, and what a smaller share leaves
+    #: over of a day is rolled once for each dungeon.
+    run_time_removed_most: float = 0.5
+
     # =====================================================================
     # THE FIVE UNKNOWNS
     # =====================================================================
@@ -299,17 +260,16 @@ class TuningConfig:
     #
     # IT IS NOT AN INVARIANT OF THE GAME. In the game, city upgrades and the
     # empire tree lower the days a dungeon takes to walk WHILE ITS FLOOR COUNT
-    # STAYS WHERE IT IS, so an invested player runs a fifty floor dungeon in
-    # 25 days and it is still fifty floors deep and still worth that.
+    # STAYS WHERE IT IS, so an invested player runs a fourteen floor dungeon
+    # in 7 days and it is still fourteen floors deep and still worth that.
     # Depth and reward are the same axis; depth and time are not, once a player
     # has invested. docs/DECISIONS.md carries the 2026-09-05 correction, and an
     # earlier version of this comment stated the stronger rule as law.
     #
-    # SO A FLOOR-COUNT NODE AND A WALK-TIME NODE ARE DIFFERENT UPGRADES. Here
-    # they cannot be told apart because only one of them exists; in the game the
-    # first gives up depth, reward and resolve time to buy speed and the second
-    # gives up nothing.
+    # SINCE 2027-01-01 THE FLOOR COUNT IS WHAT THE DUNGEON ROLLED AND NOTHING
+    # MOVES IT; only the days move, by `EmpireTree.run_time_removed`.
     days_per_floor: float = 1.0
+    #: The shortest walk of any dungeon; a one-arena boss with the full tree.
     run_days_min: int = 1
     run_days_max: int = 400
 
@@ -349,14 +309,21 @@ class TuningConfig:
     # delegation of numbers, an opening wave of 12, then 8 every 90 days, with
     # every ordinary row's damage times 0.7 (`DUNGEON_SPECS` below).
     # `docs/DECISIONS.md`, 2026-10-16, has the measurement.
+    #
+    # 24 A WAVE AND AN OPENING WAVE OF 24, SINCE 2027-01-01, with dungeons of at
+    # most 5, 10 and 15 floors by ring. The owner, verbatim: "then we'd spawn
+    # more dungeons per surge to counter that" and "It would let us apply more
+    # pressure on the empire map so players would have to actually choose
+    # between crafting/quests/saving a city." Each hits its city for 0.7 of
+    # what it did. `docs/DECISIONS.md`, 2027-01-01, has the measurement.
     surge_interval_days: float = 90.0
-    surge_dungeon_count: int = 8
+    surge_dungeon_count: int = 24
 
     #: THE FIRST WAVE OF A RUN, the one the design's "A Surge is triggered at
     #: run start" fires. Since 2026-10-16 it has its own size; until then it
     #: was `surge_dungeon_count`. The ceiling `surge_count_max` and the
     #: lethality mode's multiplier apply to it as to any wave.
-    surge_opening_count: int = 12
+    surge_opening_count: int = 24
 
     # Heretic spawns 25% more dungeons per surge. Set by the lethality mode.
     surge_dungeon_multiplier: float = 1.0
@@ -374,8 +341,15 @@ class TuningConfig:
     surge_interval_min: float = 25.0
 
     # SWELLING / BOTH: each surge adds this many dungeons, capped.
-    surge_count_growth: float = 0.5
-    surge_count_max: int = 14
+    surge_count_growth: float = 1.5
+    surge_count_max: int = 42
+
+    #: AT MOST THIS MANY NEW DUNGEONS IN ONE SURGE, whatever brought it: after
+    #: the growth, the empty board's extra, the lethality mode and the number of
+    #: Cataclysms. So that the map stays readable. What is cut off is gone;
+    #: nothing hits harder for it. Ruled by the coordinating session,
+    #: 2027-01-01. The game's `UCataclysmSurgeScheduler::MostNewDungeonsInOneSurge`.
+    surge_new_dungeons_most: int = 30
 
     # Wave volume across multiple Cataclysms. Each one brings its own pattern's
     # count_mult, and the totals are SUMMED (not averaged -- averaging meant a
@@ -404,7 +378,9 @@ class TuningConfig:
     #: apply as to any wave, so Heretic makes it 5 (judgements of the same day,
     #: measured only under STATIC surges at Standard). `CataclysmSurge.h`,
     #: `DungeonsOnCityFall`, holds the game's figure.
-    city_fall_surge_count: int = 4
+    #:
+    #: 12 SINCE 2027-01-01, half a scheduled wave as before.
+    city_fall_surge_count: int = 12
     # Does a fall-triggered surge also advance the escalation counter? If it
     # does, losing a city permanently speeds the game up -- a death spiral.
     city_fall_advances_escalation: bool = True
@@ -492,7 +468,9 @@ class TuningConfig:
     #: the coordinating session's judgement of the same day, "apply both after
     #: the +4, as for any wave". False keeps `surge_count()`.
     empty_board_surge_larger: bool = True
-    empty_board_surge_extra: int = 4
+    #: 12 SINCE 2027-01-01, half a scheduled wave as before; the limit of
+    #: `surge_new_dungeons_most` then makes that wave 30.
+    empty_board_surge_extra: int = 12
     #: Whether `surge_interval_min` brakes an empty-board surge. True was the
     #: rule of 2026-09-07; the ruling of 2026-11-23 removed it.
     empty_board_surge_braked: bool = False
@@ -921,8 +899,9 @@ class TuningConfig:
     # IT WAS 10 UNTIL 2026-09-06 AND THE OWNER CUT IT ON ISSUE #1349, verbatim
     # "Halve the rate and cut the growth". At 10 an unattended Siege emptied a
     # city in 14 / 23 / 34 / 47 days by size against a median walk of
-    # 6 / 9 / 4 (the walk today, re-measured on 2026-12-30 with a Quest dungeon
-    # in every surge; it was 6 / 15 / 4 from 2026-12-04, after issue #3037
+    # 4 / 8 / 13 (the walk today, re-measured on 2027-01-01 with the short
+    # dungeons of that day; it was 6 / 9 / 4 from 2026-12-30 with a Quest dungeon
+    # in every surge and 6 / 15 / 4 from 2026-12-04, after issue #3037
     # made campaigns end at the boss fight, so that few surges reach a
     # Sanctuary and its median is Demonic's four-floor Rifts; `siege_urgency`
     # in `policies.py` has the measurement; it was 6 / 19 / 32 on 2026-11-26
@@ -986,9 +965,9 @@ class TuningConfig:
     #
     # WHY IT GROWS WITH THE TIER. The project owner, 2026-10-29, on issue #1425,
     # in three answers: "Check gear first", "Weaken tier content", "Relief grows
-    # by tier". The Explorer tree as designed adds 20 floors a dungeon for each
-    # active Cataclysm, and the active count is the tier, so its dungeons are
-    # deeper at every tier; the relief a fully invested Explorer needs to have
+    # by tier". The Explorer tree as designed then added 20 floors a dungeon for each
+    # active Cataclysm, and the active count is the tier, so its dungeons were
+    # deeper at every tier (until 2027-01-01: no node adds a floor now); the relief a fully invested Explorer needs to have
     # one safe opening dungeon at the start of a tier rose by about 0.13 tier
     # widths a tier. The numbers are the coordinating session's, set above the
     # largest need measured at each tier. `docs/DECISIONS.md`, 2026-10-29.
@@ -1020,9 +999,13 @@ class TuningConfig:
 
     # Power gained from equipping what drops, as a fraction of tier width per
     # floor. Deliberately NOT enough on its own to stay ahead of the treadmill.
-    power_gain_per_floor_frac: float = 0.00032
+    #
+    # TIMES 4/3 SINCE 2027-01-01, because a floor pays a third more (experience,
+    # the chance of a drop and gold). Measured at tiers 1, 2, 4 and 8: it moves no
+    # win rate by more than 0.3 points.
+    power_gain_per_floor_frac: float = 0.00032 * 4 / 3
     # Crafting materials banked per floor cleared.
-    material_per_floor: float = 1.0
+    material_per_floor: float = 4 / 3
 
     # The forge. Far better power-per-day than looting, but it defends nothing
     # and it burns materials that only dungeon time can supply.
@@ -1135,43 +1118,6 @@ class TuningConfig:
     # accepted recommendation says "an ordinary dungeon's size" and False
     # is the reading taken: a labelled judgement, 2026-10-13.
     quest_hit_scales_with_depth: bool = False
-
-    # Is a dungeon's hit sized by its natural floors, or by all its floors?
-    #
-    # BY ITS NATURAL FLOORS, SINCE 2026-10-13. The owner accepted the
-    # coordinating session's recommendation that day, in that session's
-    # words: a dungeon's hit is sized by its NATURAL floors, not the floors
-    # the Explorer tree adds. Natural floors are the depth rolled from the
-    # dungeon's row times its Cataclysm pattern's multiplier. The floors
-    # the tree adds (`EmpireTree.floors_added`) are left out of the hit and
-    # of nothing else: the walk, the timer, the power and the reward still
-    # read the total.
-    #
-    # A TREE THAT REMOVES FLOORS NO LONGER SHRINKS THE HIT, by the same
-    # sentence. That is a second change of behaviour the ruling's words
-    # imply and did not spell out. It touches `Exclusionary Mapping` and
-    # the presets with a negative `floor_delta`.
-    #
-    # False IS THE MODEL AS IT WAS: the hit is scaled by `floors`, tree
-    # floors included. With no tree the two give the same campaign, bit for
-    # bit. EVERY FIGURE RECORDED BEFORE 2026-10-13 FOR A TREE THAT MOVES
-    # FLOORS WAS MEASURED WITH False.
-    hit_scales_with_natural_floors: bool = True
-
-    # NEVER BELOW HALF THE FLOORS A DUNGEON STARTED WITH. The owner, 2026-12-30,
-    # of a character with a full tree walking tier 1 in 22 floors against 86:
-    # "limiting how many floors you can reduce dungeons to". A dungeon's floors
-    # after everything the tree takes off are at least this share of its
-    # starting depth, rounded up (`fewest_floors`), and never less than one.
-    # THE GAME: `UCataclysmSurgeScheduler::FewestFloorsFor`, where the city's
-    # upgrades and the tree's floors are held to it together. The model has no
-    # city upgrade that moves floors, so here it holds the tree alone. Until
-    # that day the minimum was one floor: the owner, 2026-12-17, "So you can
-    # lower it down to 1 floor and it would still take 25 days to run."
-    #
-    # NOT THE CATACLYSM BOSS DUNGEON, which stays as it was, and a Cow Level
-    # was never lowered at all. 0.0 IS THE MODEL AS IT WAS: one floor.
-    fewest_floors_share: float = 0.5
 
     #: The chance a Quest dungeon with somewhere adjacent to go actually goes.
     #:
@@ -1379,51 +1325,57 @@ class TuningConfig:
     # TIMES 0.7 SINCE 2026-10-16, with the bigger waves above: 70 and 175 on an
     # Outpost, 189 and 700 on a Bulwark, 448 and 1,680 on a Sanctuary, 840 and
     # 3,150 on the Pillar. A Quest dungeon's hit reads these rows too.
+    #
+    # TIMES 0.7 AGAIN SINCE 2027-01-01, with three times the dungeons a surge:
+    # 49 and 122.5 on an Outpost, 132.3 and 490 on a Bulwark, 313.6 and 1,176 on
+    # a Sanctuary, 588 and 2,205 on the Pillar.
     DUNGEON_SPECS: dict[tuple[DungeonType, CityTier], DungeonSpec] = field(
         default_factory=lambda: {
-            # AN OUTPOST'S ORDINARY DUNGEON IS 5 TO 10 FLOORS SINCE ISSUE
-            # #2749 (B9), ruled by the coordinating session on 2026-11-19; it
-            # was 8 to 15. The owner found first-surge dungeons of 14 and 15
-            # floors excessive on the weakest cities and asked for the
-            # non-Quest ones to be lowered. `analyse_outpost_depth.py` is the
-            # measurement the range was chosen from. The game's `SpecFor` holds
-            # the same pair.
+            # AT MOST 5, 10 AND 15 FLOORS BY RING, SINCE 2027-01-01. The owner,
+            # verbatim: "dungeons on the layer closest to the center can get up
+            # to 15 floors, the next layer up to 10, and the next up to 5."
+            # They were 5 to 10, 15 to 25, 25 to 40 and 40 to 60. No ordinary
+            # dungeon stands on the Pillar. NOTHING ADDS OR TAKES A FLOOR after
+            # the roll. A Horde's two waves are one of these floors. The game's
+            # `SpecFor` holds the same pairs.
             (DungeonType.BASIC, CityTier.OUTPOST):
-                DungeonSpec((5, 10),   70.0, 175.0),
+                DungeonSpec((3, 5),    49.0, 122.5),
             (DungeonType.BASIC, CityTier.BULWARK):
-                DungeonSpec((15, 25),  189.0, 700.0),
+                DungeonSpec((6, 10),   132.3, 490.0),
             (DungeonType.BASIC, CityTier.SANCTUARY):
-                DungeonSpec((25, 40),  448.0, 1_680.0),
+                DungeonSpec((11, 15),  313.6, 1_176.0),
             (DungeonType.BASIC, CityTier.PILLAR):
-                DungeonSpec((40, 60),  840.0, 3_150.0),
+                DungeonSpec((15, 20),  588.0, 2_205.0),
 
             # A Quest dungeon's OWN rows carry no damage, and the game's
-            # `SpecFor` holds the same zeros. Until 2026-10-13 this said
-            # "Quest dungeons never resolve (GDD VIII) -- they refresh and
-            # may move. Bites are zero; the timer is a relocation clock."
-            # Since that date its timer running out hits its host with the
-            # ORDINARY row of the host's tier, above, and these rows are not
-            # read for it. `quest_timer_hits_city`. Since 2026-10-16 its timer
-            # is rolled from its own depth as an ordinary dungeon's is; these
-            # rows' deeper floor ranges are why a Quest dungeon waits longer.
+            # `SpecFor` holds the same zeros. Since 2026-10-13 its timer running
+            # out hits its host with the ORDINARY row of the host's tier, above
+            # (`quest_timer_hits_city`), and since 2026-10-16 its timer is rolled
+            # from its own depth as an ordinary dungeon's is.
+            #
+            # THESE ARE DEATH'S HORDES: 20 to 24, 22 to 28, 26 to 30 and 30
+            # waves, two waves to a floor, since 2027-01-01. A Rift, a Hollow and
+            # War's Siege have a fixed depth of their own (`rift_floors`,
+            # `hollow_floors`, `siege_floors`).
             (DungeonType.QUEST, CityTier.OUTPOST):
-                DungeonSpec((20, 30),  0.0, 0.0),
+                DungeonSpec((10, 12),  0.0, 0.0),
             (DungeonType.QUEST, CityTier.BULWARK):
-                DungeonSpec((30, 45),  0.0, 0.0),
+                DungeonSpec((11, 14),  0.0, 0.0),
             (DungeonType.QUEST, CityTier.SANCTUARY):
-                DungeonSpec((30, 50),  0.0, 0.0),
+                DungeonSpec((13, 15),  0.0, 0.0),
             (DungeonType.QUEST, CityTier.PILLAR):
-                DungeonSpec((50, 70),  0.0, 0.0),
+                DungeonSpec((15, 15),  0.0, 0.0),
 
-            # Fallen City floor minimums come straight from the GDD: 20/40/60.
+            # AS DEEP AS WHAT THE CITY ABSORBED, WITHIN THESE: `Simulation._fall`.
+            # 20/40/60 and no most until 2027-01-01.
             (DungeonType.FALLEN_CITY, CityTier.OUTPOST):
-                DungeonSpec((20, 35),  0.0, 0.0),
+                DungeonSpec((8, 10),   0.0, 0.0),
             (DungeonType.FALLEN_CITY, CityTier.BULWARK):
-                DungeonSpec((40, 60),  0.0, 0.0),
+                DungeonSpec((12, 15),  0.0, 0.0),
             (DungeonType.FALLEN_CITY, CityTier.SANCTUARY):
-                DungeonSpec((60, 85),  0.0, 0.0),
+                DungeonSpec((16, 20),  0.0, 0.0),
             (DungeonType.FALLEN_CITY, CityTier.PILLAR):
-                DungeonSpec((80, 120), 0.0, 0.0),
+                DungeonSpec((16, 20),  0.0, 0.0),
 
             (DungeonType.CATACLYSM, CityTier.PILLAR):
                 DungeonSpec((100, 150), 0.0, 0.0),
@@ -1530,7 +1482,7 @@ class TuningConfig:
     # THE VOID ADDS STACKS AND DOES NO DAMAGE, since 2026-10-18. The owner,
     # 2026-10-16, verbatim: "All void dungeons when they resolve add 1-3 void stacks to a city instead of doing damage to the city or population and at 10 stacks the city is erased. So, maybe Hollow works, but we shouldn't just flat out erase a city if they player can't get to it in time."
     # Ruled by the coordinating session the same day: an ordinary Void dungeon
-    # adds 1, 2 or 3 by the third of its row's depth its natural floors fall in;
+    # adds 1, 2 or 3 by the third of its row's depth its floors fall in;
     # a Void Siege's daily bite stays damage; a city that falls with fewer than
     # ten is not erased and can be retaken, and retaking it clears them.
     # False is the model as it was: a Void dungeon did ordinary damage and
@@ -1556,7 +1508,7 @@ class TuningConfig:
     void_stacks_a_hollows_clear_removes: int = 3
 
     # THE HOLLOW, THE VOID'S QUEST DUNGEON. The owner, 2026-12-23, "Your picks
-    # work": `hollow_floors` floors, whatever the tree adds, as a Rift's; its
+    # work": `hollow_floors` floors, as a Rift's; its
     # timer and its reward are those floors'. Its hit adds void stacks instead of
     # damage: 1 the first time its timer runs out, 2 the second,
     # `hollow_most_stacks_a_hit` from the third (`Simulation.hollow_hit_stacks`),
@@ -1572,25 +1524,26 @@ class TuningConfig:
     # score to the dungeon's modifier score, which is how the model makes a
     # dungeon more dangerous (a judgement standing in for the Edicts; the
     # Sacrificial's doubled modifiers are the precedent). Its Core on the last
-    # floor, its Edicts growing 10% stronger a floor deeper, and the Edict it
+    # floor, its Edicts growing 25% stronger a floor deeper, and the Edict it
     # leaves on its city after a hit are not modelled. 0 turns it off.
     ascendant_extra_modifiers_cap: int = 4
 
     hollow_floors: int = 4
+
+    # THE SIEGE, WAR'S QUEST DUNGEON: exactly `siege_floors` floors whatever the
+    # tree and the city would add or take, as a Hollow's, with the timer and the
+    # hit of those floors. The owner, 2026-12-22: "War just needs... a purpose.
+    # Like break the siege kinda thing and without being a ton of floors."; on
+    # 2026-12-23, "Yes, all six", to the page with eight. It keeps the Siege
+    # sub-type and its daily bite. NOT MODELLED: the army of its first three
+    # floors, the four weapons on each of the next four, its commander.
+    siege_floors: int = 8
     hollow_most_stacks_a_hit: int = 3
     hollow_hit_cannot_erase_below: int = 8
 
     tree: EmpireTree = field(default_factory=EmpireTree)
 
     # ---------------------------------------------------------------------
-
-    def fewest_floors(self, starting_depth: int) -> int:
-        """The fewest floors a dungeon of this starting depth can be made with.
-
-        Half of it, rounded up, and never less than one: 5 keep 3, 10 keep 5,
-        51 keep 26. `fewest_floors_share` has the ruling.
-        """
-        return max(1, math.ceil(starting_depth * self.fewest_floors_share - 1e-9))
 
     def spec(self, dtype: DungeonType, tier: CityTier) -> DungeonSpec:
         return self.DUNGEON_SPECS[(dtype, tier)]
@@ -1743,287 +1696,28 @@ class TuningConfig:
 TREE_NONE = EmpireTree(name="No tree")
 
 # The Explorer branch of `docs/Empire_Development_Tree_Final.json` at full
-# investment: every one of its 316 points spent. Issue #1386.
+# investment. WHAT OF IT THIS MODEL CARRIES IS ITS RUN TIME, a share of the
+# dungeon's floors, added up (the owner's order of 2027-01-01):
 #
-# HOW MUCH IT SPEEDS A DUNGEON UP. Every node in the Explorer branch that
-# shortens every dungeon's walk with no condition on it. **ALL THREE ARE A
-# PERCENTAGE OF THE DUNGEON'S RUN TIME AND NOT A NUMBER OF DAYS**, combined
-# multiplicatively:
+#   Pacing             10 points   1% a point     10%
+#   Rapid Descent      10 points   2% a point     20%
+#   Fleet Footed        1 point    10%            10%
+#                                                 ---
+#                                                 40%, 21 points
 #
-#   Pacing             10 points   -1% per point     0.99^10
-#   Rapid Descent      10 points   -2.5% per point   0.975^10
-#   Fleet Footed        1 point    -12%              0.88
-#                                                    --------
-#                              0.99^10 x 0.975^10 x 0.88 = x0.6178, 21 points
+# The Delver, a Tier 1 capstone option in no branch, is the other 10%, and the
+# four together are exactly the limit, `TuningConfig.run_time_removed_most`.
 #
-# **THE OWNER'S EDIT OF THE TREE, 2026-12-17, MOVED THIS FROM x0.5304.** Pacing
-# went from -2.5% a point to "-1% Dungeon Run time per point (Min run time capped
-# at half of the dungeons floors)", and every reduction is held to half the
-# dungeon's base depth in the game (`FCataclysmDungeon::MinimumWalkDays`).
-# Sovereign's Haste and Exclusionary Mapping became character experience nodes,
-# which the game builds (slice 5 of that edit) and this simulation does not
-# model, having no character experience, so this preset carries neither: no flat
-# days per type, and 10 fewer floors removed. Tactical Entry
-# became a floor rule -- a dungeon of 50 floors or more is made with half of them,
-# before every other floor modifier -- and is still not modelled here, for the
-# reason given below. `docs/DECISIONS.md`, 2026-12-17, has the entry.
-#
-# **OVERCLOCK (20 POINTS) AND TEMPORAL MASTERY (25 POINTS) WERE TWO MORE UNTIL
-# 2026-12-06**, at 0.975^65 x 0.88 = x0.1697 over 66 points. The owner asked,
-# "I think we need a few more floor reduction nodes in the explorer passive tree. Maybe replace a couple of
-# the run time nodes." They became
-# Charted Shortcuts and Collapsed Passages, floor nodes, below. `docs/DECISIONS.md`
-# has the entry.
-#
-# **RAPID DESCENT IS THE FIFTH SINCE 2026-12-04.** Until then it took 0.1 days
-# a point off the remaining walk for each floor cleared, which at its 10 points
-# is the whole one-day-a-floor rate, so with it every dungeon walked in one day
-# whatever its depth; this preset left it out as "neither a flat subtraction
-# nor a scalar", so the simulation never had it while the game did. The owner
-# ruled it "-2.5% per point" after a 20-floor dungeon walked in one day, and it
-# joined the four above. `docs/DECISIONS.md`, 2026-12-04, has the entry.
-#
-# **THEY WERE A FLAT -60 DAYS UNTIL 2026-09-06 AND THE OWNER RULED THEM A
-# PERCENTAGE**, verbatim "Change to a percentage", because a flat subtraction
-# removes a fraction of the walk that depends on how deep the dungeon is: under
-# the old numbers the shallowest ordinary dungeon was cut by 98% and the deepest
-# by 67%, so every dungeon a surge could reach collapsed onto the one-day
-# minimum and floor count stopped affecting pace at all. Issue #1383.
-#
-# **THE PER-POINT VALUES ARE NOT THE OWNER'S**; the owner ruled the shape only.
-# They come from `sim/analyse_explorer_rate.py`, which computes the window they
-# have to sit in -- a lower bound where the shallow end of the ordinary range
-# falls back onto the one-day minimum, an upper bound from the ruling that a
-# 50-floor dungeon reaches "a couple of days" with the whole stack -- and
-# measures the campaigns. `docs/DECISIONS.md` carries the entry and the sources.
-#
-# **`run_days_flat` IS 0 AND `run_days_mult` CARRIES IT NOW.**
-# `Simulation.run_days_for` subtracts the flat days first and multiplies second,
-# which is the order Diablo 3's cooldown formula uses, so the two terms are not
-# interchangeable: the flat part was `Sovereign's Haste` alone, and since
-# 2026-12-17, when the game refused that node, there is none.
-#
-# TWO TERMS THIS USED TO COUNT AND SHOULD NOT HAVE. Before issue #1386 it
-# removed 70 flat days rather than 60, and the two extra were:
-#
-#   * **Opportunist**, 5 points, whose own text is "Dungeons in cities with no
-#     other active dungeons cost -1 day to run per point". That is a condition
-#     on the board, and the list it sat in called itself unconditional.
-#   * **The Delver**, -5 days, which is not in the Explorer branch at all. It is
-#     one of three mutually exclusive options at the Tier 1 milestone capstone,
-#     alongside The Aegis of Hope and The Hoarder, so a player who maxes this
-#     branch does not have it unless they also spend that capstone on it.
-#
-# TWO FURTHER NODES CHANGE THE WALK AND ARE NOT FOLDED IN HERE, named so the
-# omission is deliberate rather than missed:
-#
-#   * **Tactical Entry** (Explorer, 1 point) halved run days above 50 floors
-#     until 2026-12-17, and since then halves the floors of a dungeon rolled
-#     with 50 or more, before every floor modifier. Neither shape is one this
-#     preset's two fields can hold: it applies to some dungeons and not others.
-#   * **Imperial Roads** (Architect, 10 points) is Fallen City dungeons only,
-#     and is in a different branch.
-#
-# THE FLOORS IT ADDS, which this preset credited the branch with none of:
-#
-#   Architect of Greed     20 points   +1 floor per point               +20
-#   Deep Boring            10 points   +1 floor per point               +10
-#   Infinite Depths        10 points   +2 per active Cataclysm type     +20
-#   Architectural Insight  10 points   +1 per 10 Architect points        +0
-#   Collapsed Passages     25 points   -1 floor per point               -25
-#                                                                       ---
-#                                                                       +25
-#
-# It was +40 until 2026-12-06, when Charted Shortcuts and Collapsed Passages
-# replaced Overclock and Temporal Mastery, -5 until 2026-12-17, when
-# Exclusionary Mapping's -10 became an experience node, which this simulation
-# does not model, and +5 until 2026-12-30, when Charted Shortcuts (20 points,
-# -1 floor a point) became Hunting Grounds, which raises the rank of a
-# dungeon's Common enemies and takes no floor. THIS SIMULATION DOES NOT MODEL
-# HUNTING GROUNDS: it has no enemy ranks, only a dungeon's power.
-#
-# **`Architectural Insight` IS ZERO BECAUSE THIS IS A PURE EXPLORER BUILD.** It
-# pays +1 floor for every 10 points in the Architect branch, and this preset
-# spends nothing there.
-#
-# **`Exclusionary Mapping` WAS COUNTED UNTIL 2026-12-17**, when the owner's edit
-# made it "+1% character experience gain per point", which the game does not
-# have. What follows is the reasoning for counting it while it removed floors. It was
-# the one node that removes floors until 2026-12-06, when Charted Shortcuts and
-# Collapsed Passages joined it; all three feed `Quality over Quantity`
-# (+2% Magic Find per floor removed from the default depth), and a player with
-# every point in the branch has it. `sim/analyse_explorer_shape.py` measures
-# rows labelled `+50f` instead, which is the same three adding nodes with the
-# three removing nodes left untaken; its printed output says so. **+50 is the
-# added total and -5 is the net** (+40 until 2026-12-06), and the two are
-# different builds rather than two answers to one question. Issue #1386 states +50 in a heading above a table that sums to
-# +40, which is what asked the question.
-#
-# THIS IS THE TIER 1 FIGURE AND THE TIER IS NOT A DETAIL. `Infinite Depths`
-# pays per ACTIVE CATACLYSM TYPE, and `TuningConfig.active_cataclysm_count` ties
-# that to the difficulty tier, so the branch adds +25 floors at tier 1 and +165
-# at tier 8 (+40 and +180 until 2026-12-06, -5 and +135 until 2026-12-17, 5 and 145
-# until 2026-12-30). `EmpireTree` holds a float and `experiments.py` sweeps this preset
-# across every tier, so it understates the branch everywhere above tier 1.
-#
-# **`Sovereign's Haste` IS NOT COUNTED SINCE 2026-12-17**, when the owner's edit
-# made it a character experience node, which this simulation does not model;
-# its per-type day fields
-# are 0. What follows is the history of why this preset has per-type fields.
-# **`Sovereign's Haste` WAS COUNTED, AND IT IS WHY THIS PRESET HAS PER-TYPE
-# FIELDS.** The node (Explorer, 10 points) removes "-1 day from dungeon run time
-# per point for each active Cataclysm type", capped at 30 -- so -10 days at one
-# active type, -20 at two and -30 from three upwards. Issue #1386 left it out
-# while counting `Infinite Depths`, which also pays per active type, and said so
-# rather than hiding it. The project owner ruled on 2026-09-06, verbatim, "Make
-# the presets hold per-tier values", rejecting both of the constant-level
-# options; issue #1397 records what each cost.
-#
-# **SO THIS PRESET REMOVES 0 DAYS AT DIFFICULTY TIER 1 SINCE 2026-12-17.** Until
-# then it removed 10, and all ten were `Sovereign's Haste`'s. Everything the
-# branch does to a walk is the multiplier above. The flat total is 0 at tier 1,
-# 0 at tier 2 and 0 from tier 3 upwards; it was 10, 20 and 30, where that node's
-# own cap stopped it. Read `days_removed` and `floors_added` rather than the
-# fields.
-#
-# A HISTORICAL NOTE, BECAUSE THE NUMBER 70 IS IN SEVERAL PLACES. Between issues
-# #1386 and #1383 this preset removed 70 flat days at tier 1, and it had removed
-# 70 before #1386 as well by a wrong route -- `Opportunist`, which is
-# conditional on the board, plus `The Delver`, a Tier 1 capstone option in no
-# branch at all. Two wrong terms had summed to the figure one missing right one
-# would have given. Any campaign figure quoting 70 flat days is now stale
-# whichever of the two 70s it came from.
+# UNTIL 2027-01-01 THE SHARES MULTIPLIED (0.99^10 x 0.975^10 x 0.88 = x0.6178)
+# and five nodes of the branch added floors and one took them off. Those six do
+# other things now. Two presets that existed only for floors, and the one that
+# was this branch without its floors, went with them. `docs/DECISIONS.md` has
+# the ruling and every earlier figure.
 TREE_EXPLORER_AS_DESIGNED = EmpireTree(
     name="Explorer maxed (as designed)",
-    #: **NO UNCONDITIONAL FLAT DAYS AT ALL SINCE 2026-09-06.** Pacing, Rapid
-    #: Descent and Fleet Footed are the multiplier below. Issue #1383. Temporal
-    #: Mastery and Overclock were in it until 2026-12-06.
-    run_days_flat=0.0,
-    #: Pacing 10 at -1% a point, Rapid Descent 10 at -2.5% a point, and the
-    #: Fleet Footed keystone at -12%. **WRITTEN AS THE PRODUCT RATHER THAN AS
-    #: 0.6178**, so that changing a per-point value here cannot silently
-    #: disagree with what the node descriptions in the design document say. It
-    #: was 0.975^55 x 0.88 until Rapid Descent joined on 2026-12-04, 0.975^65 x
-    #: 0.88 until Overclock and Temporal Mastery became floor nodes on
-    #: 2026-12-06, and 0.975^20 x 0.88 = 0.5304 until Pacing became 1% a point
-    #: on 2026-12-17.
-    run_days_mult=0.99 ** 10 * 0.975 ** 10 * 0.88,
-    #: NOTHING SINCE 2026-12-17: Sovereign's Haste, 10 points at -1 day per
-    #: point per active type to 30, became a character experience node the game
-    #: refuses. It was 10.0 and 30.0, the only conditional day node the model
-    #: carried.
-    run_days_flat_per_type=0.0,
-    run_days_flat_per_type_cap=0.0,
-    #: Architect of Greed +20, Deep Boring +10 and Collapsed Passages -25. It
-    #: was +20 until 2026-12-06, -25 with Exclusionary Mapping's -10 until
-    #: 2026-12-17, and -15 with Charted Shortcuts' -20 until 2026-12-30, when
-    #: that node became Hunting Grounds.
-    floor_delta=5.0,
-    #: Infinite Depths, 10 points at +2 floors per point per active type.
-    floor_delta_per_type=20.0,
-)
-# THE CHEAP HALF OF THE EXPLORER BRANCH: its three unconditional speed nodes and
-# none of its five depth nodes. 21 of the branch's 316 points. Seven until the
-# owner's edit of 2026-12-17 made Exclusionary Mapping an experience node, six
-# until Charted Shortcuts became Hunting Grounds on 2026-12-30.
-#
-#   Pacing             10 points   -1% of dungeon run time per point
-#   Rapid Descent      10 points   -2.5% of dungeon run time per point
-#   Fleet Footed        1 point    -12% of dungeon run time, the keystone
-#                      ---------
-#                      21 points   0.99^10 x 0.975^10 x 0.88 = x0.6178
-#
-# **x0.5304 UNTIL THE OWNER'S EDIT OF 2026-12-17**, when Pacing became 1% a point.
-#
-# **UNTIL 2026-12-06 IT WAS 56 POINTS**: Temporal Mastery 25, Overclock 20,
-# Pacing 10 and Fleet Footed, at 0.975^55 x 0.88 = x0.2186, without Rapid
-# Descent. Temporal Mastery and Overclock became floor nodes that day (the
-# owner's request for more floor reduction), and the coordinating session ruled
-# the preset kept with the branch's remaining speed nodes, Rapid Descent
-# included. Its multiplier is now the whole branch's.
-#
-# **A REAL PLAYER, AND THE ONE THE OWNER'S ORIGINAL COMPLAINT BELONGS TO.** Issue
-# #1386 found that `TREE_EXPLORER_AS_DESIGNED` modelled exactly this sub-build
-# while being named for the whole branch, and #1399 repaired that preset, which
-# now carries the branch's depth nodes as well. What the repair left without a
-# name is the sub-build itself: a player who buys the cheap speed nodes and
-# stops. **Every "Explorer maxed" figure this project quoted before #1399
-# describes this build rather than a fully invested player**, which is why it is
-# kept rather than deleted.
-#
-# **IT REMOVES NO FLAT DAYS AT ALL AND ITS SPEED IS ENTIRELY `run_days_mult`.**
-# The four nodes it is made of were fixed days until 2026-09-07. The project
-# owner ruled them a percentage of run time on 2026-09-06, verbatim "Change to a
-# percentage", and issue #1383 chose the values. The name is kept because the
-# sub-build is still the branch's speed nodes and none of its depth nodes.
-#
-# WHY IT IS DEFINED HERE, FIELD BY FIELD, AND NOT COPIED FROM THE PRESET ABOVE.
-# It lived in `sim/analyse_surge_cadence.py` as
-# `replace(TREE_EXPLORER_AS_DESIGNED, ...)` until issue #1420 moved it here.
-# `dataclasses.replace` carries across every field it is not told to change, so
-# when issue #1397 gave the preset above a per-active-Cataclysm-type half for its
-# days and its floors, the copy silently gained both:
-#
-#   * `Sovereign's Haste`, a fifth day-removal node worth ten more points, so no
-#     longer 56 and no longer "the four";
-#   * `Infinite Depths`, which puts **+20 floors on it at difficulty tier 1 and
-#     +160 at tier 8** -- when having no depth nodes at all is its entire reason
-#     for existing.
-#
-# Nothing failed. It kept running and kept producing figures under a comment that
-# had become false, and a person reading the diff found it. Issue #1416 repaired
-# the copy; issue #1420 removed the copy, which is this block.
-#
-# **+180 WAS THE WHOLE BRANCH'S FLOOR TOTAL AT TIER 8, NOT THAT NODE'S.** It
-# was `Infinite Depths`'s 160 plus the tier-independent +20 the other four depth
-# nodes gave. The comment this replaces stated the node as +180, which is issue
-# #1427. From 2026-12-06 the total was +135: the 160 and the tier-independent
-# -25 of the other six. From 2026-12-17 it was +145, Exclusionary Mapping's -10
-# gone with the owner's edit, and since 2026-12-30 it is +165, Charted Shortcuts'
-# -20 gone when it became Hunting Grounds.
-#
-# **EVERY FIELD IS WRITTEN OUT, INCLUDING THE TEN THAT SIT AT THEIR DATACLASS
-# DEFAULT, AND THAT IS THE POINT RATHER THAN TIDINESS.** A field this build does
-# not buy is stated as not bought, so the whole build is readable in one place
-# and a field added to a NEIGHBOURING preset cannot reach it. The honest limit:
-# a new field added to `EmpireTree` itself would still default here. This is a
-# guard against inheritance from another preset, not against the dataclass
-# growing, and `tools/tests/test_the_cheap_explorer_preset_matches_its_own_description.py`
-# is what checks the build against the design document either way.
-TREE_EXPLORER_DAY_NODES_ONLY = EmpireTree(
-    name="Explorer day nodes only (#1386)",
-    #: NO FLAT DAYS. `Sovereign's Haste` was the only flat-day node left in the
-    #: branch since issue #1383, this build did not buy it, and since
-    #: 2026-12-17 it is an experience node, which this simulation does not model.
-    run_days_flat=0.0,
-    #: Pacing 10 at -1% a point, Rapid Descent 10 at -2.5% a point, and the
-    #: Fleet Footed keystone at -12%: **THE WHOLE BRANCH'S MULTIPLIER** since
-    #: 2026-12-06. It was Temporal Mastery 25, Overclock 20 and Pacing 10 with
-    #: Fleet Footed, 0.975^55 x 0.88, until those two became floor nodes, and
-    #: 0.975^20 x 0.88 until Pacing became 1% a point on 2026-12-17. Written as
-    #: the product rather than as 0.6178 for the same reason as the preset above.
-    run_days_mult=0.99 ** 10 * 0.975 ** 10 * 0.88,
-    #: `Sovereign's Haste` unbought, so there is no per-type day term and no cap
-    #: to apply to one. A cap of 0 means no cap.
-    run_days_flat_per_type=0.0,
-    run_days_flat_per_type_cap=0.0,
-    #: **NONE OF THE BRANCH'S SIX DEPTH NODES.** Architect of Greed, Deep
-    #: Boring, Infinite Depths, Architectural Insight, Charted Shortcuts and
-    #: Collapsed Passages are all unbought (and Exclusionary Mapping, a depth
-    #: node until 2026-12-17, is an experience node this simulation does not
-    #: model), so this
-    #: build's dungeons are exactly the depth
-    #: `DUNGEON_SPECS` gives them, at every tier alike.
-    floor_delta=0.0,
-    floor_delta_per_type=0.0,
-    #: Nothing at all in the Architect branch, which is where every city node
-    #: this model carries lives.
-    city_damage_mult=1.0,
-    city_damage_mult_per_type=1.0,
-    city_health_mult=1.0,
-    #: No timer nodes.
-    resolve_bonus_days=0.0,
-    surge_bonus_days=0.0,
+    #: WRITTEN AS THE SUM rather than as 0.4, so that a per-point value changed
+    #: here cannot silently disagree with the design document's node text.
+    run_time_removed=10 * 0.01 + 10 * 0.02 + 0.10,
 )
 
 # Every multiplicative city damage-reduction node in the Architect branch of
@@ -2132,25 +1826,11 @@ TREE_ARCHITECT_AS_DESIGNED = EmpireTree(
     resolve_bonus_days=10.0,
 )
 
-# Alternative: delete every flat day-reduction node and move that power onto
-# floor count instead. Because one floor is one day, this still speeds runs up
-# -- but it costs reward, so it cannot be a free win.
-TREE_EXPLORER_VIA_FLOORS = EmpireTree(
-    name="Explorer via floors (-25 floors)",
-    floor_delta=-25.0,
-)
-
-# The same branch pushed the other way: buy depth, pay time.
-TREE_EXPLORER_DEEP = EmpireTree(
-    name="Explorer via floors (+30 floors)",
-    floor_delta=+30.0,
-)
-
 # A conservative whole-tree budget: modest multiplicative speed, clamped city
 # damage reduction, small timer padding.
 TREE_PROPOSED_FIX = EmpireTree(
     name="Proposed budget (x0.85 time, x0.55 dmg)",
-    run_days_mult=0.85,
+    run_time_removed=0.15,
     city_damage_mult=0.55,
     resolve_bonus_days=5.0,
     surge_bonus_days=10.0,
@@ -2162,9 +1842,6 @@ TREE_PROPOSED_FIX = EmpireTree(
 TREE_PRESETS = [
     TREE_NONE,
     TREE_EXPLORER_AS_DESIGNED,
-    TREE_EXPLORER_DAY_NODES_ONLY,
-    TREE_EXPLORER_VIA_FLOORS,
-    TREE_EXPLORER_DEEP,
     TREE_ARCHITECT_AS_DESIGNED,
     TREE_PROPOSED_FIX,
 ]

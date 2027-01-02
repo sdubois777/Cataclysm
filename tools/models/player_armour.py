@@ -23,7 +23,7 @@ import player_body
 
 SLOTS = ("HEAD", "CHEST", "SHOULDERS", "HANDS")      # the four slots of the first set; each must look finished when its neighbours are missing
 SOLID, SOFT = "Gear_Solid", "Gear_Soft"              # the two material places a worn mesh may have, by these names in every look
-MATERIALS = {"plate": SOLID, "rim": SOLID, "gilt": SOLID, "rivet": SOLID, "shadow": SOLID, "strap": SOFT, "mail": SOFT, "cloth": SOFT}
+MATERIALS = {"hose": "Gear_Soft", "plate": SOLID, "rim": SOLID, "gilt": SOLID, "rivet": SOLID, "shadow": SOLID, "strap": SOFT, "mail": SOFT, "cloth": SOFT}
 CHEST_BONE = "spine_04"      # the ONE spine bone of breastplate, backplate and collar (the pose test tries spine_03, _04 and _05)
 SKIN = "skin"                # in place of a bone: weights from the skin under the piece, at most four bones a point
 FAULD_BONES = ("spine_03", "spine_02", "spine_01")      # the waist's three lames hang from the cuirass, each on the next bone down: a twist is shared out among them
@@ -85,7 +85,7 @@ def roll(line, out, closed, radius=ROLL, sides=4):
     return _tube(np.stack(ring, 1), closed)
 
 
-BEAD = {False: (0.7, 0.4), True: (0.9, 0.6)}     # a gilded edge forged on the plate, (width, height) cm: plain, and roped
+BEAD = {False: (0.6, 0.34), True: (0.75, 0.46)}     # a gilded edge forged on the plate, (width, height) cm: plain, and roped
 ROPE = (12.0, 0.5)     # the cord picture's length and one turn of its rope, cm
 
 
@@ -113,7 +113,13 @@ def bead(line, out, inner, closed, rope=False):
     uv = np.stack(np.broadcast_arrays((run / ROPE[0])[:, None], np.array((0.0, 0.14, 0.36, 0.5))[None, :]), -1)
     count = len(line)
     faces = [(i * 4 + j, i * 4 + j + 1, (i + 1) * 4 + j + 1, (i + 1) * 4 + j) for i in range(count - 1) for j in range(3)]
-    return rings.reshape(-1, 3).copy(), faces, uv
+    # IT LOOKS THE WAY THE PLATE LOOKS. Half of all edges were wound the other way (the line runs round one plate with the sun and round the next against
+    # it): what asks a face for its own direction, the baked shadow first of all, saw them from inside, and the pauldrons' gold rope became a brown cord
+    corners = rings.reshape(-1, 3).copy()
+    tops = [(i * 4 + 1, i * 4 + 2, (i + 1) * 4 + 2) for i in range(count - 1)]
+    if sum(float(np.cross(corners[b] - corners[a], corners[c] - corners[a]) @ out[a // 4]) for a, b, c in tops) < 0:
+        faces = [tuple(reversed(face)) for face in faces]
+    return corners, faces, uv
 
 
 def _tube(rings, closed):
@@ -293,9 +299,9 @@ TAIL = (64.0, 54.0)                 # its two tail plates at the nape reach this
 VISOR = (76.0, 2.2, 4.0, 0.9)       # a fitted helm's visor: its pivots lie this far round from the front, degrees; it is this tall there; its ridge lies this far before the nose; its point this far over the chin's underside, cm
 PIVOT = 0.85                        # a fitted helm's visor swings on two plain round iron heads of this radius, cm: no rosette, no gold
 #: A FITTED HELM'S ONE GOLD EDGE lies round the sight: the filigree band over it is this high, cm, and with the gilded bead on the visor's
-#: upper edge under the sight 3.6 cm of gold; it reaches this far round from the front to each side, degrees (to the visor's pivots);
+#: upper edge under the sight 2.4 cm of gold; it reaches this far round from the front to each side, degrees (to the visor's pivots);
 #: each of its ends narrows to a point over this length, cm
-HELM_GOLD = (2.9, 80.0, 3.0)
+HELM_GOLD = (1.8, 80.0, 3.0)
 BACK_PICTURE, BACK_LINES = (80.0, 13.0), (1.15, 1.5)     # the picture its three back plates share, cm round and up from a plate's lower edge: an etched double line this far over that edge
 BREATHS = ((6.6, 3.25), (4, 5, 4, 5, 4), 0.95, 0.21)     # the visor's breath holes, on the wearer's right alone: the field's middle in the visor's net (across, down); holes in each row; from hole to hole and a hole's radius, cm
 COLLAR_PICTURE, COLLAR_GOLD = (66.0, 10.0), 1.9          # the standing collar's picture, cm round and down from its upper rim; its ONE gold edge at that rim is this wide with its bead (at most 2.5)
@@ -1088,7 +1094,7 @@ def cuirass(s: Set, m) -> None:
 
 
 def collar(s: Set, m) -> None:
-    """The neck belongs to the chest piece: a standing plate close round the neck, from two centimetres under the chin
+    """The neck belongs to the chest piece: a standing plate close round the neck, from three centimetres under the chin
     (`collar_reach`: where a rim stands clear of the neck there, `player_set_bodies.neck_shape`) down to the neck's base, and two
     plates that follow the slope of neck and shoulders as the mail under them does (`mantle_reach`) and end UNDER the
     breastplate's and the backplate's neck edges: a gorget is worn under the cuirass. ONE GOLD EDGE IN ALL, at the
@@ -1107,7 +1113,7 @@ def collar(s: Set, m) -> None:
             lean = leans[i, j]
             slope[i, j] = pivot + np.array((math.sin(a) * math.sin(lean), -math.cos(a) * math.sin(lean), math.cos(lean))) * far[i, j]
     rings = np.array([broad_waves(ring, COLLAR_ROUND[0], 0.25) for ring in rings])
-    top = np.zeros((turns, 3))                                        # its upper rim: two centimetres under the chin, higher beside and behind the neck
+    top = np.zeros((turns, 3))                                        # its upper rim: three centimetres under the chin, higher beside and behind the neck
     for i, a in enumerate(2 * math.pi * np.arange(turns) / turns):
         z = heights[0] + (heights[-1] - heights[0]) * (COLLAR_SIDE * (1.0 - math.cos(a) ** 2) if math.cos(a) > 0 else COLLAR_SIDE + (1.0 - COLLAR_SIDE) * math.cos(a) ** 2)
         middle = np.array([np.interp(z, heights, axis[:, n]) for n in range(3)])
@@ -1128,6 +1134,11 @@ def collar(s: Set, m) -> None:
     # out through the standing plate over that plate's foot: a ragged line across the throat
     second = np.stack((slope[:, 0] - off[:, 0] * 0.25, slope[:, 1] + off[:, 1] * 0.2, slope[:, 2] + (slope[:, 3] - slope[:, 2]) * 0.4 + off[:, 2] * 0.45), 1)
     third = np.stack((slope[:, 2] - off[:, 2] * 0.15, slope[:, 3], slope[:, 4]), 1)      # each plate's upper edge lies under the plate above
+    # THE ARMING COLLAR: a padded edge of dark wool stands out of the plate and lies against the neck, so that no skin shows between iron and throat
+    edge, every = worked(stand)[:, 0], slice(None, None, 2)
+    inward = -unit((edge - edge.mean(axis=0)) * (1.0, 1.0, 0.0))
+    lining = np.stack([edge + inward * far + UP * up for up, far in ((-1.6, 0.35), (0.1, 0.4), (0.9, 0.75), (0.75, 1.5))], 1)[every]
+    s.put("collar lining", "hose", CHEST_BONE, *grid(lining, True), inside=edge.mean(axis=0))
     s.plate("collar plate 2", CHEST_BONE, worked(second), pivot, wrap=True, picture="collar_low", **strip_places(second, SLOPE_PICTURE, ring=True))
     s.plate("collar plate 3", CHEST_BONE, worked(third), pivot, wrap=True, picture="collar_low", **strip_places(third, SLOPE_PICTURE, ring=True, turned=True))
 
@@ -1512,7 +1523,13 @@ def whole(m) -> Set:
     mantle(s, m)
     collar(s, m)
     since = len(s.pieces)
-    sleeve(s, m)
+    if "fore_reach" in m:              # a body measured for the rest of the outfit: its arms are covered with steel, and the mail goes on under it
+        import player_armour_arms
+        import player_armour_low
+
+        player_armour_arms.arm(s, m, player_armour_low.limbs(m))
+    else:
+        sleeve(s, m)
     s.mirrored(since)
     s.slot = "SHOULDERS"
     pauldron(s, m, LEFT_SHOULDER, True)

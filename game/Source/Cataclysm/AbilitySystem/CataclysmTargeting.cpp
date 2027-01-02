@@ -6,6 +6,7 @@
 #include "Character/CataclysmBodyParts.h"
 // For the character that is nobody's target. Issue #2860.
 #include "Character/CataclysmCharacterBase.h"
+#include "Character/CataclysmSiegeWeaponCharacter.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
 #include "Engine/OverlapResult.h"
@@ -140,11 +141,17 @@ float UCataclysmTargeting::BodyRadiusOf(const AActor* Actor)
 	return IsValid(Actor) ? FMath::Max(0.0f, Actor->GetSimpleCollisionRadius()) : 0.0f;
 }
 
+float UCataclysmTargeting::BodyRadiusToward(const AActor* Actor, const FVector& From)
+{
+	const ACataclysmSiegeWeaponCharacter* const Weapon = Cast<ACataclysmSiegeWeaponCharacter>(Actor);
+	return Weapon ? Weapon->EdgeTowardCm(From) : BodyRadiusOf(Actor);
+}
+
 bool UCataclysmTargeting::IsActorInCone(const FVector& Origin, const FVector& Forward, const AActor* Actor,
 										float RadiusCm, float AngleDegrees, bool bToTheBodyEdge)
 {
 	return IsValid(Actor)
-		&& IsBodyInCone(Origin, Forward, Actor->GetActorLocation(), BodyRadiusOf(Actor), RadiusCm, AngleDegrees,
+		&& IsBodyInCone(Origin, Forward, Actor->GetActorLocation(), BodyRadiusToward(Actor, Origin), RadiusCm, AngleDegrees,
 						bToTheBodyEdge);
 }
 
@@ -429,6 +436,25 @@ TArray<AActor*> UCataclysmTargeting::FindEnemiesInCone(
 	return Found;
 }
 
+namespace CataclysmTargetingLines
+{
+	/** Whether the line strikes `Actor`: by its middle, but a weapon of War's siege, which is up to eight metres long, by its blocks. */
+	bool Strikes(const FVector& Start, const FVector& End, const AActor& Actor, float HalfWidthCm)
+	{
+		const ACataclysmSiegeWeaponCharacter* const Weapon = Cast<ACataclysmSiegeWeaponCharacter>(&Actor);
+		return Weapon ? Weapon->IsTouchedByALine(Start, End, HalfWidthCm)
+					  : UCataclysmTargeting::IsInLine(Start, End, Actor.GetActorLocation(), HalfWidthCm);
+	}
+
+	/** How far from `Start` it is met, squared: at its middle, and a weapon at its edge. */
+	double MetAtSquared(const FVector& Start, const AActor& Actor)
+	{
+		const ACataclysmSiegeWeaponCharacter* const Weapon = Cast<ACataclysmSiegeWeaponCharacter>(&Actor);
+		return Weapon ? FMath::Square(FVector::Dist2D(Start, Weapon->GetActorLocation()) - Weapon->EdgeTowardCm(Start))
+					  : FVector::DistSquared(Actor.GetActorLocation(), Start);
+	}
+}
+
 TArray<AActor*> UCataclysmTargeting::FindEnemiesInLine(
 	const UWorld* World, const AActor* Instigator, const FVector& Start,
 	const FVector& End, float HalfWidthCm, int32 MaxTargets)
@@ -439,19 +465,23 @@ TArray<AActor*> UCataclysmTargeting::FindEnemiesInLine(
 	const FVector Middle = (Start + End) * 0.5f;
 	const float SearchRadius = FVector::Dist(Start, End) * 0.5f + HalfWidthCm;
 
+	// SHAPED HERE AND NOT BY `Gather`, whose predicate is handed a place and not the actor.
 	TArray<AActor*> Found = Gather(World, Instigator, Middle, SearchRadius, /*MaxTargets=*/0,
 		ETeamAttitude::Hostile,
-		[&](const FVector& Point)
+		[](const FVector&)
 		{
-			return IsInLine(Start, End, Point, HalfWidthCm);
+			return true;
 		});
+	Found.RemoveAll([&](const AActor* One)
+	{
+		return !CataclysmTargetingLines::Strikes(Start, End, *One, HalfWidthCm);
+	});
 
 	// Re-sorted from the START of the line rather than from its middle, because
 	// a piercing projectile has to hit in the order it passes through.
 	Found.Sort([&Start](const AActor& A, const AActor& B)
 	{
-		return FVector::DistSquared(A.GetActorLocation(), Start)
-			 < FVector::DistSquared(B.GetActorLocation(), Start);
+		return CataclysmTargetingLines::MetAtSquared(Start, A) < CataclysmTargetingLines::MetAtSquared(Start, B);
 	});
 
 	if (MaxTargets > 0 && Found.Num() > MaxTargets)

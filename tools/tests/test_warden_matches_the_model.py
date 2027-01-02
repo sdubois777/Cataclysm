@@ -703,10 +703,11 @@ def test_every_dressed_enemy_hides_its_placeholder_cylinder():
         # `ACataclysmDressedCreatureCharacter::ResolveBody` loads each
         # subclass's skin and hides the cylinder once for all of them, so a
         # subclass names the art and its base is what has to hide the
-        # placeholder. Its header saying so is what sends the check to the base.
+        # placeholder. Its header saying so is what sends the check to the base. The
+        # Siege Commander is a Gunner, which is one of them.
         header = path.with_suffix(".h")
         if (header.exists() and re.search(
-                r"public ACataclysm(?:War|Dressed)CreatureCharacter\b",
+                r"public ACataclysm(?:WarCreature|DressedCreature|Gunner)Character\b",
                 header.read_text(encoding="utf-8", errors="replace"))):
             path = path.with_name("CataclysmDressedCreatureCharacter.cpp")
             text = path.read_text(encoding="utf-8", errors="replace")

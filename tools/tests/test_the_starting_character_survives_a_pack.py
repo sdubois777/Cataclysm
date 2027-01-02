@@ -2915,7 +2915,7 @@ def floor_experience(model: dict, subtype: str, floors: int, floor: int, modifie
                                      for rarity, weight in model["WEIGHTS"].items())
     if floor == floors:
         paid += max(0, scoring.final_boss_score(tier, dungeon_type, subtype, floors, modifier_score))
-    return paid
+    return model["SHORT_DUNGEON_PAY"] * paid  # A third more a kill since 2027-01-01.
 
 
 def level_for(total: float, model: dict) -> int:
@@ -3091,17 +3091,17 @@ def test_control_the_former_tier_one_scale_loses_those_dungeons(
         f"{len(surge_dungeons)} dungeons, so this walk no longer tells the two scales apart")
 
 
-def test_a_new_character_gains_at_least_three_levels_over_a_first_dungeon_of_seven_or_eight_floors(
+def test_a_new_character_gains_at_least_three_levels_over_a_first_dungeon_of_four_or_five_floors(
         model, surge_dungeons) -> None:
     """ISSUE #2749, B4: "a new character gains at least three levels (level 1 to level 4 or higher) over a first
-    dungeon of the typical Outpost depth, 7 or 8 floors" -- the coordinating session's reading of the owner's
-    "several", a judgement -- at the kill share the opening's cost was fitted at. From the experience alone, so a
-    changed damage scale cannot fail it; the guard above is the fight's."""
-    typical = [dungeon for dungeon in surge_dungeons if dungeon.floors in (7, 8)]
-    # MORE THAN 400 SINCE WAR LEFT THE BUILT CATACLYSMS (2026-11-26), FROM 500: the first surges now come from Demonic
-    # and Death alone, and the same campaigns give 445 dungeons of 7 or 8 floors. A floor on the sample's size, so the
-    # assertion below is about enough dungeons to mean something; it says nothing about the levels.
-    assert len(typical) > 400, f"only {len(typical)} first-surge Outpost dungeons of 7 or 8 floors"
+    dungeon of the typical Outpost depth" -- the coordinating session's reading of the owner's "several", a judgement --
+    at the kill share the opening's cost was fitted at. From the experience alone, so a changed damage scale cannot fail
+    it; the guard above is the fight's. THE TYPICAL DEPTH IS 4 OR 5 FLOORS SINCE 2027-01-01, where a kill pays a third
+    more; 7 or 8 until then. At the least depth, 3 floors, about half of them end at level 3 instead."""
+    typical = [dungeon for dungeon in surge_dungeons if dungeon.floors in (4, 5)]
+    # A floor on the sample's size, so the assertion below is about enough dungeons to mean something; it says nothing
+    # about the levels.
+    assert len(typical) > 400, f"only {len(typical)} first-surge Outpost dungeons of 4 or 5 floors"
     short = [(dungeon.did, dungeon.subtype, dungeon.floors, level)
              for dungeon in typical if (level := level_after(dungeon, model)) < 4]
     assert not short, f"{len(short)} of {len(typical)} end below level 4; the first ten: {short[:10]}"

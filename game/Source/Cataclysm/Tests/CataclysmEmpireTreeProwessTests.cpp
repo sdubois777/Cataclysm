@@ -166,9 +166,9 @@ bool FCataclysmEmpireTreeProwessRefusalsTest::RunTest(const FString&)
 
 /**
  * The extra option acts beside the choice. Foundations of the Empire with The Delver chosen and bought, and The Aegis of
- * Hope taken as the extra option: the city bonuses hold The Delver's 5 days fewer and The Aegis of Hope's +50% Outpost
+ * Hope taken as the extra option: the city bonuses hold The Delver's tenth of the run time and The Aegis of Hope's +50% Outpost
  * defence. CONTROL: without the extra option, the defence is 0; and an extra option on a milestone whose point is not
- * bought acts not at all (Edicts of Power's The Collector's Decree, +10 floors, gives 0). Prints "PROWESS ACTS".
+ * bought acts not at all (Edicts of Power's The Collector's Decree, one more modifier, gives 0). Prints "PROWESS ACTS".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeProwessActsTest,
 	"Cataclysm.EmpireTreeProwess.TheExtraOptionActsBesideTheChoice",
@@ -189,22 +189,22 @@ bool FCataclysmEmpireTreeProwessActsTest::RunTest(const FString&)
 	FCataclysmPassiveAllocation With = Without;
 	With.SetExtraOption(Foundations, 1);
 	FCataclysmPassiveAllocation Unbought;
-	Unbought.SetChosenOption(EdictsOfPower, 1);
-	Unbought.SetExtraOption(EdictsOfPower, 2);
+	Unbought.SetChosenOption(Foundations, 1);
+	Unbought.SetExtraOption(Foundations, 2);
 
 	const FCataclysmEmpireTreeBonuses Both = UCataclysmEmpireTree::CityBonusesFor(Nodes, Effects, With);
 	const FCataclysmEmpireTreeBonuses ChoiceAlone = UCataclysmEmpireTree::CityBonusesFor(Nodes, Effects, Without);
 	const FCataclysmEmpireTreeBonuses NotBought = UCataclysmEmpireTree::CityBonusesFor(Nodes, Effects, Unbought);
-	AddInfo(FString::Printf(TEXT("PROWESS ACTS: with the extra %.1f days fewer and %.2f Outpost defence; the choice alone "
-								 "%.1f and %.2f; an unbought milestone's extra %d floors"),
-							Both.WalkDaysFewer, Both.MaxDefenceOutposts, ChoiceAlone.WalkDaysFewer,
-							ChoiceAlone.MaxDefenceOutposts, NotBought.FloorsAdded));
+	AddInfo(FString::Printf(TEXT("PROWESS ACTS: with the extra %.2f of the run time removed and %.2f Outpost defence; the choice alone "
+								 "%.2f and %.2f; an unbought milestone's extra %d modifiers"),
+							Both.RunTimeRemoved, Both.MaxDefenceOutposts, ChoiceAlone.RunTimeRemoved,
+							ChoiceAlone.MaxDefenceOutposts, NotBought.ModifiersMore));
 
-	TestEqual(TEXT("The Delver, the choice: 5 days fewer"), Both.WalkDaysFewer, 5.0f, 1.0e-4f);
+	TestEqual(TEXT("The Delver, the choice: a tenth of the run time"), Both.RunTimeRemoved, 0.1f, 1.0e-4f);
 	TestEqual(TEXT("The Aegis of Hope, the extra option: +50% Outpost defence"), Both.MaxDefenceOutposts, 0.50f, 1.0e-4f);
-	TestEqual(TEXT("CONTROL: the choice alone still 5 days fewer"), ChoiceAlone.WalkDaysFewer, 5.0f, 1.0e-4f);
+	TestEqual(TEXT("CONTROL: the choice alone still a tenth"), ChoiceAlone.RunTimeRemoved, 0.1f, 1.0e-4f);
 	TestEqual(TEXT("CONTROL: and no Outpost defence"), ChoiceAlone.MaxDefenceOutposts, 0.0f, 1.0e-6f);
-	TestEqual(TEXT("an unbought milestone's extra option acts not at all"), NotBought.FloorsAdded, 0);
+	TestEqual(TEXT("an unbought milestone's extra option acts not at all"), NotBought.ModifiersMore, 0);
 	return true;
 }
 

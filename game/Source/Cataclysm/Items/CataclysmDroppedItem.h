@@ -396,8 +396,8 @@ public:
 	 *            material to be a stack of two (`SpawnMaterialsFor`); nought, every
 	 *            caller's but a kill's, rolls nothing
 	 * @param LowestRarity  the lowest rarity its gear may roll (`RollItem`);
-	 *            Everyday, every caller's but The High Roller's, is the
-	 *            ordinary roll
+	 *            Everyday, every caller's but an item of a given rarity and
+	 *            Clean Sweep's, is the ordinary roll
 	 *
 	 * A CITY'S "MORE CRAFTING MATERIALS", `MaterialsMore` (issue #2781, X2): the material roll's expected count is
 	 * multiplied, its gear's is not, and the tree's per-kill material chance is another roll. Exactly 1, the default,
@@ -432,7 +432,7 @@ public:
 
 	/** The rung named Elite, the lowest Opportunistic Looting asks for ("elite or higher enemies", the owner's text of
 	 *  2026-12-17); and the first boss rung, as
-	 *  `ACataclysmEnemyCharacter::IsBoss` reads it, which The High Roller asks for. Issue #2741 slice 5b. */
+	 *  `ACataclysmEnemyCharacter::IsBoss` reads it. Issue #2741 slice 5b. */
 	static constexpr int32 EliteRarityStep = 1;
 	static constexpr int32 FirstBossRarityStep = 4;
 
@@ -479,11 +479,14 @@ public:
 	 *
 	 * @param MoreOneRungBelow  how many more of the ones a rung below: what a Timed dungeon gives for the time left
 	 *            (`ACataclysmDungeonGameMode::ItemsMoreForTheTimeLeft`), 0 everywhere else
+	 * @param Times  how many times all of them: The High Roller's nought or two and The Collector's Decree's two
+	 *            (`ACataclysmDungeonGameMode::BossPayOf`), 1 everywhere else
 	 *
 	 * @return how many actors were spawned
 	 */
 	static int32 SpawnTheBossesGuaranteedDropsFor(UWorld* World, int32 Floors, bool bLastFloor, const FVector& At,
-												  FRandomStream& Stream, bool bMarked = false, int32 MoreOneRungBelow = 0);
+												  FRandomStream& Stream, bool bMarked = false, int32 MoreOneRungBelow = 0,
+												  int32 Times = 1);
 
 	/**
 	 * Puts the hoard of the last arena's boss of a Cataclysm dungeon on the floor at `At` (`FCataclysmHoard`). Issue
@@ -515,7 +518,6 @@ public:
 	 *   Opportunistic Looting  an Elite or any rarer rung, bosses included, drops one more gear item, rolled as its
 	 *                          others ("elite or higher enemies", the owner's text of 2026-12-17; until then Elite only)
 	 *   Plunderer's Eye        any kill drops one more crafting material
-	 *   The High Roller        a Boss or Cataclysm Boss drops one more gear item of Legendary or rarer
 	 *
 	 * EACH THROUGH `SpawnDropsFor` WITH ITS COUNT GIVEN, as The Infested Hoard's one extra drop is, so the item, its
 	 * rarity, its name and its colour are made as any drop's are; Scavenger's chance reaches the extra material too. A

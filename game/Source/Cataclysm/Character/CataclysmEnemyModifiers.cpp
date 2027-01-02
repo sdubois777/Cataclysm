@@ -1765,8 +1765,10 @@ namespace
 			// NOR A FLOOR SOURCE (`ACataclysmFloorSourceCharacter`): a rule's object, not an ally, as Infernal
 			// Sacrifice and Sacrificial Bond leave it out. Found 2026-12-05 by checking every ally search in this file
 			// after Infernal Sacrifice ate the Psyker's Soul Anchors.
+			// NOR A BOSS: no creature's rule ends a boss fight. Seen on film, 2027-01-01: a Shieldbearer of the Siege
+			// Commander's own squad ate him, and his floor was won with nobody having struck him. Infernal Sacrifice passes one too.
 			if (Victim == nullptr || Victim == Carrier || UCataclysmSkillEffects::IsDead(Victim)
-				|| UCataclysmSkillEffects::IsBeingMarkedDead(Victim) || Victim->bCannotBeHurt
+				|| UCataclysmSkillEffects::IsBeingMarkedDead(Victim) || Victim->bCannotBeHurt || Victim->IsBoss()
 				|| Victim->IsNeverATarget() || Victim->IsA<ACataclysmFloorSourceCharacter>())
 			{
 				continue;
@@ -2037,7 +2039,9 @@ int32 UCataclysmEnemyModifiers::TimedStep(AActor* Character, float StepSeconds)
 				// Sacrificial dungeon gave the boss this row, and it ate all three of its own Soul Anchors in its first 24
 				// seconds, ending the 75% reduction they give it before the player had broken any. Ruled by the
 				// coordinating session that day.
-				if (Victim == nullptr
+				//
+				// NOR A BOSS, as 1 On 1 passes one over: a floor's boss beside such a creature would die by itself.
+				if (Victim == nullptr || Victim->IsBoss()
 					|| UCataclysmSkillEffects::IsDead(Victim)
 					|| UCataclysmSkillEffects::IsBeingMarkedDead(Victim)
 					|| Victim->bCannotBeHurt

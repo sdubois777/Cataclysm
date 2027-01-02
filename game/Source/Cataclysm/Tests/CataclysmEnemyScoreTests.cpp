@@ -540,9 +540,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEnemyScoreKillingGrantsExperience,
 
 bool FCataclysmEnemyScoreKillingGrantsExperience::RunTest(const FString&)
 {
-	// WHAT ISSUE #926 WAS ABOUT. The design says an enemy's Enemy Score IS the
-	// experience it grants; this is the only test that checks a kill actually
-	// hands one over.
+	// WHAT ISSUE #926 WAS ABOUT. The design says an enemy's Enemy Score is the
+	// experience it grants, and a third more since 2027-01-01; this is the only
+	// test that checks a kill actually hands one over.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("world"), World))
 	{
@@ -562,8 +562,8 @@ bool FCataclysmEnemyScoreKillingGrantsExperience::RunTest(const FString&)
 	// What is checked here is that the number handed over is the creature's
 	// score and that the character's level moves because of it.
 	const FCataclysmScoredFloor Floor = UCataclysmEnemyScore::FloorIn(World);
-	const int32 CommonWorth = UCataclysmEnemyScore::ScoreFor(Floor, 0);
-	const int32 BossWorth = UCataclysmEnemyScore::ScoreFor(Floor, 4);
+	const int32 CommonWorth = UCataclysmEnemyScore::ExperienceForAKill(Floor, 0);
+	const int32 BossWorth = UCataclysmEnemyScore::ExperienceForAKill(Floor, 4);
 
 	TestTrue(TEXT("a Common is worth something"), CommonWorth > 0);
 	TestTrue(TEXT("and a Boss is worth more"), BossWorth > CommonWorth);
@@ -707,8 +707,9 @@ bool FCataclysmEnemyScoreAKillIsWhatGrantsIt::RunTest(const FString&)
 	// A BOSS, so the amount is large enough that nothing else could account for
 	// it, and so this does not depend on where the sandbox's single floor sits.
 	constexpr int32 BossStep = 4;
-	const int32 Worth = UCataclysmEnemyScore::ScoreFor(
-		UCataclysmEnemyScore::FloorIn(World), BossStep);
+	// ITS ENEMY SCORE AND A THIRD MORE, the pay of short dungeons since 2027-01-01, worked out here on its own.
+	const int32 Worth = FMath::RoundToInt32(
+		UCataclysmEnemyScore::ScoreFor(UCataclysmEnemyScore::FloorIn(World), BossStep) * 4.0 / 3.0);
 	TestTrue(TEXT("a Boss is worth something to begin with"), Worth > 0);
 
 	ACataclysmEnemyCharacter* Victim =
@@ -721,7 +722,7 @@ bool FCataclysmEnemyScoreAKillIsWhatGrantsIt::RunTest(const FString&)
 	Victim->SetRarityStep(BossStep);
 	Victim->HandleDeath();
 
-	TestEqual(TEXT("killing it granted exactly its Enemy Score"),
+	TestEqual(TEXT("killing it granted its Enemy Score and a third more"),
 		PlayerState->GetExperienceIntoLevel() - Before,
 		static_cast<int64>(Worth));
 

@@ -6,7 +6,7 @@ the lists of colours, the hairstyles, and the small pictures on the buttons of t
     python tools/player_body_film.py <worktree root> <a new or empty folder> --lists [--plugins MetaHumanCharacter,MetaHumanCrowd]
     python tools/player_body_film.py <worktree root> <a new or empty folder> --hairs [--plugins MetaHumanCharacter,MetaHumanCrowd]
     python tools/player_body_film.py <worktree root> <a new or empty folder> --buttons [--kinds Face,Neck]
-    python tools/player_body_film.py <worktree root> <a new or empty folder> --gear [--set Leather|Robes|Mail|Shell|Bone]
+    python tools/player_body_film.py <worktree root> <a new or empty folder> --gear [--set Leather|Robes|Mail|Shell|Bone] [--condition 0.5]
 
 IT STARTS THE GAME, so run it only while holding the Unreal lock (`tools/unreal_lock.py`), after a build of this branch and after
 `tools/generate_slider_bodies.py` and `tools/generate_player_looks.py` have made the bodies and what a look chooses. The game is
@@ -37,6 +37,8 @@ chest piece alone and the boots alone over the linen. Of each: `gear_<who>_figur
 and `_game.png` (as the game's camera sees it). `gear.jpg` lays them side by side, a row a view. The run does not count when the
 game says that somebody "does not wear" a piece. `--set Leather`, `Robes`, `Mail`, `Shell` and `Bone` film those sets instead: both sexes thin, in the middle,
 and heavy and muscular, and each of them running too (`gear_<who>_run.mp4`).
+`--condition 0.5` draws every piece as worn as an item of that condition (0 beaten to 1 pristine, `CataclysmPlayerFigure::ConditionFor`; 0.6 without it), and its
+pictures are named for it (`gear_<who>_c0.5_figure.png`).
 
 WITH `--people` IT FILMS SIX PEOPLE AS A LOOK MAKES THEM (`tools/generate_player_looks.py`, `CataclysmPlayerFigure::Dress`): every face
 once, each at another place of the sliders and with another hair, hair colour, skin tone and eye colour, at 2560 x 1080, in the
@@ -86,15 +88,17 @@ from effect_shots import EDITOR, outside_the_repository
 MAP = "/Game/Maps/L_Sandbox"
 SAID = "PLAYER BODIES"
 MOST_SECONDS = 2700.0
+#: The folders whose materials a film shows: the bodies, and what they wear.
+HOMES = ("PlayerBodies", "PlayerGear")
 #: The views of somebody in gear, as `TheGear` in `CataclysmPlayerBodies.cpp` names them.
 GEAR_VIEWS = ("figure", "behind", "game", "run")
 
 
 def command(root: pathlib.Path, folder: pathlib.Path, size: str, plugins: tuple = (), sliders: bool = False, people: bool = False,
-            lists: bool = False, hairs: bool = False, buttons: bool = False, kinds: str = "", gear: bool = False, of: str = "") -> str:
+            lists: bool = False, hairs: bool = False, buttons: bool = False, kinds: str = "", gear: bool = False, of: str = "", kept: str = "") -> str:
     """The line the game is started with. `plugins` are engine plug-ins the project leaves off; the looks' materials are copies of our own
     and need none. Without one of the five that say what to film, the game films nothing and says so as an error.
-    `kinds` names the kinds of button pictures to film, with commas; empty is all. `of` names the set of gear; empty is the iron set."""
+    `kinds` names the kinds of button pictures to film, with commas; empty is all. `of` names the set of gear; empty is the iron set. `kept` is the condition its pieces are drawn at."""
     width, height = (int(one) for one in size.split("x"))
     return (f'"{EDITOR}" "{root / "game" / "Cataclysm.uproject"}" {MAP} -game -RenderOffscreen -windowed -ForceRes -ResX={width} -ResY={height} '
             f'-unattended -nosplash -nosound -FixedSeed -LiveCoding=false "-abslog={folder / "film.log"}" '
@@ -104,7 +108,7 @@ def command(root: pathlib.Path, folder: pathlib.Path, size: str, plugins: tuple 
             + (" -CataclysmPlayerBodiesSliders -NoTextureStreaming" if sliders else "") + (" -CataclysmPlayerBodiesPeople -NoTextureStreaming" if people else "")
             + (" -CataclysmPlayerBodiesLists -NoTextureStreaming" if lists else "") + (" -CataclysmPlayerBodiesHairs -NoTextureStreaming" if hairs else "")
             + (" -CataclysmPlayerBodiesButtons -NoTextureStreaming" if buttons else "") + (f" -CataclysmPlayerBodiesButtonKinds={kinds}" if buttons and kinds else "")
-            + (" -CataclysmPlayerBodiesGear -NoTextureStreaming" if gear else "") + (f" -CataclysmPlayerBodiesGearOf={of}" if gear and of else "")
+            + (" -CataclysmPlayerBodiesGear -NoTextureStreaming" if gear else "") + (f" -CataclysmPlayerBodiesGearOf={of}" if gear and of else "") + (f" -CataclysmPlayerBodiesCondition={kept}" if gear and kept else "")
             + (f" -EnablePlugins={','.join(plugins)}" if plugins else ""))
 
 
@@ -112,10 +116,11 @@ def said(log: str) -> list[str]:
     """What the game logged about the bodies, without the log's own start of a line; and every material of the bodies it could not
     compile. The game draws the engine's grey squares in such a material's place and says so nowhere but in its log: every skin of
     the first bodies was so on 2026-12-30, and the run had counted."""
-    broken = sorted({line[line.index("PlayerBodies"):].split(": Failed", 1)[0] for line in log.splitlines() if "Failed to compile Material" in line and "PlayerBodies" in line})
+    ours = [line[min(line.index(home) for home in HOMES if home in line):] for line in log.splitlines() if any(home in line for home in HOMES)]
+    broken = sorted({line.split(": Failed", 1)[0] for line in ours if "Failed to compile Material" in line})
     # THE SAME GREY, FOR ANOTHER REASON: a material that was not compiled for what it is drawn on. Every hair, beard and brow of the
     # people's first film (2026-12-31) was grey so, their material being Epic's for meshes that stand still, and the run had counted.
-    unfit = sorted({line[line.index("PlayerBodies"):].split("!", 1)[0] for line in log.splitlines() if "missing usage flag" in line and "PlayerBodies" in line})
+    unfit = sorted({line.split("!", 1)[0] for line in ours if "missing usage flag" in line})
     return [*(line[line.index(SAID):] for line in log.splitlines() if SAID in line), *(f"{SAID}: FAILED to compile, and drawn as grey squares: {one}" for one in broken),
             *(f"{SAID}: FAILED, drawn as the engine's grey: {one}" for one in unfit)]
 
@@ -127,10 +132,10 @@ def verdict(lines: list[str]) -> list[str]:
 
 
 def play(root: pathlib.Path, folder: pathlib.Path, plugins: tuple = (), sliders: bool = False, people: bool = False,
-         lists: bool = False, hairs: bool = False, buttons: bool = False, kinds: str = "", gear: bool = False, of: str = "") -> str:
+         lists: bool = False, hairs: bool = False, buttons: bool = False, kinds: str = "", gear: bool = False, of: str = "", kept: str = "") -> str:
     """Start the game once and wait until it has quit. Answers its log."""
     size = PEOPLE_SIZE if people or lists or gear else SIX_SIZE if sliders or buttons else "1280x720"
-    game = subprocess.Popen(command(root, folder, os.environ.get("CATACLYSM_SHOTS_SIZE", size), plugins, sliders, people, lists, hairs, buttons, kinds, gear, of))
+    game = subprocess.Popen(command(root, folder, os.environ.get("CATACLYSM_SHOTS_SIZE", size), plugins, sliders, people, lists, hairs, buttons, kinds, gear, of, kept))
     give_up = time.monotonic() + MOST_SECONDS
     while game.poll() is None and time.monotonic() < give_up:
         time.sleep(1)
@@ -392,7 +397,7 @@ def main(words: list[str]) -> int:
     lists, words = "--lists" in words, [word for word in words if word != "--lists"]
     sliders, words = "--sliders" in words, [word for word in words if word != "--sliders"]
     gear, words = "--gear" in words, [word for word in words if word != "--gear"]
-    asked = {"--plugins": "", "--kinds": "", "--set": ""}
+    asked = {"--plugins": "", "--kinds": "", "--set": "", "--condition": ""}
     while len(words) >= 4 and words[-2] in asked:
         asked[words[-2]], words = words[-1], words[:-2]
     # WITHOUT ONE OF THE SIX THE GAME FILMS NOTHING, and says so only after it has started: said here, before anything is started.
@@ -409,7 +414,7 @@ def main(words: list[str]) -> int:
         return 3
     lines = said(play(root, folder, tuple(one for one in asked["--plugins"].split(",") if one), sliders,
                       **({"people": True} if people else {}), **({"lists": True} if lists else {}), **({"hairs": True} if hairs else {}),
-                      **({"buttons": True, "kinds": asked["--kinds"]} if buttons else {}), **({"gear": True, "of": asked["--set"]} if gear else {})))
+                      **({"buttons": True, "kinds": asked["--kinds"]} if buttons else {}), **({"gear": True, "of": asked["--set"], "kept": asked["--condition"]} if gear else {})))
     print("\n".join(lines))
     print("\n".join(str(one) for one in sorted(folder.glob("*.png"))))
     for scene in sorted({one.parent for one in folder.glob("*/0000.png")}):

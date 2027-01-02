@@ -20,12 +20,7 @@ float FCataclysmDungeon::BiteScale() const
 	// city rather than only taking longer to walk.
 	const float Typical = (Spec.LeastFloors + Spec.MostFloors) / 2.0f;
 
-	// THE FLOORS IT WAS ROLLED WITH, which is `Floors` less what the city's two
-	// floor upgrades moved. Investment changes how deep a dungeon is, how long
-	// it takes to walk and when its timer runs out; it does not change the size
-	// of the hit. `UpgradeFloors` is nought on a dungeon nobody set it on, so a
-	// dungeon built by hand is sized by all of its floors.
-	return Typical <= 0.0f ? 1.0f : (Floors - UpgradeFloors) / Typical;
+	return Typical <= 0.0f ? 1.0f : Floors / Typical;
 }
 
 bool FCataclysmDungeon::AddsVoidStacks() const
@@ -36,8 +31,6 @@ bool FCataclysmDungeon::AddsVoidStacks() const
 
 int32 FCataclysmDungeon::VoidStacksItAdds() const
 {
-	// THE ROW'S PLAIN RANGE; the header says why it is not the model's 1.25
-	// times it.
 	const FCataclysmDungeonSpec Spec =
 		UCataclysmSurgeScheduler::SpecFor(Type, CityTier);
 
@@ -50,8 +43,7 @@ int32 FCataclysmDungeon::VoidStacksItAdds() const
 	// WHOLE-NUMBER DIVISION, WHICH CUTS TOWARDS NOUGHT AS THE MODEL'S `int()`
 	// DOES. Every operand is whole, so the answer is exact and no rounding of a
 	// fraction can carry a depth across a third.
-	const int32 Natural = Floors - UpgradeFloors;
-	const int32 Third = 3 * (Natural - Spec.LeastFloors) / Span;
+	const int32 Third = 3 * (Floors - Spec.LeastFloors) / Span;
 	return 1 + FMath::Clamp(Third, 0, 2);
 }
 
@@ -72,6 +64,23 @@ bool FCataclysmDungeon::IsARift() const
 	// A QUEST DUNGEON DEMONIC SENT, whatever its sub-type: the header says why the sub-type cannot answer. Issue #51.
 	return Type == ECataclysmDungeonType::Quest
 		&& Cataclysm == ECataclysmType::Demonic;
+}
+
+bool FCataclysmDungeon::IsTheSiege() const
+{
+	return Type == ECataclysmDungeonType::Quest
+		&& Cataclysm == ECataclysmType::War;
+}
+
+ECataclysmSiegePart UCataclysmSurgeScheduler::SiegePartOfFloor(int32 FloorNumber)
+{
+	if (FloorNumber < 1 || FloorNumber > SiegeFloors)
+	{
+		return ECataclysmSiegePart::None;
+	}
+	return FloorNumber <= SiegeArmyFloors ? ECataclysmSiegePart::Army
+		: FloorNumber <= SiegeArmyFloors + SiegeWeaponFloors ? ECataclysmSiegePart::Weapons
+															 : ECataclysmSiegePart::Commander;
 }
 
 int32 FCataclysmDungeon::DaysOnItsCity(int32 Day) const
@@ -138,6 +147,11 @@ ECataclysmDungeonPlace FCataclysmDungeon::PlaceItIsMadeAs(int32 RunMask) const
 		// THE OTHERS HAVE NO PLACE OF THEIR OWN YET.
 		return ECataclysmDungeonPlace::Carved;
 	}
+	// THE SIEGE IS ON THE BATTLEFIELD, ALWAYS: its weapons stand in the field's pits and its army in the field's blocks.
+	if (IsTheSiege())
+	{
+		return Own;
+	}
 	if (Type != ECataclysmDungeonType::Basic || SubType == ECataclysmDungeonSubType::Horde)
 	{
 		return ECataclysmDungeonPlace::Carved;
@@ -176,62 +190,33 @@ int32 FCataclysmDungeon::VoidStacksItsClearRemoves() const
 int32 FCataclysmDungeon::FloorsWalked() const
 {
 	// ONE FLOOR PER ARENA, slice S3 of `docs/Proposal_Cataclysm_Boss_Room.md`, 2026-12-04.
-	return (Type == ECataclysmDungeonType::Cataclysm && Arenas.Num() > 0) ? Arenas.Num() : Floors;
-}
-
-int32 FCataclysmDungeon::BaseFloors() const
-{
-	// THE ARENAS FOR A BOSS DUNGEON; THE ROLLED FLOORS FOR EVERY OTHER. See the header.
 	if (Type == ECataclysmDungeonType::Cataclysm && Arenas.Num() > 0)
 	{
 		return Arenas.Num();
 	}
-	return FMath::Max(1, Floors - UpgradeFloors);
+	// AND ONE PER WAVE OF A HORDE: a wave is a floor of the level, and two of them one floor of the map.
+	return SubType == ECataclysmDungeonSubType::Horde ? HordeWaves() : Floors;
+}
+
+int32 FCataclysmDungeon::HordeWaves() const
+{
+	if (SubType != ECataclysmDungeonSubType::Horde)
+	{
+		return 0;
+	}
+	return bShortDepth ? UCataclysmSurgeScheduler::HordeWavesAFloor * Floors : Floors;
 }
 
 float FCataclysmDungeon::MinimumWalkDays() const
 {
-	return FMath::Max(1.0f, FMath::CeilToFloat(0.5f * static_cast<float>(BaseFloors()) * UCataclysmDayClock::DaysPerFloor));
+	const int32 Counted = SubType == ECataclysmDungeonSubType::Horde ? Floors : FloorsWalked();
+	return FMath::Max(1.0f, FMath::CeilToFloat((1.0f - UCataclysmDayClock::MostRunTimeRemoved) * Counted * UCataclysmDayClock::DaysPerFloor));
 }
 
-int32 UCataclysmSurgeScheduler::HalvedByTacticalEntry(int32 Floors, int32 HalveFloorsFrom)
+float UCataclysmSurgeScheduler::WalkDaysAsMade(int32 Floors, ECataclysmDungeonSubType SubType)
 {
-	// "50 AND ABOVE": AT THE THRESHOLD AND OVER IT. Rounded up, so a 51-floor dungeon is 26.
-	return (HalveFloorsFrom > 0 && Floors >= HalveFloorsFrom) ? FMath::DivideAndRoundUp(Floors, 2) : Floors;
-}
-
-int32 UCataclysmSurgeScheduler::FewestFloorsFor(int32 StartingDepth)
-{
-	// HALF, ROUNDED UP, AND NEVER NO FLOOR AT ALL: 5 floors keep 3, 51 keep 26.
-	return FMath::Max(1, FMath::DivideAndRoundUp(StartingDepth, 2));
-}
-
-int32 UCataclysmSurgeScheduler::UpgradedFloors(int32 StartingDepth, ECataclysmDungeonSubType SubType,
-											   const FCataclysmCity* City) const
-{
-	int32 Moved = FloorsTheTreeAdds;
-	if (City != nullptr)
-	{
-		Moved += FMath::RoundToInt(City->UpgradeValueFor(ECataclysmCityUpgradeEffect::DungeonFloorsMore));
-		Moved -= FMath::RoundToInt(City->UpgradeValueFor(ECataclysmCityUpgradeEffect::DungeonFloorsFewer));
-	}
-
-	// NEVER BELOW HALF ITS STARTING DEPTH, ROUNDED UP, everything together: the owner, 2026-12-30, "limiting how many
-	// floors you can reduce dungeons to". A COW LEVEL'S ARE NEVER LOWERED: the owner, 2026-12-27, "Cow levels aren't
-	// supposed to let you reduce the number of floors"; floors added still deepen it.
-	const int32 Fewest = SubType == ECataclysmDungeonSubType::CowLevel ? StartingDepth : FewestFloorsFor(StartingDepth);
-	return FMath::Max(Fewest, StartingDepth + Moved);
-}
-
-float UCataclysmSurgeScheduler::WalkDaysAsMade(int32 Floors, ECataclysmDungeonSubType SubType, const FCataclysmCity& City)
-{
-	// A DAY A FLOOR, LESS WHAT THE CITY'S UPGRADE TAKES OFF, NEVER BELOW ONE. Except on a Cow Level, where the upgrade is
-	// not read at all: "Time to complete is doubled and cannot be reduced" is two rules, and doubling the already reduced
-	// figure would honour only the first.
-	return SubType == ECataclysmDungeonSubType::CowLevel
-		? FMath::Max(1.0f, Floors * UCataclysmDayClock::DaysPerFloor) * CowLevelWalkMultiplier
-		: FMath::Max(1.0f, Floors * UCataclysmDayClock::DaysPerFloor
-							   - City.UpgradeValueFor(ECataclysmCityUpgradeEffect::DungeonWalkDaysFewer));
+	const float Days = FMath::Max(1.0f, Floors * UCataclysmDayClock::DaysPerFloor);
+	return SubType == ECataclysmDungeonSubType::CowLevel ? Days * CowLevelWalkMultiplier : Days;
 }
 
 // ---------------------------------------------------------------------------
@@ -590,14 +575,13 @@ FCataclysmDungeonSpec UCataclysmSurgeScheduler::SpecFor(
 		//   Sanctuary    8% of 8,000 =   640 defence,  4% of  60,000 = 2,400
 		//   Pillar     6% of 20,000 = 1,200 defence,  3% of 150,000 = 4,500
 		//
-		// TIMES 0.7 SINCE 2026-10-20, IN THE MODEL SINCE 2026-10-16: 70 and
-		// 175 on an Outpost, 189 and 700 on a Bulwark, 448 and 1,680 on a
-		// Sanctuary, 840 and 3,150 on the Pillar. The owner, 2026-10-16,
-		// verbatim: "the obvious solution here is to adjust the damage
-		// dungeons do." The coordinating session chose 0.7, together with the
-		// bigger waves on `DungeonsPerSurge` and `OpeningDungeonsPerSurge`,
-		// under the owner's delegation of numbers. A Quest dungeon's hit reads
-		// these rows too. The floors did not move.
+		// TIMES 0.7 SINCE 2026-10-20 WITH A WAVE OF 8, AND TIMES 0.7 AGAIN SINCE 2027-01-01 WITH ONE OF 24: 49 and 122.5
+		// on an Outpost, 132.3 and 490 on a Bulwark, 313.6 and 1,176 on a Sanctuary, 588 and 2,205 on the Pillar.
+		// A Quest dungeon's hit reads these rows too.
+		//
+		// AT MOST 5, 10 AND 15 FLOORS BY RING SINCE 2027-01-01. The owner: "dungeons on the layer closest to the center
+		// can get up to 15 floors, the next layer up to 10, and the next up to 5." They were 5 to 10, 15 to 25 and 25 to
+		// 40. No ordinary dungeon stands on the Pillar (`TargetWeightFor`). A Horde has two waves a floor.
 		//
 		// THE TIER MAXIMUMS ARE `UCataclysmEmpireMap::OutpostMaxDefence` and
 		// its seven siblings. `tools/tests/test_surge_port.py` ties these four
@@ -605,105 +589,90 @@ FCataclysmDungeonSpec UCataclysmSurgeScheduler::SpecFor(
 		switch (Tier)
 		{
 		case ECataclysmCityTier::Bulwark:
-			Spec.LeastFloors = 15;
-			Spec.MostFloors = 25;
-			Spec.DefenceDamage = 189.0f;
-			Spec.PopulationDamage = 700.0f;
+			Spec.LeastFloors = 6;
+			Spec.MostFloors = 10;
+			Spec.DefenceDamage = 132.3f;
+			Spec.PopulationDamage = 490.0f;
 			break;
 
 		case ECataclysmCityTier::Sanctuary:
-			Spec.LeastFloors = 25;
-			Spec.MostFloors = 40;
-			Spec.DefenceDamage = 448.0f;
-			Spec.PopulationDamage = 1680.0f;
+			Spec.LeastFloors = 11;
+			Spec.MostFloors = 15;
+			Spec.DefenceDamage = 313.6f;
+			Spec.PopulationDamage = 1176.0f;
 			break;
 
 		case ECataclysmCityTier::Pillar:
-			Spec.LeastFloors = 40;
-			Spec.MostFloors = 60;
-			Spec.DefenceDamage = 840.0f;
-			Spec.PopulationDamage = 3150.0f;
+			Spec.LeastFloors = 15;
+			Spec.MostFloors = 20;
+			Spec.DefenceDamage = 588.0f;
+			Spec.PopulationDamage = 2205.0f;
 			break;
 
 		default:
-			// AN OUTPOST'S ORDINARY DUNGEON IS 5 TO 10 FLOORS SINCE ISSUE #2749
-			// (B9), ruled by the coordinating session on 2026-11-19 after the
-			// owner found first-surge dungeons of 14 and 15 floors "a bit
-			// excessive for the initial wave of dungeons out on the weakest
-			// cities" and answered "Just lower the non quest dungeons". It was
-			// 8 to 15. `sim/analyse_outpost_depth.py` measured 8-15, 6-12, 5-10,
-			// 4-8 and 3-6 over every policy: win rates within noise, and 5-10
-			// costing six points of triage pressure with idle time at its 20%
-			// line, where 4-8 crossed it. A typical one is 7.5 floors, which
-			// `FCataclysmDungeon::BiteScale` divides by, so a typical dungeon
-			// still bites this whole row. The Quest row and the inner rings did
-			// not move. `config.DUNGEON_SPECS` holds the same pair.
-			Spec.LeastFloors = 5;
-			Spec.MostFloors = 10;
-			Spec.DefenceDamage = 70.0f;
-			Spec.PopulationDamage = 175.0f;
+			Spec.LeastFloors = 3;
+			Spec.MostFloors = 5;
+			Spec.DefenceDamage = 49.0f;
+			Spec.PopulationDamage = 122.5f;
 			break;
 		}
 		break;
 
 	case ECataclysmDungeonType::Quest:
-		// THE ZERO DAMAGE IS THE DESIGN AND NOT A MISSING NUMBER. Every Quest
-		// row in `config.DUNGEON_SPECS` is 0.0/0.0. A Quest dungeon's timer
-		// does hit its host since 2026-10-13, and that hit is not read from
-		// these rows: it is the BASIC row of the host's tier, in
-		// `UCataclysmEmpireRun::ResolveDungeon` and `Simulation._quest_hit`.
+		// THE ZERO DAMAGE IS THE DESIGN AND NOT A MISSING NUMBER. A Quest dungeon's timer does hit its host since
+		// 2026-10-13, and that hit is the BASIC row of the host's tier, in `UCataclysmEmpireRun::ResolveDungeon` and
+		// `Simulation._quest_hit`.
+		//
+		// THESE ARE DEATH'S HORDES: 20 to 24, 22 to 28, 26 to 30 and 30 waves, two to a floor. A Rift, a Hollow and War's
+		// Siege have a depth of their own, in `MakeDungeon`.
 		switch (Tier)
 		{
 		case ECataclysmCityTier::Bulwark:
-			Spec.LeastFloors = 30;
-			Spec.MostFloors = 45;
+			Spec.LeastFloors = 11;
+			Spec.MostFloors = 14;
 			break;
 
 		case ECataclysmCityTier::Sanctuary:
-			Spec.LeastFloors = 30;
-			Spec.MostFloors = 50;
+			Spec.LeastFloors = 13;
+			Spec.MostFloors = 15;
 			break;
 
 		case ECataclysmCityTier::Pillar:
-			Spec.LeastFloors = 50;
-			Spec.MostFloors = 70;
+			Spec.LeastFloors = 15;
+			Spec.MostFloors = 15;
 			break;
 
 		default:
-			Spec.LeastFloors = 20;
-			Spec.MostFloors = 30;
+			Spec.LeastFloors = 10;
+			Spec.MostFloors = 12;
 			break;
 		}
 		break;
 
 	case ECataclysmDungeonType::FallenCity:
-		// DEEPER THAN A BASIC DUNGEON ON THE SAME CITY, ROUGHLY TWO AND A HALF
-		// TIMES. The design's minimums are "20/40/60 for
-		// Outpost/Bulwark/Sanctuary" and these ranges start exactly there.
-		//
-		// AND IT BITES NOTHING, because the city it stands on has already
-		// fallen. `Dungeon.resolves` in the model says so: "Fallen City and
-		// Cataclysm dungeons have already done their damage."
+		// AS DEEP AS WHAT THE CITY ABSORBED, WITHIN THESE (`MakeFallenCityDungeon`). AND IT BITES NOTHING, because the city
+		// it stands on has already fallen. `Dungeon.resolves` in the model says so: "Fallen City and Cataclysm dungeons
+		// have already done their damage."
 		switch (Tier)
 		{
 		case ECataclysmCityTier::Bulwark:
-			Spec.LeastFloors = 40;
-			Spec.MostFloors = 60;
+			Spec.LeastFloors = 12;
+			Spec.MostFloors = 15;
 			break;
 
 		case ECataclysmCityTier::Sanctuary:
-			Spec.LeastFloors = 60;
-			Spec.MostFloors = 85;
+			Spec.LeastFloors = 16;
+			Spec.MostFloors = 20;
 			break;
 
 		case ECataclysmCityTier::Pillar:
-			Spec.LeastFloors = 80;
-			Spec.MostFloors = 120;
+			Spec.LeastFloors = 16;
+			Spec.MostFloors = 20;
 			break;
 
 		default:
-			Spec.LeastFloors = 20;
-			Spec.MostFloors = 35;
+			Spec.LeastFloors = 8;
+			Spec.MostFloors = 10;
 			break;
 		}
 		break;
@@ -730,6 +699,25 @@ FCataclysmDungeonSpec UCataclysmSurgeScheduler::SpecFor(
 // The schedule
 // ---------------------------------------------------------------------------
 
+int32 UCataclysmSurgeScheduler::TodaysFloorsFor(ECataclysmDungeonType Type, ECataclysmCityTier Tier, int32 RolledThen)
+{
+	// THE ROWS AS THEY WERE UNTIL 2027-01-01, by kind and then Outpost, Bulwark, Sanctuary, Pillar.
+	static constexpr int32 Then[3][4][2] = {
+		{{5, 10}, {15, 25}, {25, 40}, {40, 60}},
+		{{20, 30}, {30, 45}, {30, 50}, {50, 70}},
+		{{20, 35}, {40, 60}, {60, 85}, {80, 120}},
+	};
+	const FCataclysmDungeonSpec Now = SpecFor(Type, Tier);
+	const int32 Kind = Type == ECataclysmDungeonType::Quest ? 1 : Type == ECataclysmDungeonType::FallenCity ? 2 : 0;
+	const int32 Ring = Tier == ECataclysmCityTier::Bulwark	   ? 1
+					   : Tier == ECataclysmCityTier::Sanctuary ? 2
+					   : Tier == ECataclysmCityTier::Pillar	   ? 3
+															   : 0;
+	const int32 Least = Then[Kind][Ring][0];
+	const float Along = FMath::Clamp(static_cast<float>(RolledThen - Least) / (Then[Kind][Ring][1] - Least), 0.0f, 1.0f);
+	return Now.LeastFloors + FMath::RoundToInt(Along * (Now.MostFloors - Now.LeastFloors));
+}
+
 float UCataclysmSurgeScheduler::DungeonMultiplier() const
 {
 	// 2 IS HERETIC. See `LethalityRung`; the numbering is `ECataclysmLethality`'s
@@ -754,9 +742,9 @@ int32 UCataclysmSurgeScheduler::DungeonsInNextSurge(bool bFromEmptyBoard, bool b
 	float Count = static_cast<float>(SurgeIndex == 0 ? OpeningDungeonsPerSurge
 													 : DungeonsPerSurge);
 
-	// A CITY'S FALL STARTS FROM `DungeonsOnCityFall`, 4, IN PLACE OF EITHER: issue #3018, the coordinating session's
+	// A CITY'S FALL STARTS FROM `DungeonsOnCityFall`, 12, IN PLACE OF EITHER: issue #3018, the coordinating session's
 	// ruling of 2026-12-03 under the owner's delegation of numbers. Growth, the cap and the lethality multiplier below
-	// apply to it as to any wave (a judgement of the same day), so Heretic makes it 5. Every fall still brings one.
+	// apply to it as to any wave (a judgement of the same day). Every fall still brings one.
 	if (bFromCityFall)
 	{
 		Count = static_cast<float>(DungeonsOnCityFall);
@@ -779,7 +767,9 @@ int32 UCataclysmSurgeScheduler::DungeonsInNextSurge(bool bFromEmptyBoard, bool b
 	// THE CAP FIRST AND THE LETHALITY MODE SECOND. See
 	// `HereticDungeonMultiplier`: the order is what stops Heretic collapsing
 	// into Standard at the cap.
-	return FMath::Max(1, FMath::TruncToInt(Count * DungeonMultiplier()));
+	//
+	// AND AT MOST 30 WHATEVER CAME OUT, last of all.
+	return FMath::Clamp(FMath::TruncToInt(Count * DungeonMultiplier()), 1, MostNewDungeonsInOneSurge);
 }
 
 float UCataclysmSurgeScheduler::GapAfterThisSurge() const
@@ -839,8 +829,8 @@ bool UCataclysmSurgeScheduler::IsDueOnCityFall(int32 Day) const
 	//
 	// THE DAY IS STILL TAKEN, so the callers and the port check keep their shape and a later rule can read it.
 	//
-	// IT DECIDES WHETHER AND NOT HOW MANY: the wave a fall brings starts from `DungeonsOnCityFall`, 4, in place of the
-	// scheduled `DungeonsPerSurge`, 8, since issue #3018 (2026-12-03). See `DungeonsInNextSurge`.
+	// IT DECIDES WHETHER AND NOT HOW MANY: the wave a fall brings starts from `DungeonsOnCityFall` in place of the
+	// scheduled `DungeonsPerSurge`, since issue #3018 (2026-12-03). See `DungeonsInNextSurge`.
 	(void)Day;
 	return bSurgeOnCityFall;
 }
@@ -1072,7 +1062,7 @@ TArray<int32> UCataclysmSurgeScheduler::PickTargets(
 
 FCataclysmDungeon UCataclysmSurgeScheduler::MakeFallenCityDungeon(
 	int32 DungeonId, const FCataclysmCity& City, int32 Day,
-	int32 DungeonsAbsorbed, int32 FloorsAdded, int32 HalveFloorsFrom)
+	int32 DungeonsAbsorbed)
 {
 	const FCataclysmDungeonSpec Spec =
 		SpecFor(ECataclysmDungeonType::FallenCity, City.Tier);
@@ -1094,22 +1084,12 @@ FCataclysmDungeon UCataclysmSurgeScheduler::MakeFallenCityDungeon(
 	// zero-floor dungeon would be worse than a floor of one.
 	const int32 Absorbed = FMath::Max(1, DungeonsAbsorbed);
 
-	// THE FLOOR IS THE SPEC'S SHALLOW END, which is the design's 20/40/60. A
-	// city that fell carrying more dungeons than that is deeper than the
-	// minimum; a quiet one is exactly it.
-	// TACTICAL ENTRY HALVES THAT DEPTH FIRST (the owner, 2026-12-17; a Fallen City dungeon included, the coordinating
-	// session's ruling F3). THEN THE EMPIRE UPGRADE TREE'S FLOORS, which the run passes in, NEVER BELOW HALF THAT DEPTH
-	// (`FewestFloorsFor`, the owner, 2026-12-30; one floor until then). Issue #2741 slice 4, W3. What the tree added is
-	// kept in `UpgradeFloors`, so `BaseFloors` is the halved depth.
-	const int32 Natural = HalvedByTacticalEntry(FMath::Max(Absorbed, Spec.LeastFloors), HalveFloorsFrom);
-	Dungeon.Floors = FMath::Max(FewestFloorsFor(Natural), Natural + FloorsAdded);
-	Dungeon.UpgradeFloors = Dungeon.Floors - Natural;
-	Dungeon.FloorsRolled = FMath::Max(Absorbed, Spec.LeastFloors);
+	// AS DEEP AS WHAT IT ABSORBED, WITHIN ITS ROW: never below its first number nor above its second.
+	Dungeon.Floors = FMath::Clamp(Absorbed, Spec.LeastFloors, Spec.MostFloors);
+	Dungeon.bShortDepth = true;
 
-	// ONE BOSS PER DUNGEON THAT WAS STANDING, which is the same count and not
-	// the same number as the floors: a city that fell holding three dungeons is
-	// a twenty floor dungeon with three bosses in it.
-	Dungeon.Bosses = Absorbed;
+	// ONE BOSS PER DUNGEON THAT WAS STANDING, AT MOST FIVE.
+	Dungeon.Bosses = FMath::Min(Absorbed, MostFallenCityBosses);
 
 	// IT NEVER RESOLVES, so its timer is set past the end of any run rather
 	// than derived from its depth.
@@ -1155,6 +1135,8 @@ FCataclysmDungeon UCataclysmSurgeScheduler::MakeCataclysmDungeon(
 	Dungeon.DefenceDamage = Spec.DefenceDamage;
 	Dungeon.PopulationDamage = Spec.PopulationDamage;
 
+	Dungeon.bShortDepth = true;
+
 	// THE DEPTH FIRST AND THE SUB-TYPE SECOND, the order `MakeDungeon` draws
 	// them in. Inclusive at both ends, as `random.randint` is.
 	Dungeon.Floors = FMath::Max(1, Stream.RandRange(Spec.LeastFloors,
@@ -1167,8 +1149,7 @@ FCataclysmDungeon UCataclysmSurgeScheduler::MakeCataclysmDungeon(
 	Dungeon.SubType = RollSubType(Stream, /* bSiegeAllowed */ true,
 								  ECataclysmDungeonType::Cataclysm);
 
-	// ONE DAY A FLOOR. No city upgrade reaches a dungeon that stands on no city,
-	// and the empire tree is not in the game. It is never a Cow Level, so its
+	// ONE DAY A FLOOR. It is never a Cow Level, so its
 	// walk is never doubled. The run lengthens it with the floors it gains.
 	Dungeon.WalkDays =
 		FMath::Max(1.0f, Dungeon.Floors * UCataclysmDayClock::DaysPerFloor);
@@ -1570,8 +1551,7 @@ FCataclysmDungeon UCataclysmSurgeScheduler::MakeDungeon(
 	FCataclysmDungeonSpec Spec = SpecFor(Kind, City.Tier);
 
 	// A RIFT IS FOUR FLOORS, EXACTLY, since issue #51 slice B2: the owner, 2026-11-24, "let's make them 4 floors?", one
-	// altar on each. So its depth is rolled from four to four, and the city's floor upgrades and the empire tree add
-	// nothing below: it ends at four, with `UpgradeFloors` nought. ONE DRAW STILL: `RandRange` over a range of one
+	// altar on each. So its depth is rolled from four to four. ONE DRAW STILL: `RandRange` over a range of one
 	// number takes a draw as any range does, so the stream moves exactly as it did. The walk and the timer follow from
 	// the four floors, so the timer is a 4-floor dungeon's ("Keep the short timer for rifts"). The same test as
 	// `FCataclysmDungeon::IsARift`, asked of the sender passed in, because the caller stamps `Cataclysm` on the dungeon
@@ -1591,11 +1571,22 @@ FCataclysmDungeon UCataclysmSurgeScheduler::MakeDungeon(
 		Spec.LeastFloors = HollowFloors;
 		Spec.MostFloors = HollowFloors;
 	}
-	const bool bFixedFloors = bARift || bAHollow;
+	// AND THE SIEGE, WAR'S, IS EIGHT, since 2027-01-01, by the same means. Until then it was rolled as any Quest dungeon.
+	const bool bTheSiege = Kind == ECataclysmDungeonType::Quest && Cataclysm == ECataclysmType::War;
+	if (bTheSiege)
+	{
+		Spec.LeastFloors = SiegeFloors;
+		Spec.MostFloors = SiegeFloors;
+	}
 
 	FCataclysmDungeon Dungeon;
 	Dungeon.DungeonId = DungeonId;
 	Dungeon.Type = Kind;
+	if (bTheSiege)
+	{
+		// SAID HERE AS WELL AS WITH ITS MODIFIERS (`PlaceItIsMadeAs`), because a run without a modifier table gives none.
+		Dungeon.Place = ECataclysmDungeonPlace::WarField;
+	}
 
 	// ONE BOSS, ON THE FINAL FLOOR. The design's universal rule, and set here
 	// rather than left to the field's default so that a wave-rolled dungeon and
@@ -1615,43 +1606,8 @@ FCataclysmDungeon UCataclysmSurgeScheduler::MakeDungeon(
 	Dungeon.Floors = FMath::Max(1, Stream.RandRange(Spec.LeastFloors,
 													Spec.MostFloors));
 
-	// TACTICAL ENTRY HALVES THE ROLL, BEFORE EVERY FLOOR MODIFIER: the owner, 2026-12-17, "it's reduced to half before
-	// any floor addition/subtractions". No draw is taken, so every later roll is where it was. Not a Rift's nor a
-	// Hollow's, as no floor modifier below moves one.
-	const int32 BeforeTheHalving = Dungeon.Floors; // A Cow Level's own depth, below.
-	Dungeon.FloorsRolled = BeforeTheHalving;
-	if (!bFixedFloors)
-	{
-		Dungeon.Floors = HalvedByTacticalEntry(Dungeon.Floors, HalveFloorsFrom);
-	}
-
-	// KEPT, because the hit is sized by this and not by what the upgrades
-	// below make of it. See `FCataclysmDungeon::UpgradeFloors`. Since 2026-12-17 it is Tactical Entry's halved depth
-	// where that applies, so a halved dungeon hits its city half as hard (the coordinating session's ruling F3).
-	const int32 Rolled = Dungeon.Floors;
-
-	// AND THEN THE CITY'S OWN UPGRADES MOVE IT. Both are read and the difference
-	// applied once, so a city holding both ends up with the net change rather
-	// than with whichever happened to be checked second.
-	//
-	// AFTER THE ROLL AND NOT INSTEAD OF IT, so the depth a dungeon would have
-	// had is still drawn from the same range with the same draw. Rolling a
-	// different range would change every later roll in the run.
-	//
-	// AND THE EMPIRE UPGRADE TREE'S FLOORS WITH THEM, which are added floors in the same sense: counted in `UpgradeFloors`
-	// below, so the timer and the walk grow with them and the hit does not. Issue #2741 slice 4, W3. Collapsed
-	// Passages can make it negative, and the clamp at half the starting depth holds then too: see `UpgradedFloors`. The
-	// starting depth is `Rolled`, the one `MinimumWalkDays` reads: the roll, halved first by Tactical Entry. A Rift's and
-	// a Hollow's floors are not moved at all, so they stay as they are.
-	if (!bFixedFloors)
-	{
-		Dungeon.Floors = UpgradedFloors(Rolled, ECataclysmDungeonSubType::None, &City);
-	}
-
-	// WHAT THE UPGRADES MOVED, TAKEN AFTER THE CLAMP. Not the sum of the upgrades:
-	// where the clamp at half the starting depth stopped the change short, the
-	// two differ, and `BiteScale` must get back exactly the floors that were rolled.
-	Dungeon.UpgradeFloors = Dungeon.Floors - Rolled;
+	// NOTHING MOVES THEM AFTER THE ROLL, since 2027-01-01.
+	Dungeon.bShortDepth = true;
 
 	// AND WHAT IT DOES DIFFERENTLY. Rolled after the depth so the depth is drawn
 	// from the same place in the stream it always was, and before the walk cost
@@ -1687,50 +1643,16 @@ FCataclysmDungeon UCataclysmSurgeScheduler::MakeDungeon(
 		Dungeon.SubType = Fixed;
 	}
 
-	// A COW LEVEL'S FLOORS ARE NEVER LOWERED: not by Tactical Entry, the empire tree or the city. The owner, 2026-12-27:
-	// "Cow levels aren't supposed to let you reduce the number of floors". Floors added still deepen it: it is what it
-	// rolled plus what is added less what is taken, and never less than it rolled. Put right here, after the draw that
-	// makes it one, so no draw moves; and before the walk, the timer and the bite, which all read its depth.
-	if (Dungeon.SubType == ECataclysmDungeonSubType::CowLevel)
-	{
-		Dungeon.Floors = bFixedFloors ? BeforeTheHalving : UpgradedFloors(BeforeTheHalving, Dungeon.SubType, &City);
-		Dungeon.UpgradeFloors = Dungeon.Floors - BeforeTheHalving;
-	}
-
-	// AND HOW LONG WALKING IT COSTS, WHICH IS NOT THE SAME QUESTION AS HOW DEEP
-	// IT IS. One floor costs one day to begin with, so this starts at the floor
-	// count; "Dungeons here take 4 less days to beat" lowers it WITHOUT lowering
-	// the floor count, which is what lets an invested player walk a fifty floor
-	// dungeon in as few as 25 days, half its starting depth. The dungeon is still
-	// fifty floors deep, still worth what that is worth, and still bites on the
-	// schedule below.
-	//
-	// A MINIMUM OF ONE DAY, which the sheet states. A dungeon that cost no time
-	// at all would be free, and the empire layer's whole tension is that nothing
-	// is.
-	//
-	// EXCEPT ON A COW LEVEL, WHERE THE UPGRADE IS NOT READ AT ALL. "Time to
-	// complete is doubled and cannot be reduced" is two rules, and doubling the
-	// already-reduced figure would honour only the first: a city that bought the
-	// walk-days upgrade would still get its four days off, halved. So the
-	// doubling is applied to what the depth alone costs.
-	//
-	// IT IS STILL THE SLOWEST DUNGEON THERE IS, which is the trade the design
-	// document sets against "ridiculous amounts of loot".
-	Dungeon.WalkDays = WalkDaysAsMade(Dungeon.Floors, Dungeon.SubType, City);
+	// AND HOW LONG WALKING IT COSTS: a day a floor, and two on a Cow Level, whose "Time to complete is doubled and cannot
+	// be reduced". What the empire tree takes off is taken when it is read, `UCataclysmEmpireRun::EffectiveWalkDaysFor`.
+	Dungeon.WalkDays = WalkDaysAsMade(Dungeon.Floors, Dungeon.SubType);
 
 	// THE TIMER COMES FROM THE DEPTH AND THEN VARIES. `ResolveDaysFor` is the
 	// day clock's; the jitter is what stops two dungeons of one depth coming due
 	// on the same day. See `ResolveJitter`.
 	//
-	// SO THE FLOOR UPGRADES MOVE THE TIMER TOO, and that is the point rather
-	// than a side effect. They do not move the size of the hit: `BiteScale`
-	// reads the floors that were rolled.
-	//
-	// Depth and reward are the same axis, which `CLAUDE.md`
-	// states: a deeper dungeon is worth more and slower to bite, and a shallower
-	// one is poorer and bites sooner. Adjusting the timer separately would break
-	// the trade the whole strategy layer rests on.
+	// Depth and reward are the same axis, which `CLAUDE.md` states: a deeper dungeon is worth more and slower to bite, and
+	// a shallower one is poorer and bites sooner.
 	//
 	// THE WALK COST ABOVE IS NOT AN INPUT HERE, AND MUST NOT BECOME ONE. Depth
 	// and time come apart as soon as a player invests, so a dungeon made quicker

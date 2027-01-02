@@ -65,6 +65,7 @@
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmMinionBodies.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
+#include "AbilitySystem/CataclysmVoidSpearLook.h"
 // For the floor a thrown trap lands on, `FloorSurfaceUnder` (WAR-DAG-S-3, 2026-12-09).
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 // For the row a W8 trap is given, `RowForItsTrap` (issue #2972, slice WS3).
@@ -830,6 +831,10 @@ void UCataclysmSkillTemplate::DrawItsOwnEffects(ECataclysmVisualMoment Moment, c
 		CataclysmSkillTemplateFile::PlayLater(Avatar(), Later, Row, What, Type, Where);
 	};
 	Place.bLaterBlow = bRepeatsTheUse;
+	Place.bDragsToItself = Moment == ECataclysmVisualMoment::Arrive && FromWornRows(PullsToWhereItBurstsStat) > 0.0f;
+	// THE RULE'S OWN QUESTION (`bToItsArrival` where a movement skill lands): where an enemy ends does not tell it, for a wall may stop it on its way.
+	Place.bDragsToItsArrival = (Moment == ECataclysmVisualMoment::Arrive || Moment == ECataclysmVisualMoment::Dragged) && Params.bPullsToStart
+		&& FromWornRows(UCataclysmMovementSkill::PullsToItsArrivalStat) > 0.0f;
 	Place.bByItself = bByItself;
 	Place.Seconds = Seconds;
 	Place.bFromACopy = bFreeRepeatHasOrigin && !Device;
@@ -7912,6 +7917,24 @@ namespace
 		float WithinCm = 0.0f;
 		float Seconds = 0.0f;
 		int32 Left = 0;
+		/** As what it is drawn. */
+		FName LooksAs;
+		FName Type;
+
+		/** The spear out of the dead one, over to the next, and in that one (2027-01-01). */
+		void ShowItFliesTo(AActor& By, AActor& Next, const FVector& From) const
+		{
+			FCataclysmVisualPlace Place;
+			Place.At = From;
+			Place.Toward = Next.GetActorLocation();
+			Place.Body = &Next;
+			FCataclysmSkillVisuals::Play(&By, LooksAs, ECataclysmVisualMoment::TornFree, Type, Place);
+			if (FCataclysmSkillVisuals::HasFor(LooksAs, ECataclysmVisualMoment::Pinned))
+			{
+				const FGameplayTag Pin = UCataclysmSkillEffects::PinnedTag();
+				FCataclysmSkillVisuals::BeginWound(By, Next, LooksAs, Type, From, MakeArrayView(&Pin, 1), ECataclysmVisualMoment::Pinned);
+			}
+		}
 
 		/** False once it holds nobody and flies on no more. */
 		bool FliesOnAfterADeath()
@@ -7934,6 +7957,7 @@ namespace
 				if (IsValid(Next) && Next != Now && !UCataclysmSkillEffects::IsDead(Next)
 					&& !UCataclysmSkillTemplate::AtNoHealth(Next) && UCataclysmSkillEffects::ApplyPin(By, Next, Seconds))
 				{
+					ShowItFliesTo(*By, *Next, At);
 					Held = Next;
 					At = Next->GetActorLocation();
 					return true;
@@ -7959,6 +7983,8 @@ void UCataclysmSkillTemplate::SendThePinOnFrom(AActor* Self, AActor* Held) const
 	Pin->Thrower = Self;
 	Pin->Held = Held;
 	Pin->At = Held->GetActorLocation();
+	Pin->LooksAs = LooksAs();
+	Pin->Type = TypeItsEffectsAreDrawnAs();
 	constexpr float AskedEverySeconds = 0.05f;
 	FCataclysmUntilOver::Ask(*Mine, *World, AskedEverySeconds, [Pin]() { return Pin->FliesOnAfterADeath(); });
 }
@@ -7966,9 +7992,20 @@ void UCataclysmSkillTemplate::SendThePinOnFrom(AActor* Self, AActor* Held) const
 ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveAHoleAt(const FVector& Where) const
 {
 	// `SpawnPull` REFUSES A FIGURE OF NOUGHT, which is what each is with no row.
-	return ACataclysmGroundZone::SpawnPull(Avatar(), Where, AreaFromWornRowsCm(HoleDrawsWithinMetresStat),
+	AActor* const Self = Avatar();
+	ACataclysmGroundZone* const Hole = ACataclysmGroundZone::SpawnPull(Self, Where, AreaFromWornRowsCm(HoleDrawsWithinMetresStat),
 										   FromWornRows(LeavesAHoleSecondsStat),
 										   FromWornRows(HoleDrawsMetresPerSecondStat) * 100.0f, /*bSeen=*/true);
+	// SHOWN AS THE SKILL'S OWN HOLE, and with what runs from everybody it draws (Collapse), for a skill that has both.
+	if (Hole && Self && FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::LeftBehind)
+		&& FCataclysmSkillVisuals::HasFor(LooksAs(), ECataclysmVisualMoment::HoldsAPlace))
+	{
+		TArray<TWeakObjectPtr<UObject>> Shown =
+			FCataclysmSkillVisuals::BeginStanding(*Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::LeftBehind, Hole->GetActorLocation(), Hole->RadiusCm);
+		Shown.Append(FCataclysmSkillVisuals::BeginStanding(*Self, LooksAs(), TypeItsEffectsAreDrawnAs(), ECataclysmVisualMoment::HoldsAPlace, Hole->GetActorLocation(), Hole->RadiusCm));
+		Hole->ShowAs(MoveTemp(Shown));
+	}
+	return Hole;
 }
 
 TOptional<FVector> UCataclysmSkillTemplate::PullToTheStrongestFirst(const FVector& Centre, const TArray<AActor*>& Caught)
@@ -9342,7 +9379,11 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 			{
 				Zone->ShowItsCurse();
 				ShowTheZoneAsItsOwn(*Zone, FVector::ZeroVector);
-				Zone->LieAs(ECataclysmFloorKind::Streams);
+				// NOT UNDER THE AXIS: its floor turns round the spear, and its own look lays it.
+				if (LooksAs() != FName(FCataclysmVoidSpearLook::UltimateRow))
+				{
+					Zone->LieAs(ECataclysmFloorKind::Streams);
+				}
 			}
 			if (const float FollowsCm = FromWornRows(GroundFollowsAimStat) * 100.0f; FollowsCm > 0.0f)
 			{

@@ -21,6 +21,8 @@ import crests  # noqa: E402
 import cuirass_ornament  # noqa: E402
 import ornament  # noqa: E402
 import player_armour  # noqa: E402
+import player_armour_arms  # noqa: E402
+import player_armour_low  # noqa: E402
 
 
 def strap(step: float = 0.02) -> ornament.Field:
@@ -82,9 +84,9 @@ def helm(m, across: int = 2048) -> dict:
         middle, half = 0.5 * wide, wide * reach / 360.0
         rose = (middle, brow_low + 0.5 * high + 0.25)                           # where the two halves meet under the comb's foot
         got = sheet.box(rose[0] - 1.0, rose[1] - 1.0, rose[0] + 1.0, rose[1] + 1.0)
-        sheet.taken[got[0]] |= np.hypot(got[1] - rose[0], got[2] - rose[1]) < 0.85
-        cuirass_ornament.boss(sheet, rose, 0.78)
-        ornament.lay(sheet, ornament.band(half, high, 61, step=step, point=point).mirrored(), [(middle - half, brow_low), (middle + half, brow_low)], inner=1.0)
+        sheet.taken[got[0]] |= np.hypot(got[1] - rose[0], got[2] - rose[1]) < 0.62
+        cuirass_ornament.boss(sheet, rose, 0.58)
+        ornament.lay(sheet, ornament.etched(half, high, 61, step=step, like=3.2, point=point).mirrored(), [(middle - half, brow_low), (middle + half, brow_low)], inner=1.0)
         return ornament.worn(sheet, 43, dents=14, scratches=220)
     for at, size in (((0.0, 0.5 * (brow_low + brow_high)), 1.0), ((wide, 0.5 * (brow_low + brow_high)), 1.0), ((0.0, 1.7), 0.8), ((wide, 1.7), 0.8)):
         got = sheet.box(at[0] - 1.2 * size, at[1] - 1.2 * size, at[0] + 1.2 * size, at[1] + 1.2 * size)
@@ -284,7 +286,7 @@ def collar(step: float = 0.035) -> dict:
     for x in np.arange(0.2, f.wide, 0.4):
         got = f.box(x - 0.08, 0.5 * (low + 0.3 + top) - 0.08, x + 0.08, 0.5 * (low + 0.3 + top) + 0.08)
         f.h[got[0]] -= 0.35 * (np.hypot(got[1] - x, got[2] - 0.5 * (low + 0.3 + top)) < 0.06)
-    ornament.wire(f, [(0.0, low + 0.13), (f.wide, low + 0.13)], 0.12, 1.3, twist=0.5)
+    ornament.wire(f, [(0.0, low + 0.13), (f.wide, low + 0.13)], 0.11, 0.8, twist=0.5)
     ornament.cut(f, [(0.0, low - 1.5), (f.wide, low - 1.5)], 0.07, 0.4)
     return ornament.worn(f, 113, dents=8, scratches=120)
 
@@ -305,9 +307,9 @@ def cuff(m, step: float = 0.035) -> dict:
     """A gauntlet's cuff, unrolled: a gilded filigree border of 3 cm round its wide end, a gold line and beads at the wrist."""
     marks = piece_of(m, "gauntlet left cuff")["marks"]
     f = ornament.Field(marks["wide"], marks["tall"], step)
-    ornament.lay(f, ornament.band(f.wide, 3.0, 107, step=step), [(0.0, 0.1), (f.wide, 0.1)], inner=1.0)
+    ornament.lay(f, ornament.etched(f.wide, 1.7, 107, step=step), [(0.0, 0.1), (f.wide, 0.1)], inner=1.0)
     ornament.wire(f, [(0.0, f.tall - 0.7), (f.wide, f.tall - 0.7)], 0.1, 0.8)
-    ornament.beads(f, [(0.0, f.tall - 1.05), (f.wide, f.tall - 1.05)], 0.1, 0.3, 0.9)
+    ornament.cut(f, [(0.0, f.tall - 1.05), (f.wide, f.tall - 1.05)], 0.1, 0.5)
     return ornament.worn(f, 109, dents=6, scratches=90)
 
 
@@ -492,9 +494,9 @@ def shoulder(m, show: bool, across: int = 1400):
         ornament.beads(sheet, (ring - half) * (5.3 / 5.9) + half, 0.11, 0.3, 1.0)
         cuirass_ornament.rose(sheet, (half, half), 2.4)
     turns = np.linspace(-0.5 * math.pi, 1.5 * math.pi, 145)                      # the band's two ends meet under the neck guard
-    rim = np.stack((half + (cup.radius * cup.edge(turns) - 1.0) * np.cos(turns), half + (cup.radius * cup.edge(turns) - 1.0) * np.sin(turns)), 1)
+    rim = np.stack((half + (cup.radius * cup.edge(turns) - 0.85) * np.cos(turns), half + (cup.radius * cup.edge(turns) - 0.85) * np.sin(turns)), 1)
     long = float(np.linalg.norm(np.diff(rim, axis=0), axis=1).sum())
-    ornament.lay(sheet, ornament.band(long, 3.0, 81 + seed, step=step), rim, inner=1.0)
+    ornament.lay(sheet, ornament.etched(long, 1.7, 81 + seed, step=step), rim, inner=1.0)
     return ornament.worn(sheet, 89 + seed, inside=inside, dents=12, scratches=200), kept
 
 
@@ -506,15 +508,66 @@ def lame() -> dict:
     for x in np.arange(0.2, f.wide, 0.4):
         got = f.box(x - 0.08, 0.35, x + 0.08, 0.51)
         f.h[got[0]] -= 0.35 * (np.hypot(got[1] - x, got[2] - 0.43) < 0.06)
-    ornament.wire(f, [(0.0, 0.92), (f.wide, 0.92)], 0.13, 1.4, twist=0.5)
+    ornament.wire(f, [(0.0, 0.92), (f.wide, 0.92)], 0.12, 0.8, twist=0.5)
     ornament.wire(f, [(0.0, 2.7), (f.wide, 2.7)], 0.34, 1.0, gold=0.0, edge=0.3)
     return ornament.worn(f, 97, dents=10, scratches=160)
+
+
+def blackened(f, strip, line, inner: float = 1.0) -> None:
+    """An etched border WITHOUT gold: its leaves are the plate's own iron, the ground between them lies deeper and is black."""
+    strip.gold[:] = 0.0
+    strip.h -= ornament.STANDS
+    ornament.lay(f, strip, line, inner=inner)
+
+
+def cannon() -> dict:
+    """The lames of the upper arm and under the elbow: dark iron, a flat step along the lower edge and one engraved line over it."""
+    f = ornament.Field(*player_armour_arms.CANNON_PICTURE, 0.03)
+    for at, wide, deep in ((0.95, 0.09, 0.5), (1.25, 0.06, 0.35)):
+        ornament.cut(f, [(0.0, at), (f.wide, at)], wide, deep)
+    return ornament.worn(f, 151, dents=6, scratches=90)
+
+
+def elbow() -> dict:
+    """The elbow's cup: seven grooves that spread from its point to both sides, as on a fluted harness, and a line inside its edge."""
+    f = ornament.Field(*player_armour_arms.CUP_PICTURE, 0.025)
+    middle = np.array((0.5 * f.wide, 0.5 * f.tall))
+    for side in (-1.0, 1.0):
+        for lean in (-0.5, -0.25, 0.0, 0.25, 0.5):
+            way = np.array((side * math.cos(lean), math.sin(lean)))
+            ornament.cut(f, [middle + 2.0 * way, middle + (7.6 - 3.0 * abs(lean)) * way], 0.16, 0.9)
+    return ornament.worn(f, 157, dents=5, scratches=60)
+
+
+def wing() -> dict:
+    """The elbow's wing: a shell's grooves from its middle, and inside its edge a gilded strip with a punched line."""
+    size = player_armour_arms.WING_PICTURE
+    f = ornament.Field(size, size, 0.02)
+    middle, turns = np.array((0.5 * size, 0.5 * size)), np.linspace(0, 2 * math.pi, 97)
+    for k in range(18):
+        way = np.array((math.cos(2 * math.pi * k / 18), math.sin(2 * math.pi * k / 18)))
+        ornament.cut(f, [middle + 1.3 * way, middle + 2.9 * way], 0.15, 0.8)
+    for radius, wide, high in ((3.25, 0.1, 0.7), (4.1, 0.1, 0.7)):
+        ornament.wire(f, middle + radius * np.stack((np.cos(turns), np.sin(turns)), 1), wide, high)
+    ornament.beads(f, middle + 3.68 * np.stack((np.cos(turns), np.sin(turns)), 1), 0.17, 0.44, 0.7)
+    return ornament.worn(f, 163, dents=2, scratches=40)
+
+
+def cuisse(size, seed: int, low: bool = True) -> dict:
+    """A leg's plate: two engraved lines beside its low ridge, and a narrow etched border along its edges, iron on black, without gold."""
+    f = ornament.Field(*size, 0.03)
+    blackened(f, ornament.etched(f.wide, 1.5, seed, step=f.step), [(0.0, 0.75), (f.wide, 0.75)])
+    blackened(f, ornament.etched(f.wide, 1.5, seed + 1, step=f.step), [(0.0, f.tall - 0.75), (f.wide, f.tall - 0.75)], -1.0)
+    for side in (-1.0, 1.0):
+        ornament.cut(f, [(0.5 * f.wide + side * 1.6, 2.8), (0.5 * f.wide + side * 1.0, 0.5 * f.tall), (0.5 * f.wide + side * 1.6, f.tall - 2.8)], 0.09, 0.5)
+    return ornament.worn(f, seed, dents=8, scratches=120)
 
 
 def pictures(folder: pathlib.Path, names=()) -> dict:
     """Write the pictures asked for (all of them without names); answers what each one says of itself."""
     m = cuirass_ornament.places(folder)
     made = {"strap": lambda: ornament.leathern(strap(), 3), "helm": lambda: helm(m), "visor": lambda: visor(m), "horn": lambda: horn(m), "cord": cord, "cord_iron": lambda: cord(gold=False), "comb": lambda: comb(m), "mail": mail, "bead": bead, "hand": lambda: hand(m), "cuff": lambda: cuff(m), "belt": belt}
+    made.update({"cannon": cannon, "elbow": elbow, "wing": wing, "cuisse": lambda: cuisse(player_armour_low.CUISSE_PICTURE, 167), "knee": lambda: cuisse(player_armour_low.KNEE_PICTURE, 173)})
     made.update({"shoulder_left": lambda: shoulder(m, True), "shoulder_right": lambda: shoulder(m, False), "lame": lame})
     if player_armour.Bowl(m).fitted:           # what a helm that follows its head and the chest piece's collar read
         made.update({"helm_back": lambda: etched(player_armour.BACK_PICTURE, player_armour.BACK_LINES, 127),

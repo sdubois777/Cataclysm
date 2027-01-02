@@ -56,7 +56,7 @@ def test_what_an_attack_shows_is_ended_and_its_files_are_asked_for_early():
     creature = code(SOURCE / "Character/CataclysmEnemyCharacter.cpp")
     assert "WindUpLook.EndIfBrokenOff(*this);" in body_of(creature, "void ACataclysmEnemyCharacter::Tick")
     assert "WindUpLook.End();" in body_of(creature, "void ACataclysmEnemyCharacter::EndPlay")
-    assert "FCataclysmEnemyVisuals::LoadAhead(ArchetypeRow);" in body_of(creature, "void ACataclysmEnemyCharacter::BeginPlay")
+    assert "FCataclysmEnemyVisuals::LoadAhead(EffectsRow());" in body_of(creature, "void ACataclysmEnemyCharacter::BeginPlay")
     dying = body_of(creature, "float ACataclysmEnemyCharacter::PlayDeathAnimation")
     assert dying.index("DiedWith = Clip;") < dying.index("FCataclysmEnemyVisuals::PlayDeath(*this, Clip->GetName());")
     floor = code(SOURCE / "Dungeon/CataclysmFloorContents.cpp")

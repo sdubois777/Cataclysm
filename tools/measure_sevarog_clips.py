@@ -6,8 +6,8 @@ pack has been copied into):
 
     python tools/run_editor_python.py <absolute path to this file>
 
-`ACataclysmGraveGatekeeperCharacter` plays these clips (`docs/Proposal_Death_Cataclysm_Boss.md`,
-the attack table's clip column). Dread Cleave's `Swing1_Slow` (0.527 s) and Soulfall's
+`ACataclysmGraveGatekeeperCharacter` played these clips until 2027-01-01, when The Cursed
+Abomination took its fight with clips of its own; the Gatekeeper still plays some of them. Dread Cleave's `Swing1_Slow` (0.527 s) and Soulfall's
 `Swing_In_Air` (0.287 s) were measured on 2026-12-10 by an uncommitted copy of
 `tools/measure_attack_impact.py` (the pull request body of #3279). This file is that
 measurement made repeatable, for the clips still unmeasured. It reports:

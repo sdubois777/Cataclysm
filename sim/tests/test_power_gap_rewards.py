@@ -52,10 +52,15 @@ def test_a_band_that_holds_the_reference_leaves_the_level_curve_where_it_is() ->
     assert gaps.curve.whole_levels_at_tier_ends(per_dungeon=paid) == gaps.curve.whole_levels_at_tier_ends()
 
 
-def test_the_plans_quarter_width_band_costs_the_climb_a_level() -> None:
+def test_the_plans_quarter_width_band_costs_the_climb_levels() -> None:
+    """One level at tiers 3 and 7 since 2027-01-01. Until then it was the last level, 99 in place of 100: a campaign
+    of short dungeons pays 1% more than the climb needs, which covers it there."""
     plan = next(rule for rule in gaps.RULES if rule.name.startswith("A:"))
     paid = {tier: gaps.curve.PER_DUNGEON[tier] * gaps.campaign_multiplier(plan, tier) for tier in gaps.TIERS}
-    assert gaps.curve.whole_levels_at_tier_ends(per_dungeon=paid)[-1] == 99
+    ends = gaps.curve.whole_levels_at_tier_ends()
+    with_the_band = gaps.curve.whole_levels_at_tier_ends(per_dungeon=paid)
+    assert sum(ends) - sum(with_the_band) == 2, (ends, with_the_band)
+    assert all(cut <= end for cut, end in zip(with_the_band, ends, strict=True))
 
 
 def test_rule_d_never_cuts_a_player_at_the_reference_in_any_dungeon_their_tier_spawns() -> None:

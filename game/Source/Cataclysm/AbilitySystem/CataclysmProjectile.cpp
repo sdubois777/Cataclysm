@@ -18,6 +18,7 @@
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmDeployableSelfBlast.h"
 // For the firing skill's row, captured when the shot is fired. Issue #2764, slice 2a.
+#include "Character/CataclysmPlayerFigure.h"
 #include "Character/CataclysmSkillLevels.h"
 // For a character that sends a shot back rather than being struck by it: the War Cataclysm's boss, 2026-12-11.
 #include "Character/CataclysmCharacterBase.h"
@@ -269,6 +270,10 @@ ACataclysmProjectile* ACataclysmProjectile::CircleOnlySeen(AActor* Around, const
 	if (Shot)
 	{
 		Shot->bOnlySeen = true;
+		if (Shot->PlaceholderBody && LooksLike.PlaceholderBody)
+		{
+			CataclysmPlayerFigure::KeptLike(*Shot->PlaceholderBody, *LooksLike.PlaceholderBody);
+		}
 		Shot->EndBurstRadiusCm = 0.0f;
 		Shot->CirclesItsThrower(CircleCm, /*Seconds=*/TNumericLimits<float>::Max(), SecondsPerTurn, StartYawDegrees);
 	}
@@ -2560,6 +2565,8 @@ void ACataclysmProjectile::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	// A SHOT REMOVED BEFORE IT LANDED -- a floor change, a void aura -- warns of nothing any longer.
 	DismissLandingWarning();
+	// AND WHAT SHOWED IT HANG goes with it.
+	FCataclysmSkillVisuals::EndLasting(HangLooks);
 	// NOR DOES IT KEEP A HAND EMPTY, however it went: a hand is never empty for longer than what it threw is there.
 	FCataclysmEmptyHand::NoLonger(*this);
 	// AND A SHOT REMOVED WHILE IT CARRIED ITS FIRER SETS IT DOWN, so the firer does not go on passing through bodies
@@ -2686,6 +2693,11 @@ bool ACataclysmProjectile::BeginsToHang()
 	// THE GROUND UNDER IT DRAWS, for as long as it hangs. UNSEEN: what is seen is the star.
 	ACataclysmGroundZone::SpawnPull(GetOwner(), GetActorLocation(), HangDrawsWithinCm, HangSecondsLeft, HangDrawsCmPerSecond,
 									/*bSeen=*/false);
+	if (ShowsItHanging)
+	{
+		HangLooks = ShowsItHanging(*this);
+		bWasSeenHanging = true;
+	}
 	return true;
 }
 
@@ -2701,6 +2713,7 @@ void ACataclysmProjectile::Finish()
 		bFinished = false;
 		return;
 	}
+	FCataclysmSkillVisuals::EndLasting(HangLooks);
 	bFinishedAndSettled = true;
 	bFinished = true;
 	SetActorTickEnabled(false);

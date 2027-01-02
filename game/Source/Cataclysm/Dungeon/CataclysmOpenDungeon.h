@@ -83,9 +83,23 @@ struct CATACLYSM_API FCataclysmOpenDungeon
 	 */
 	static FString OpenAPlace(UWorld* World, ECataclysmDungeonPlace Place, const TArray<FString>& Words);
 
+	/**
+	 * `Cataclysm.SiegeCommander [tier] [seed] yes`: the Siege Commander at once. War's Quest dungeon begun on its last
+	 * floor, which is his: `OpenTheSiege` on floor 8.
+	 */
+	static FString OpenTheSiegeCommander(UWorld* World, const TArray<FString>& Words);
+
 	/** How such a line is written: what one that is not understood is answered with. */
 	static FString PlaceUsageText(ECataclysmDungeonPlace Place);
 
+	/**
+	 * `Cataclysm.WarSiege <floor 1 to 8> [tier] [seed] yes`: War's Quest dungeon, begun on that floor. Everything else is as above.
+	 */
+	static FString OpenTheSiege(UWorld* World, const TArray<FString>& Words);
+
+	/** How that line is written. */
+	static FString SiegeUsageText();
+
 private:
-	static FString OpenAs(UWorld* World, const TArray<FString>& Words, ECataclysmDungeonPlace Place);
+	static FString OpenAs(UWorld* World, const TArray<FString>& Words, ECataclysmDungeonPlace Place, int32 SiegeFloor = 0);
 };

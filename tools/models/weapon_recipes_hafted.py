@@ -24,7 +24,7 @@ def haft(low, high, wide, deep, look="wood", bend=(0.0, 0.0, 0.0), name="haft", 
 
 def worn_wood(s, a, xyz):
     """Dents, and the flats a drawknife left."""
-    return {"h": 0.05 * np.minimum(0, cloud(s + 3 * a, 5, 2.4)) - 0.03 * np.abs(np.sin(2.1 * a)), "tint": 0.35 * cloud(s, 8, 9.0)}
+    return {"h": 0.05 * np.minimum(0, cloud(s + 3 * a, 5, 2.4)) + 0.02 * cloud(1.1 * a + 0.05 * s, 12, 0.9), "tint": 0.35 * cloud(s, 8, 9.0)}
 
 
 def socket(low, high, wide, deep, look="iron", name="socket", detail=None, x=0.0):
@@ -40,7 +40,7 @@ def langets(low, high, deep, look="iron", wide=0.85, rivets=2):
         out.append(bar(f"strip {side}", look, [(0, side * deep, high), (0, side * deep, low)], [(0, wide), (0.8, wide), (0.92, wide * 1.15), (1, wide * 0.3)], 0.24, power=5, sides=8, every=3.0, ends=(0, 0.3), curve=False))
         for k in range(rivets):
             z = low + (high - low) * (0.12 + 0.7 * k / max(1, rivets - 1))
-            knob = turned(f"rivet {side}{k}", look, [(0.42, 0.0), (0.36, 0.18), (0.001, 0.28)], at=(0, -deep - 0.2, z), axis="y", sides=8)
+            knob = turned(f"rivet {side}{k}", look, [(0.36, 0.0), (0.31, 0.15), (0.001, 0.24)], at=(0, -deep - 0.2, z), axis="y", sides=8)
             out.append(knob if side < 0 else knob.moved(mirror=1))
     return out
 
@@ -50,12 +50,12 @@ def butt(z, wide, deep, look="iron", long=3.0):
     return turned("shoe", look, [(wide * 1.08, 0.0), (wide * 1.12, -0.4), (wide * 1.05, -long * 0.6), (wide * 0.6, -long), (0.001, -long - 0.2)], at=(0, 0, z), squash=(1, deep / wide), sides=16, detail=rings_cut((0.5,)))
 
 
-def along_edge(lines=(), gold=(), blood=None, seed=1, drawn=None, dents=0.05):
+def along_edge(lines=(), gold=(), blood=None, seed=1, drawn=None, dents=0.012):
     """The `detail` of a head: lines cut along its edge at so many cm from it, others filled with metal, a groove that has drunk, and `drawn(at)` more."""
     def detail(at):
         d = at["inward"]
         free = smooth(0.7, 1.3, at["rim"])
-        h, deep, bright, red = dents * np.minimum(0, cloud(at["x"] + 1.7 * at["z"], seed, 1.9)) * smooth(1.5, 3.0, d), 0 * d, 0 * d, 0 * d
+        h, deep, bright, red = dents * np.minimum(0, cloud(at["x"] + 1.7 * at["z"], seed, 1.9)) * np.maximum(0, cloud(1.7 * at["x"] - at["z"], seed + 40, 1.9)) * smooth(1.5, 3.0, d), 0 * d, 0 * d, 0 * d
         for place in lines:
             q = np.clip(1 - np.abs(d - place) / 0.13, 0, 1) * free
             h, deep = h - 0.07 * q, np.maximum(deep, 0.9 * q)
@@ -149,7 +149,7 @@ def cleaver():
     return [
         haft(-12.0, 71.5, [(0, 1.7), (0.12, 1.4), (1, 1.5)], [(0, 1.35), (0.12, 1.1), (1, 1.15)], look="black wood"),
         plate("head", "blade", [(1.0, 70.6), (8, 71.2), (16.4, 72)], [(1.0, 49.5), (7, 47.6), (15.0, 44.6)], [(15.0, 44.6), (17.4, 52), (17.9, 61), (16.4, 72)], thick=[(0, 0.95), (0.3, 0.52), (1, 0.42)], bevel=3.6, seed=221, nicks=2.6, bright=0.6,
-              detail=along_edge(lines=(5.0,), blood=(6.2, 7.4), seed=6, drawn=pierced, dents=0.07)),
+              detail=along_edge(lines=(5.0,), blood=(6.2, 7.4), seed=6, drawn=pierced, dents=0.02)),
         *[bar(f"band {k}", "iron", [(0, 0, z - 1.5), (0, 0, z + 1.5)], 1.95, 1.65, power=3.6, sides=16, every=1.5, ends=(0.25, 0.25), curve=False) for k, z in enumerate((51.5, 60, 68.8))],
         *[spike(f"barb {k}", "iron", [(-1.2, 0, z), (-3.6, 0, z - 0.4), (-5.6, 0, z - 2.4), (-5.9, 0, z - 4.6)], 1.05, flat=0.7) for k, z in enumerate((52.2, 60.7, 69.4))],
         *[turned(f"nail {k}{side}", "iron", [(0.5, 0.0), (0.42, 0.2), (0.001, 0.32)], at=(3.0, -0.72, z), axis="y", sides=8).moved(mirror=None if side else 1) for k, z in enumerate((52, 60, 68)) for side in (0, 1)],
@@ -208,7 +208,7 @@ def long_haft(low, high, look="wood", wide=1.8, deep=1.6, second=-24.0, wound="l
 
 def greataxe():
     wing = plate("bit", "blade", [(1.2, 114.5), (8, 113.6), (15, 117.4), (20.5, 126)], [(1.2, 97.0), (8, 98.0), (14, 94.0), (18.8, 84.5)], [(18.8, 84.5), (25.6, 93.5), (27.8, 105), (26.0, 117), (20.5, 126)],
-                 thick=[(0, 2.5), (0.3, 1.45), (1, 0.62)], bevel=4.0, seed=251, nicks=2.0, every=2.4, bright=0.6, detail=along_edge(lines=(5.2, 5.9), seed=11, dents=0.09))
+                 thick=[(0, 2.5), (0.3, 1.45), (1, 0.62)], bevel=4.0, seed=251, nicks=2.0, every=2.4, bright=0.6, detail=along_edge(lines=(5.2, 5.9), seed=11, dents=0.02))
     return [*long_haft(-34, 119), wing, wing.moved(mirror=0, name="bit behind"), socket(94.5, 117.0, 2.9, 2.6, detail=rings_cut((1.6, 20.9))), *langets(72, 96, 1.66, wide=1.0, rivets=3), butt(-33, 2.0, 1.8, long=4.0)]
 
 
@@ -221,7 +221,7 @@ def headsmans_axe():
         return {"h": h, "deep": deep}
     return [*long_haft(-34, 122, look="black wood", wound="cord", pitch=0.55, skin="linen"),
             plate("blade", "blade", [(1.2, 120.5), (10, 121.4), (19, 124.0), (25.0, 126)], [(1.2, 100.5), (8, 98.6), (14.5, 91), (19.0, 75.0)], [(19.0, 75.0), (26.4, 84), (29.4, 98), (28.8, 113), (25.0, 126)],
-                  thick=[(0, 2.2), (0.3, 1.25), (1, 0.6)], bevel=5.0, seed=261, nicks=1.7, every=2.4, bright=0.75, detail=along_edge(lines=(6.4,), seed=12, drawn=marks, dents=0.09)),
+                  thick=[(0, 2.2), (0.3, 1.25), (1, 0.6)], bevel=5.0, seed=261, nicks=1.7, every=2.4, bright=0.75, detail=along_edge(lines=(6.4,), seed=12, drawn=marks, dents=0.02)),
             socket(98.5, 122.5, 2.8, 2.5), bar("poll", "iron", [(-1.6, 0, 110.5), (-6, 0, 110.5), (-9.5, 0, 110.5)], [(0, 6.4), (0.6, 5.2), (1, 5.8)], [(0, 2.4), (0.6, 2.2), (1, 2.7)], power=5, sides=16, every=2.0, ends=(0, 0.6)),
             *langets(76, 100, 1.66, wide=1.0, rivets=3), butt(-33, 2.0, 1.8, long=4.0)]
 
@@ -290,7 +290,7 @@ def gorefeast():
 
 def dented(s, a, xyz):
     """An iron block that has been used."""
-    return {"h": 0.10 * np.minimum(0, cloud(xyz[..., 0] + 1.3 * xyz[..., 2] + 0.7 * xyz[..., 1], 17, 1.7)), "tint": 0.3 * cloud(xyz[..., 2] - xyz[..., 0], 19, 4.0)}
+    return {"h": 0.07 * np.minimum(0, cloud(xyz[..., 0] + 1.3 * xyz[..., 2] + 0.7 * xyz[..., 1], 17, 1.7)), "tint": 0.3 * cloud(xyz[..., 2] - xyz[..., 0], 19, 4.0)}
 
 
 def warhammer():
@@ -349,9 +349,13 @@ def rams_head():
 
 
 def horn_rings(s, a, xyz):
-    q = (s / 1.35) % 1.0
-    ridge = np.where(q < 0.3, smooth(0.0, 0.3, q), 1 - smooth(0.3, 1.0, q)) * (1 - smooth(24, 34, s))
-    return {"h": 0.24 * ridge, "deep": 0.8 * (1 - smooth(0.0, 0.3, ridge)) * (1 - smooth(24, 34, s))}
+    """A ram's: no two rings are as wide or as high, some run into the next, and fine lines go round between them."""
+    way = s / 1.35 + 0.55 * cloud(s, 31, 3.1) + 0.14 * cloud(a + 2 * s, 33, 2.3)
+    q, which, fade = way % 1.0, np.floor(way), 1 - smooth(24, 34, s)
+    high = 0.13 + 0.09 * cloud(7.3 * which, 35, 1.0)
+    ridge = np.where(q < 0.3, smooth(0.0, 0.3, q), 1 - smooth(0.3, 1.0, q))
+    fine = np.abs(np.sin(np.pi * (s / 0.21 + 1.5 * cloud(s, 37, 1.7) + 0.2 * cloud(3 * a, 38, 1.0))))
+    return {"h": (high * ridge - 0.016 * (1 - fine) ** 3) * fade, "deep": 0.9 * (1 - smooth(0.0, 0.42, ridge)) * fade}
 
 
 def morning_star():

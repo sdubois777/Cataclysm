@@ -199,7 +199,7 @@ namespace CataclysmFieldStanding
 			}
 			for (const FCataclysmFieldTrench& Each : Plan.Field.Trenches)
 			{
-				for (const int32 Over : Each.Ways)
+				for (const int32 Over : Each.WaysOver())
 				{
 					Keep(KeptLow, FIntRect(Each.X - Round, Over - Round, Each.X + Round + 1, Over + FCataclysmFieldMaker::WayWide + Round));
 					Keep(Kept, FIntRect(Each.X - 1, Over, Each.X + 2, Over + FCataclysmFieldMaker::WayWide));
@@ -437,6 +437,12 @@ namespace CataclysmFieldStanding
 
 		void Fill(bool bKeepsSquads)
 		{
+			if (Plan.Field.bCommanders)
+			{
+				// NOTHING STANDS IN THE SIEGE COMMANDER'S STRIPS: they are where his orders are read.
+				FindTheWay();
+				return;
+			}
 			const int32 Total = Plan.Width * Plan.Height;
 			Open.Init(false, Total);
 			for (int32 Index = 0; Index < Total; ++Index)

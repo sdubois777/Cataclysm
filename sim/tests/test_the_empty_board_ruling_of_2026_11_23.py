@@ -1,5 +1,7 @@
 """The empty-board surge as the owner ruled it on 2026-11-23, issue #2865.
 
+THE FOUR IS TWELVE SINCE 2027-01-01 and the eight is 24, when dungeons became short; the tests hold today's figures.
+
 THE RULING, VERBATIM "yes, your rec":
   1. the board counts as empty when no ORDINARY dungeon stands; Quest dungeons, the
      Cataclysm boss dungeon and Fallen City dungeons do not count;
@@ -53,7 +55,7 @@ def a_standing_city(sim: Simulation):
     raise AssertionError("the whole empire has already fallen")
 
 
-def parked(cfg: TuningConfig, since: float = 999.0, last_count: int = 8) -> Simulation:
+def parked(cfg: TuningConfig, since: float = 999.0, last_count: int = 24) -> Simulation:
     """An empty board, the clock not due, and a last surge of `last_count` dungeons that
     the next `step` sees as `since` days ago. `test_surge_when_the_board_empties.parked`,
     with the last count settable."""
@@ -102,45 +104,46 @@ class TestOnlyAnOrdinaryDungeonKeepsTheBoardFull:
         assert sim.surges_from_empty_board == 0
 
 
-class TestItBringsTheScheduledCountPlusFour:
+class TestItBringsTheScheduledCountPlusTwelve:
     """The owner's ruling of 2026-11-24, chosen option verbatim "Flat +4, no stacking": an empty-board surge is the
     scheduled count plus `empty_board_surge_extra`, never grown from the previous wave. The cap and the lethality
     multiplier apply after the +4, as to any wave: the coordinating session's judgement of the same day."""
 
-    def test_eight_plus_four_is_twelve(self):
+    def test_twenty_four_plus_twelve_is_thirty_six(self):
         sim = Simulation(ruled(), seed=1)
         sim.surge_index = 1                     # past the opening wave
-        assert sim.surge_count() == 8
-        assert sim.surge_count(from_empty_board=True) == 12
+        assert sim.surge_count() == 24
+        assert sim.surge_count(from_empty_board=True) == 36
 
     def test_never_grown_from_the_previous_wave(self):
-        """THE RULING OF 2026-11-23 GREW IT FROM THE LAST WAVE and was superseded: a last wave of 20 does not make
-        this one 24."""
-        sim = parked(ruled(), last_count=20)
+        """THE RULING OF 2026-11-23 GREW IT FROM THE LAST WAVE and was superseded: a last wave of 40 does not make
+        this one 52."""
+        sim = parked(ruled(), last_count=40)
         sim.surge_index = 1
-        assert sim.surge_count(from_empty_board=True) == 12
+        assert sim.surge_count(from_empty_board=True) == 36
 
-    def test_the_cap_applies_after_the_four(self):
-        cfg = ruled(surge_dungeon_count=13)
+    def test_the_cap_applies_after_the_twelve(self):
+        cfg = ruled(surge_dungeon_count=39)
         sim = Simulation(cfg, seed=1)
         sim.surge_index = 1
-        assert sim.surge_count(from_empty_board=True) == cfg.surge_count_max == 14
+        assert sim.surge_count(from_empty_board=True) == cfg.surge_count_max == 42
 
-    def test_the_lethality_multiplier_applies_after_the_four(self):
+    def test_the_lethality_multiplier_applies_after_the_twelve(self):
         sim = Simulation(ruled(surge_dungeon_multiplier=1.25), seed=1)
         sim.surge_index = 1
-        assert sim.surge_count(from_empty_board=True) == int(12 * 1.25) == 15
+        assert sim.surge_count(from_empty_board=True) == int(36 * 1.25) == 45
 
     def test_control_with_the_switch_off_it_is_the_scheduled_size(self):
         sim = Simulation(todays(), seed=1)
         sim.surge_index = 1
-        assert sim.surge_count(from_empty_board=True) == sim.surge_count() == 8
+        assert sim.surge_count(from_empty_board=True) == sim.surge_count() == 24
 
     def test_the_wave_an_empty_board_fires_is_the_larger_one(self):
-        """Through `step`, not `surge_count`: the same board and seed with the larger wave on and off."""
+        """Through `step`, not `surge_count`: the same board and seed with the larger wave on and off. The limit on
+        what one surge brings is moved out of the way: with two Cataclysms at once both waves stop at it."""
         counts = {}
         for larger in (True, False):
-            sim = parked(ruled(empty_board_surge_larger=larger), last_count=8)
+            sim = parked(ruled(empty_board_surge_larger=larger, surge_new_dungeons_most=1000))
             sim.surge_index = 1
             sim.step(do_nothing)
             assert sim.surges_from_empty_board == 1
@@ -151,7 +154,7 @@ class TestItBringsTheScheduledCountPlusFour:
         """Only an empty board makes a wave larger: the clock's surge keeps `surge_count()`."""
         counts = {}
         for larger in (True, False):
-            sim = parked(ruled(empty_board_surge_larger=larger), last_count=8)
+            sim = parked(ruled(empty_board_surge_larger=larger), last_count=24)
             sim.surge_index = 1
             sim._make_dungeon(DungeonType.BASIC, a_standing_city(sim))
             sim.next_surge_day = sim.day + 1
@@ -187,4 +190,4 @@ class TestTheShippedDefaults:
         assert cfg.empty_board_counts_ordinary_only is True
         assert cfg.empty_board_surge_larger is True
         assert cfg.empty_board_surge_braked is False
-        assert cfg.empty_board_surge_extra == 4
+        assert cfg.empty_board_surge_extra == 12

@@ -63,7 +63,7 @@ def test_two_borders_are_not_the_same_border():
     assert np.corrcoef(first.ravel(), second.ravel())[0, 1] < 0.5
 
 
-def test_the_gold_on_the_breastplate_stays_between_15_and_25_of_100(tmp_path, monkeypatch):
+def test_the_gold_on_the_breastplate_stays_between_8_and_25_of_100(tmp_path, monkeypatch):
     """On the body the pictures were made for (`player_places_male.json`, the free body's places as Blender read them),
     at the size the game gets: 4096 points across."""
     m = {name: np.array(value) if isinstance(value, list) else value
@@ -71,7 +71,7 @@ def test_the_gold_on_the_breastplate_stays_between_15_and_25_of_100(tmp_path, mo
     net = player_armour.breast_net(m)
     out = player_armour.normals(net, False, player_armour.trunk_inside(m))
     said = cuirass_ornament.plate(net, out, "breast", tmp_path, cuirass_ornament.ACROSS, cuirass_ornament.CREST, True, [(6, 1), (42, 1)])
-    assert 0.15 <= said["of its front"] <= 0.25, said
+    assert 0.08 <= said["of its front"] <= 0.25, said               # at most a quarter of a piece; narrow bands and the emblem, not a gold plate
     assert said["crest triangles"] <= 2500, said
     assert said["crest cm"][1] >= 16.0, said
     assert said["rust share"] < 0.04, said

@@ -27,7 +27,7 @@
 #include "Tests/CataclysmTestRun.h"
 
 /**
- * The empire upgrade tree's slice 5b: Relentless Pursuit and the four drop rules. Issue #2741, each reading a judgement
+ * The empire upgrade tree's slice 5b: Relentless Pursuit and the three drop rules. Issue #2741, each reading a judgement
  * of the coordinating session's D5, D6 and E1 to E4 of 2026-11-19.
  *
  *   Relentless Pursuit     +5% loot quantity a point for each dungeon cleared since the last death, to +100% (D5); an
@@ -35,7 +35,7 @@
  *   Opportunistic Looting  +3% a point: the kill of an Elite or rarer drops one more gear item
  *   Plunderer's Eye        +2% a point: any kill drops one more crafting material
  *   Scavenger              +5% a point: each tier 1 to 3 crafting material a kill drops is a stack of two (E2)
- *   The High Roller        5% for each whole ten floors added: a Boss's kill drops one more Legendary or rarer item
+ *   The High Roller        held or not since 2027-01-01 (`Cataclysm.NewPassives.`)
  *
  * The run counts the clears since the last death (`UCataclysmEmpireRun::ClearsSinceLastDeath`), saved at run record
  * version 11. `Cataclysm.EmpireTreeDrops.` IS A NEW GROUP and selects these and nothing else.
@@ -50,7 +50,7 @@ namespace CataclysmEmpireTreeDropsTest
 	const FName OpportunisticLooting(TEXT("basic_expl_t1c"));	// +3% a point, Elite extra item, 8 points
 	const FName PlunderersEye(TEXT("basic_expl_t4g"));			// +2% a point, extra material, 10 points
 	const FName ScavengerNode(TEXT("basic_0000004z"));			// Artisan, +5% a point, tier 1-3 stack of two, 10 points
-	const FName HighRoller(TEXT("keystone_0000002p"));			// 5% per whole 10 floors added, a keystone
+	const FName HighRoller(TEXT("keystone_0000002p"));			// held or not, a keystone
 
 	FCataclysmEmpireTreePlayerBonuses DropBonusesOf(const FCataclysmPassiveAllocation& Tree)
 	{
@@ -89,13 +89,12 @@ namespace CataclysmEmpireTreeDropsTest
 		Run.Clock->SetResolveDays(DungeonId, Dungeon.ResolveDays);
 	}
 
-	/** A walk of these days from a default of these, with these floors added, every other count nought. */
-	FCataclysmEmpireTreeDungeonState DropsWalkOf(float DefaultWalkDays, float WalkDays, int32 FloorsAdded = 0)
+	/** A walk of these days from a default of these, every other count nought. */
+	FCataclysmEmpireTreeDungeonState DropsWalkOf(float DefaultWalkDays, float WalkDays)
 	{
 		FCataclysmEmpireTreeDungeonState State;
 		State.DefaultWalkDays = DefaultWalkDays;
 		State.WalkDays = WalkDays;
-		State.FloorsAdded = FloorsAdded;
 		return State;
 	}
 
@@ -132,13 +131,12 @@ namespace CataclysmEmpireTreeDropsTest
 	}
 
 	/** One of each chance, every other nought. */
-	FCataclysmEmpireTreeDropRules OnlyRule(float Elite, float Material, float LowTier, float Boss)
+	FCataclysmEmpireTreeDropRules OnlyRule(float Elite, float Material, float LowTier)
 	{
 		FCataclysmEmpireTreeDropRules Rules;
 		Rules.EliteExtraItemChance = Elite;
 		Rules.ExtraMaterialChance = Material;
 		Rules.LowTierMaterialExtraChance = LowTier;
-		Rules.BossLegendaryChance = Boss;
 		return Rules;
 	}
 }
@@ -148,12 +146,13 @@ namespace CataclysmEmpireTreeDropsTest
 // ---------------------------------------------------------------------------
 
 /**
- * The five nodes add up through the generated tables at full points: Relentless Pursuit 0.50 a clean clear to its 1.00
- * cap, Opportunistic Looting 0.24, Plunderer's Eye 0.20, Scavenger 0.50, The High Roller 0.05 for each ten floors.
- * CONTROL: an allocation without them gives none of the six figures.
+ * The nodes add up through the generated tables at full points: Relentless Pursuit 0.50 a clean clear to its 1.00 cap,
+ * Opportunistic Looting 0.24, Plunderer's Eye 0.20, Scavenger 0.50. THE HIGH ROLLER GIVES NO CHANCE since 2027-01-01: it
+ * is held, and a boss's own drops are drawn by it (`Cataclysm.NewPassives.`). CONTROL: an allocation without them gives
+ * none of the figures.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeDropsTableTest,
-	"Cataclysm.EmpireTreeDrops.TheFiveNodesAddUpFromTheirRows",
+	"Cataclysm.EmpireTreeDrops.TheNodesAddUpFromTheirRows",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmEmpireTreeDropsTableTest::RunTest(const FString&)
@@ -175,22 +174,20 @@ bool FCataclysmEmpireTreeDropsTableTest::RunTest(const FString&)
 	const FCataclysmEmpireTreePlayerBonuses None = DropBonusesOf(FCataclysmPassiveAllocation());
 
 	AddInfo(FString::Printf(TEXT("DROPS TABLE: per clean clear %.2f to %.2f, Elite %.2f, material %.2f, low tier %.2f, "
-								 "boss per ten floors %.2f"),
+								 "The High Roller %s"),
 							Held.LootQuantityPerCleanClear, Held.CleanClearCap, Held.EliteExtraItemChance,
 							Held.ExtraMaterialChance, Held.LowTierMaterialExtraChance,
-							Held.BossLegendaryChancePerTenFloorsAdded));
+							Held.bBossDropsGambled ? TEXT("held") : TEXT("not held")));
 	TestEqual(TEXT("Relentless Pursuit: 10 points x 5%"), Held.LootQuantityPerCleanClear, 0.50f, 0.0001f);
 	TestEqual(TEXT("to a cap of +100% (D5)"), Held.CleanClearCap, 1.00f, 0.0001f);
 	TestEqual(TEXT("Opportunistic Looting: 8 points x 3%"), Held.EliteExtraItemChance, 0.24f, 0.0001f);
 	TestEqual(TEXT("Plunderer's Eye: 10 points x 2%"), Held.ExtraMaterialChance, 0.20f, 0.0001f);
 	TestEqual(TEXT("Scavenger: 10 points x 5%"), Held.LowTierMaterialExtraChance, 0.50f, 0.0001f);
-	TestEqual(TEXT("The High Roller: 5% for each ten floors"), Held.BossLegendaryChancePerTenFloorsAdded, 0.05f,
-			  0.0001f);
+	TestTrue(TEXT("The High Roller: held"), Held.bBossDropsGambled);
+	TestFalse(TEXT("CONTROL: and not when it is not bought"), None.bBossDropsGambled);
 	TestEqual(TEXT("CONTROL: none bought, no clean clear figure"), None.LootQuantityPerCleanClear, 0.0f);
 	TestEqual(TEXT("CONTROL: and no chance"),
-			  None.EliteExtraItemChance + None.ExtraMaterialChance + None.LowTierMaterialExtraChance
-				  + None.BossLegendaryChancePerTenFloorsAdded,
-			  0.0f);
+			  None.EliteExtraItemChance + None.ExtraMaterialChance + None.LowTierMaterialExtraChance, 0.0f);
 	return true;
 }
 
@@ -227,13 +224,12 @@ bool FCataclysmEmpireTreeDropsPursuitTest::RunTest(const FString&)
 }
 
 /**
- * THE FOUR CHANCES ARE THE NODES' FIGURES, DOUBLED AT ONE DAY WHERE THE BRANCH IS EXPLORER, AND HELD AT ONE. With 25
- * floors added: Elite 0.24, material 0.20, low tier 0.50, boss 0.10 (two whole steps of ten); with 9 added the boss's is
- * 0. At a one-day walk the three Explorer chances double -- 0.48, 0.40, 0.20 -- and Scavenger's, an Artisan node's,
- * stays 0.50. An Elite chance of 0.80 doubled is held at 1.
+ * THE THREE CHANCES ARE THE NODES' FIGURES, DOUBLED AT ONE DAY WHERE THE BRANCH IS EXPLORER, AND HELD AT ONE: Elite 0.24,
+ * material 0.20, low tier 0.50. At a one-day walk the two Explorer chances double -- 0.48 and 0.40 -- and Scavenger's, an
+ * Artisan node's, stays 0.50. An Elite chance of 0.80 doubled is held at 1.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeDropsChancesTest,
-	"Cataclysm.EmpireTreeDrops.TheFourChancesAreDoubledAtOneDayWhereExplorerAndHeldAtOne",
+	"Cataclysm.EmpireTreeDrops.TheThreeChancesAreDoubledAtOneDayWhereExplorerAndHeldAtOne",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmEmpireTreeDropsChancesTest::RunTest(const FString&)
@@ -244,22 +240,17 @@ bool FCataclysmEmpireTreeDropsChancesTest::RunTest(const FString&)
 	Bonuses.EliteExtraItemChance = 0.24f;
 	Bonuses.ExtraMaterialChance = 0.20f;
 	Bonuses.LowTierMaterialExtraChance = 0.50f;
-	Bonuses.BossLegendaryChancePerTenFloorsAdded = 0.05f;
 
-	const FCataclysmEmpireTreeDropRules Walked = UCataclysmEmpireTree::DropRulesFor(Bonuses, DropsWalkOf(10.0f, 10.0f, 25));
+	const FCataclysmEmpireTreeDropRules Walked = UCataclysmEmpireTree::DropRulesFor(Bonuses, DropsWalkOf(10.0f, 10.0f));
 	TestEqual(TEXT("Elite 0.24"), Walked.EliteExtraItemChance, 0.24f, 0.0001f);
 	TestEqual(TEXT("material 0.20"), Walked.ExtraMaterialChance, 0.20f, 0.0001f);
 	TestEqual(TEXT("low tier 0.50"), Walked.LowTierMaterialExtraChance, 0.50f, 0.0001f);
-	TestEqual(TEXT("25 floors added: two whole steps, 0.10"), Walked.BossLegendaryChance, 0.10f, 0.0001f);
-	TestEqual(TEXT("9 floors added: no whole step, 0"),
-			  UCataclysmEmpireTree::DropRulesFor(Bonuses, DropsWalkOf(10.0f, 10.0f, 9)).BossLegendaryChance, 0.0f);
 
 	Bonuses.ExplorerLootDoubledAtMinimumWalk = 1;
-	const FCataclysmEmpireTreeDropRules OneDay = UCataclysmEmpireTree::DropRulesFor(Bonuses, DropsWalkOf(10.0f, 1.0f, 25));
+	const FCataclysmEmpireTreeDropRules OneDay = UCataclysmEmpireTree::DropRulesFor(Bonuses, DropsWalkOf(10.0f, 1.0f));
 	TestEqual(TEXT("one day: Elite doubled, 0.48"), OneDay.EliteExtraItemChance, 0.48f, 0.0001f);
 	TestEqual(TEXT("material doubled, 0.40"), OneDay.ExtraMaterialChance, 0.40f, 0.0001f);
 	TestEqual(TEXT("Scavenger is Artisan and stays 0.50"), OneDay.LowTierMaterialExtraChance, 0.50f, 0.0001f);
-	TestEqual(TEXT("boss doubled, 0.20"), OneDay.BossLegendaryChance, 0.20f, 0.0001f);
 
 	Bonuses.EliteExtraItemChance = 0.80f;
 	TestEqual(TEXT("0.80 doubled is held at 1"),
@@ -269,8 +260,8 @@ bool FCataclysmEmpireTreeDropsChancesTest::RunTest(const FString&)
 
 /**
  * THE GAME MODE ANSWERS THE DROP RULES FOR THE BOUND DUNGEON, AND NONE WITHOUT ONE. A game mode with the tree's bonuses
- * set: before a dungeon is entered, none; walking a dungeon of 30 floors whose default is 10 (20 added), Elite 0.24 and
- * the boss's 0.10; the same through the world, as a kill asks; and none again after leaving.
+ * set: before a dungeon is entered, none; walking one, Elite 0.24 and material 0.20; the same through the world, as a kill
+ * asks; and none again after leaving.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeDropsBoundTest,
 	"Cataclysm.EmpireTreeDrops.TheGameModeAnswersTheDropRulesForTheBoundDungeonOnly",
@@ -297,7 +288,7 @@ bool FCataclysmEmpireTreeDropsBoundTest::RunTest(const FString&)
 	Mode->SetEmpireRunForTests(Run);
 	FCataclysmEmpireTreePlayerBonuses Bonuses;
 	Bonuses.EliteExtraItemChance = 0.24f;
-	Bonuses.BossLegendaryChancePerTenFloorsAdded = 0.05f;
+	Bonuses.ExtraMaterialChance = 0.20f;
 	Mode->SetEmpireTreePlayerBonusesForTests(Bonuses);
 
 	TestFalse(TEXT("no dungeon bound: no chance"), Mode->EmpireTreeDropRulesHere().RollsAnything());
@@ -309,7 +300,6 @@ bool FCataclysmEmpireTreeDropsBoundTest::RunTest(const FString&)
 	Dungeon.CityId = City.CityId;
 	Dungeon.CityTier = City.Tier;
 	Dungeon.Floors = 30;
-	Dungeon.UpgradeFloors = 20;
 	Dungeon.Bosses = 1;
 	Dungeon.ResolveDays = 40.0f;
 	Dungeon.SpawnedDay = Run->Day();
@@ -324,13 +314,13 @@ bool FCataclysmEmpireTreeDropsBoundTest::RunTest(const FString&)
 
 	const FCataclysmEmpireTreeDropRules Here = Mode->EmpireTreeDropRulesHere();
 	const FCataclysmEmpireTreeDropRules Through = ACataclysmDungeonGameMode::EmpireTreeDropRulesIn(World);
-	AddInfo(FString::Printf(TEXT("DROPS BOUND: here Elite %.2f boss %.2f; through the world Elite %.2f boss %.2f"),
-							Here.EliteExtraItemChance, Here.BossLegendaryChance, Through.EliteExtraItemChance,
-							Through.BossLegendaryChance));
+	AddInfo(FString::Printf(TEXT("DROPS BOUND: here Elite %.2f material %.2f; through the world Elite %.2f material %.2f"),
+							Here.EliteExtraItemChance, Here.ExtraMaterialChance, Through.EliteExtraItemChance,
+							Through.ExtraMaterialChance));
 	TestEqual(TEXT("walking it: Elite 0.24"), Here.EliteExtraItemChance, 0.24f, 0.0001f);
-	TestEqual(TEXT("and 20 floors added, two steps: 0.10"), Here.BossLegendaryChance, 0.10f, 0.0001f);
+	TestEqual(TEXT("and material 0.20"), Here.ExtraMaterialChance, 0.20f, 0.0001f);
 	TestEqual(TEXT("through the world, as a kill asks: Elite 0.24"), Through.EliteExtraItemChance, 0.24f, 0.0001f);
-	TestEqual(TEXT("and 0.10"), Through.BossLegendaryChance, 0.10f, 0.0001f);
+	TestEqual(TEXT("and 0.20"), Through.ExtraMaterialChance, 0.20f, 0.0001f);
 
 	Mode->LeaveEmpireDungeon();
 	TestFalse(TEXT("left: no chance"), Mode->EmpireTreeDropRulesHere().RollsAnything());
@@ -454,7 +444,7 @@ bool FCataclysmEmpireTreeDropsEliteTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
-	const FCataclysmEmpireTreeDropRules Rules = OnlyRule(1.0f, 0.0f, 0.0f, 0.0f);
+	const FCataclysmEmpireTreeDropRules Rules = OnlyRule(1.0f, 0.0f, 0.0f);
 	FRandomStream Stream(2741);
 	const int32 FromElite = UCataclysmDropSpawner::SpawnTheTreesExtraDropsFor(
 		World, UCataclysmDropSpawner::EliteRarityStep, 0.0f, UCataclysmDropRoll::BaselineLootQuantity,
@@ -498,7 +488,7 @@ bool FCataclysmEmpireTreeDropsHigherThanEliteTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
-	const FCataclysmEmpireTreeDropRules Rules = OnlyRule(1.0f, 0.0f, 0.0f, 0.0f);
+	const FCataclysmEmpireTreeDropRules Rules = OnlyRule(1.0f, 0.0f, 0.0f);
 	int32 Expected = 0;
 	for (int32 Step = UCataclysmDropSpawner::EliteRarityStep + 1; Step <= UCataclysmDropSpawner::CataclysmBossRarityStep;
 		 ++Step)
@@ -542,7 +532,7 @@ bool FCataclysmEmpireTreeDropsMaterialTest::RunTest(const FString&)
 	FRandomStream Stream(2741);
 	const int32 Spawned = UCataclysmDropSpawner::SpawnTheTreesExtraDropsFor(
 		World, 0, 0.0f, UCataclysmDropRoll::BaselineLootQuantity, FVector::ZeroVector, Stream,
-		OnlyRule(0.0f, 1.0f, 0.0f, 0.0f));
+		OnlyRule(0.0f, 1.0f, 0.0f));
 	const FDropsOnTheFloor Found = DropsIn(World);
 	AddInfo(FString::Printf(TEXT("MATERIAL EXTRA: %d spawned, %d gear and %d materials"), Spawned, Found.Gear,
 							Found.Materials));
@@ -554,8 +544,8 @@ bool FCataclysmEmpireTreeDropsMaterialTest::RunTest(const FString&)
 
 /**
  * A CHANCE OF NOUGHT, OR A RUNG THE NODE DOES NOT NAME, DRAWS NOTHING FROM THE KILL'S STREAM: no rule on a Cataclysm
- * Boss, Opportunistic Looting on a Common, The High Roller on an Elite. So a kill with none of the nodes bought rolls
- * exactly what it rolled before slice 5b.
+ * Boss, Opportunistic Looting on a Common. So a kill with none of the nodes bought rolls exactly what it rolled before
+ * slice 5b.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeDropsNoDrawTest,
 	"Cataclysm.EmpireTreeDrops.AChanceOfNoughtOrARungNotNamedDrawsNothingFromTheStream",
@@ -575,8 +565,7 @@ bool FCataclysmEmpireTreeDropsNoDrawTest::RunTest(const FString&)
 	struct FCase { const TCHAR* What; int32 Step; FCataclysmEmpireTreeDropRules Rules; };
 	const FCase Cases[] = {
 		{ TEXT("no rule on a Cataclysm Boss"), 5, FCataclysmEmpireTreeDropRules() },
-		{ TEXT("Opportunistic Looting on a Common"), 0, OnlyRule(1.0f, 0.0f, 0.0f, 0.0f) },
-		{ TEXT("The High Roller on an Elite"), UCataclysmDropSpawner::EliteRarityStep, OnlyRule(0.0f, 0.0f, 0.0f, 1.0f) },
+		{ TEXT("Opportunistic Looting on a Common"), 0, OnlyRule(1.0f, 0.0f, 0.0f) },
 	};
 	for (const FCase& One : Cases)
 	{
@@ -658,13 +647,14 @@ bool FCataclysmEmpireTreeDropsScavengerTest::RunTest(const FString&)
 }
 
 /**
- * THE HIGH ROLLER'S RARITY IS LEGENDARY OR RARER, IN THE ORDINARY ROLL'S SHARES. 4000 draws at tier 8 with no magic
+ * AN ITEM OF A LOWEST RARITY IS THAT ONE OR RARER, IN THE ORDINARY ROLL'S SHARES, as Clean Sweep's is Superb or better
+ * (and The High Roller's was Legendary until 2027-01-01). 4000 draws at tier 8 with no magic
  * find from Legendary up: none lower, and each rung's share within 0.03 of the ordinary roll's own share for it as a
  * share of the rungs from Legendary up (`RarityDistribution`, renormalized). And from Everyday it is the ordinary roll,
  * draw for draw.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeDropsRarityTest,
-	"Cataclysm.EmpireTreeDrops.TheHighRollersRarityIsLegendaryOrRarerInTheOrdinaryRollsShares",
+	"Cataclysm.EmpireTreeDrops.AnItemOfALowestRarityIsThatOrRarerInTheOrdinaryRollsShares",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmEmpireTreeDropsRarityTest::RunTest(const FString&)
@@ -714,7 +704,7 @@ bool FCataclysmEmpireTreeDropsRarityTest::RunTest(const FString&)
 	{
 		const float Expected = Shares[Rung] / Reachable;
 		const float Observed = static_cast<float>(Counts[Rung]) / static_cast<float>(Draws);
-		AddInfo(FString::Printf(TEXT("HIGH ROLLER: rung %d drawn %.3f, the ordinary roll's share from Legendary up %.3f"),
+		AddInfo(FString::Printf(TEXT("LOWEST RARITY: rung %d drawn %.3f, the ordinary roll's share from Legendary up %.3f"),
 								Rung, Observed, Expected));
 		TestEqual(FString::Printf(TEXT("rung %d in its share"), Rung), Observed, Expected, 0.03f);
 	}
@@ -730,40 +720,6 @@ bool FCataclysmEmpireTreeDropsRarityTest::RunTest(const FString&)
 			? 1 : 0;
 	}
 	TestEqual(TEXT("from Everyday, the ordinary roll"), Differ, 0);
-	return true;
-}
-
-/**
- * A BOSS AT CHANCE ONE DROPS ONE MORE GEAR ITEM, LEGENDARY OR RARER: The High Roller at tier 8 on the first boss rung.
- */
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeDropsBossTest,
-	"Cataclysm.EmpireTreeDrops.ABossAtChanceOneDropsOneMoreItemOfLegendaryOrRarer",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmEmpireTreeDropsBossTest::RunTest(const FString&)
-{
-	using namespace CataclysmEmpireTreeDropsTest;
-
-	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-	if (!TestNotNull(TEXT("set-up: a test world"), World))
-	{
-		return false;
-	}
-	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-	const CataclysmTestWorld::FScopedDifficultyTier Tier(8);
-
-	FRandomStream Stream(2741);
-	const int32 Spawned = UCataclysmDropSpawner::SpawnTheTreesExtraDropsFor(
-		World, UCataclysmDropSpawner::FirstBossRarityStep, 0.0f, UCataclysmDropRoll::BaselineLootQuantity,
-		FVector::ZeroVector, Stream, OnlyRule(0.0f, 0.0f, 0.0f, 1.0f));
-	const FDropsOnTheFloor Found = DropsIn(World);
-	const ECataclysmRarity Rarity = Found.GearDrops.Num() == 1 ? Found.GearDrops[0]->Rarity : ECataclysmRarity::Everyday;
-	AddInfo(FString::Printf(TEXT("BOSS EXTRA: %d spawned, %d gear, rarity %d"), Spawned, Found.Gear,
-							static_cast<int32>(Rarity)));
-	TestEqual(TEXT("the Boss drops one more"), Spawned, 1);
-	TestEqual(TEXT("a gear item"), Found.Gear, 1);
-	TestTrue(TEXT("of Legendary or rarer"),
-			 static_cast<int32>(Rarity) >= static_cast<int32>(ECataclysmRarity::Legendary));
 	return true;
 }
 

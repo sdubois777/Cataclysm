@@ -2,7 +2,7 @@
  "what": "Seconds each slow Unreal automation test took, and the average of the rest. tools/unreal_parallel.py divides a whole run between editors by it. Write it again with: python tools/unreal_parallel.py record-times <a whole run's Cataclysm.log>",
  "other_tests_seconds": 0.0563,
  "tests": {
-  "Cataclysm.AbominationLairs.ALairOfOneFloorHasTheCursedAbominationInItsOneWave": 0.89,
+  "Cataclysm.AbominationLairs.ALairOfOneFloorHasTheCursedAbominationInItsLastWave": 0.89,
   "Cataclysm.Angler.AtAPlayerWhoStandsInAGroupItShootsAndDoesNotPull": 0.51,
   "Cataclysm.AoeStrikesAllies.AShareOnAThrallProvokesNoHolyRepercussionsJudgment": 1.09,
   "Cataclysm.AoeStrikesAllies.AThrallKilledByAShareIsNotCountedTowardTheBloodGates": 0.99,
@@ -912,7 +912,7 @@
   "Cataclysm.RarityByTier.ARolledItemArrivesAtItsRarityTiersLevelAndAGivenOneAtItsGate": 2.31,
   "Cataclysm.RarityByTier.ATierOneItemRollCountsTheModelsSharesAndArrivesAtPlusZero": 10.27,
   "Cataclysm.RarityByTier.EveryRarityDropsAtEveryTierAtAnyMagicFind": 1.4,
-  "Cataclysm.RarityByTier.TheHighRollersItemIsLegendaryOrRarerAtEveryTier": 0.52,
+  "Cataclysm.RarityByTier.AnItemOfALowestRarityIsThatOrRarerAtEveryTier": 0.52,
   "Cataclysm.ReadyAfterTheSwing.EveryNoCooldownSkillHeldBeginsAgainAsItsSwingEndsAtAttackSpeedOne": 1.62,
   "Cataclysm.ReadyAfterTheSwing.EveryNoCooldownSkillHeldBeginsAgainAsItsSwingEndsAtAttackSpeedThree": 0.87,
   "Cataclysm.ReadyAfterTheSwing.EveryNoCooldownSkillHeldBeginsAgainAsItsSwingEndsAtAttackSpeedTwo": 0.76,

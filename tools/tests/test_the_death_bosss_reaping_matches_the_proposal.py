@@ -1,9 +1,9 @@
 """The Death boss's Reaping is the proposal's row 9. Its slice of the Death boss.
 
 WHY THIS EXISTS. `docs/Proposal_Death_Cataclysm_Boss.md`, row 9 of the attack table, lead cells "3, at 15% health and
-every 20 s after": the boss hovers to the mausoleum's steps, the doorway lights for 3.1 s while it pulls the player
+every 20 s after": the boss runs to the mausoleum's steps, the doorway lights for 3.1 s while it pulls the player
 towards the mausoleum, then one blow for each Soul it holds as it begins, and never fewer than one, 2.7 s apart, each
-striking everything within 23 m of the steps for 1200%; each blow that strikes no player costs it a Soul; then it hovers
+striking everything within 23 m of the steps for 1200%; each blow that strikes no player costs it a Soul; then it runs
 back to the bier and stands for 2.5 s. The coordinating session accepted the plan on 2026-12-10 and ruled: the Reaping
 before a Harvest due at the same time (R1); every 20 s counted from its start (R2); one shard a Reaping (R3); the pull
 the Harvest's 3.5 m a second from the light to the last blow (R4); the brain held by `IsChannellingItsOwnAttack`, never
@@ -13,7 +13,7 @@ face (R6); and, its clock unsaved, due at once after a load below 15% (R7).
 WHY IT IS CHECKED FROM PYTHON. Continuous integration compiles no C++, so the automation tests never run on a pull
 request. Reading the source as text does.
 
-WHAT IS NOT: that the boss hovers, pulls and strikes in a world, or that its brain chooses it. The automation tests
+WHAT IS NOT: that the boss runs, pulls and strikes in a world, or that its brain chooses it. The automation tests
 `Cataclysm.BossFloor.TheReaping...`, `...AReapingBlow...` and `...TheDeathBosssBrainBeginsTheReaping...` check that.
 """
 
@@ -76,22 +76,30 @@ def test_the_proposal_still_says_what_the_code_was_built_from():
     proposal = PROPOSAL.read_text(encoding="utf-8")
     row = next(line for line in proposal.splitlines() if line.startswith("| 9 | **The Reaping** |"))
     assert "| 3, at 15% health and every 20 s after |" in row
-    for words in ("It hovers to the mausoleum's steps and the doorway lights.",
+    for words in ("It runs to the mausoleum's steps, goes up on its feet, and the doorway lights.",
                   "One blow for each Soul it holds as it begins, and never fewer than one, 2.7 s apart, each striking "
                   "everything within 23 m of the steps, 1200%.",
                   "It pulls the player towards the mausoleum from the moment the doorway lights.",
                   "Each blow that strikes no player costs it a Soul.",
                   "A blow kills the Risen it reaches and gains no Soul from them; the Risen are not drawn anywhere "
                   "during the Reaping and keep coming for the player.",
-                  "Then it hovers back to the bier and stands for 2.5 s",
+                  "Then it runs back to the bier and stands for 2.5 s",
                   "The doorway lit for 3.1 s before the first blow; the 23 m reach marked before each blow",
-                  "Travel_Mode_Start 1.200; Ultimate_Loop held; Ultimate_Swing_120fps 2.633 for each blow"):
+                  "Creep_Run 0.8 repeated; Creep_GoesUp 0.8; Up_BeatsSteps 2.7 for each blow, the blow at 2.0"):
         assert words in row, words
     shards = next(line for line in proposal.splitlines() if line.startswith("| 5 | **Soul shards** |"))
     assert "a Reaping blow hits the player" in shards
     assert "One shard an attack" in shards
     assert "the Gatekeeper stands at (+15, 0)" in proposal
     assert "12 m deep on the centre line and 17.6 m deep at the side walls" in " ".join(proposal.split())
+
+
+def move(name: str, clip: str) -> tuple[float, float]:
+    """A movement's length and its blow, from the table of the boss's movements."""
+    table = code(SOURCE / "Character" / "CataclysmAbominationMoves.h")
+    match = re.search(rf'FMove {name}\{{TEXT\("{clip}"\), ([0-9.]+)f(?:, ([0-9.]+)f)?', table)
+    assert match, f"no longer has {clip}"
+    return float(match.group(1)), float(match.group(2) or 0.0)
 
 
 def test_the_figures_are_row_nines():
@@ -102,18 +110,21 @@ def test_the_figures_are_row_nines():
     assert attack("ReapingReachCm") == 2300.0
     assert attack("ReapingDamagePercent") == 1200.0
     assert attack("ReapingStandSeconds") == 2.5
-    assert (attack("ReapingTravelClipSeconds"), attack("ReapingLoopClipSeconds"),
-            attack("ReapingSwingClipSeconds")) == (1.2, 2.233, 2.633)
-    # The two judgements ruled to be the Harvest's: its hover's 1.2 s and its pull's 3.5 m a second (R4).
-    assert attack("ReapingTravelSeconds") == harvest("TravelSeconds")
+    # One beat of its arms is one blow, and it is up on its feet before the first begins.
+    beat, lands = move("UpBeatsSteps", "Up_BeatsSteps")
+    goes_up, _ = move("CreepGoesUp", "Creep_GoesUp")
+    assert (beat, lands) == (attack("ReapingBlowSeconds"), 2.0)
+    assert goes_up + lands <= attack("ReapingLightSeconds")
+    # A judgement ruled to be the Harvest's: its pull's 3.5 m a second (R4).
     assert attack("ReapingPullCmPerSecond") == harvest("PullCmPerSecond")
     # R6: the doorway, 2 m by 3 m.
     assert (attack("DoorwayWidthCm"), attack("DoorwayHeightCm")) == (200.0, 300.0)
-    # Its length: four Souls make 16.1 s, leaving 3.9 s of the 20 before the next (R2).
-    four = (attack("ReapingTravelSeconds") + attack("ReapingLightSeconds") + attack("ReapingBlowSeconds") * 3
-            + attack("ReapingTravelSeconds") + attack("ReapingStandSeconds"))
-    assert round(four, 3) == 16.1
-    assert round(attack("ReapingIntervalSeconds") - four, 3) == 3.9
+    # Its length from the bier, upright: each way 15 m at 9 m a second and half a second to go down. Four Souls make 18.0 s
+    # of the 20 from one to the next (R2); five, from ability level 2, make 20.7 s, so the next is due as it ends.
+    way = 0.5 + attack("ReapingPlaceFromTheBierCm") / 900.0
+    four = 2.0 * way + attack("ReapingLightSeconds") + attack("ReapingBlowSeconds") * 3 + attack("ReapingStandSeconds")
+    assert round(four, 2) == 18.03
+    assert round(four + attack("ReapingBlowSeconds"), 2) == 20.73
 
 
 def test_the_south_end_is_the_proposals():
@@ -135,7 +146,8 @@ def test_it_is_the_last_of_the_bosss_abilities_and_comes_before_a_harvest_due_wi
     abilities = braced(code(GRAVE_CPP),
                        "TArray<FCataclysmEnemyAbility> ACataclysmGraveGatekeeperCharacter::EnemyAbilities() const")
     assert abilities.index("Abilities.Add(Siphon);") < abilities.index("Abilities.Add(Reaping);")
-    assert "Reaping.WindUpSeconds = Attacks::ReapingTravelSeconds + Attacks::ReapingLightSeconds;" in abilities
+    wind_up = re.search(r"Reaping\.WindUpSeconds =([^;]*);", abilities)
+    assert wind_up and "RunSecondsFor(" in wind_up.group(1) and "+ Attacks::ReapingLightSeconds" in wind_up.group(1)
     # R1: the Harvest is due only when the Reaping is not.
     assert "const bool bHarvestDue = World && !bReapingDue && IsHarvestDue(Now);" in abilities
 
@@ -167,5 +179,5 @@ def test_it_holds_the_brain_and_does_not_make_the_boss_passive():
 
 
 def test_its_clock_is_due_at_once_until_the_first_reaping():
-    # R7: not saved, so a load below 15% reaps at the fight's first beat; the hover and the light still warn 4.3 s.
+    # R7: not saved, so a load below 15% reaps at the fight's first beat; the run and the light still warn 4.3 s at the least.
     assert "float NextReapingAt = 0.0f;" in code(GRAVE_H)

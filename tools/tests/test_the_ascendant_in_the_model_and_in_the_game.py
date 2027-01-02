@@ -243,7 +243,7 @@ def test_the_numbers_check_sees_a_changed_number() -> None:
     modifier_h, map_h, effects_h = read(MODIFIER_H), read(MAP_H), read(EFFECTS_H)
     section = ascendant_section(read(DESIGN))
     changes = (
-        ("modifier", "EdictStrongerPerFloor = 0.10f;", "EdictStrongerPerFloor = 0.20f;"),
+        ("modifier", "EdictStrongerPerFloor = 0.25f;", "EdictStrongerPerFloor = 0.20f;"),
         ("modifier", "EdictStrongerWhileTheCoreStands = 1.5f;", "EdictStrongerWhileTheCoreStands = 1.25f;"),
         ("map", "LeftEdictDays = 30;", "LeftEdictDays = 20;"),
         ("effects", "EdictOfSilenceMostLastsSeconds = 67.5f;", "EdictOfSilenceMostLastsSeconds = 75.0f;"),

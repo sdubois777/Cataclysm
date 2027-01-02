@@ -189,6 +189,56 @@ def unique(rows: list[dict], table: str) -> list[dict]:
 
 
 # --------------------------------------------------------------------------
+# what the short dungeons change after the workbook
+
+#: WHAT DUNGEONS OF 5, 10 AND 15 FLOORS CHANGE IN FOUR SHEETS, the owner's order of 2027-01-01, by table, row and column:
+#: the workbook's own value and the one the game gets. HERE AND NOT IN THE WORKBOOK, because two branches were at work
+#: and the workbook cannot be merged. Move them into the sheets when it is next edited, and take the entry out: a cell
+#: that no longer holds the value named here stops the run.
+#:
+#: What counts floors gives at a dungeon's last floor what it gave when dungeons were about two and a half times as deep.
+SHORT_DUNGEON_CELLS = {
+    ("DungeonModifiers", "Famine_Starvation", "Description"): (
+        "Each floor the players's maximum hp and energy shield are reduced by 1%. Up to 60%.",
+        "Each floor the players's maximum hp and energy shield are reduced by 3%. Up to 60%."),
+    ("DungeonModifiers", "Famine_Dehydration", "Description"): (
+        "Each floor the player's maximum resource is reduced by 1%.",
+        "Each floor the player's maximum resource is reduced by 3%."),
+    ("EnchantmentsPositive", "Positive_Your_armor_is_increased_by_1_2_for_every_dunge", "Effect"): (
+        "Your armor is increased by 1%-2% for every dungeon floor cleared this run",
+        "Your armor is increased by 2.5%-5% for every dungeon floor cleared this run"),
+    ("EnchantmentEffects", "Positive_Your_armor_is_increased_by_1_2_for_every_dunge#1", "ValueLow"): (1.0, 2.5),
+    ("EnchantmentEffects", "Positive_Your_armor_is_increased_by_1_2_for_every_dunge#1", "ValueHigh"): (2.0, 5.0),
+    # GOLD: ten percent more on each deeper floor in place of four.
+    **{("Gold", f"Tier_{tier}", "MorePerFloor"): (0.04, 0.10) for tier in range(1, 9)},
+}
+
+#: A KILL DROPS A THIRD MORE, gear, materials, gold piles and gems alike, because a campaign now walks fewer
+#: floors (`docs/DECISIONS.md`, 2027-01-01). `UCataclysmEnemyScore::ExperienceForAKill` pays the same third more experience. NOT THE
+#: CATACLYSM BOSS, whose fight is as long as it was.
+SHORT_DUNGEON_PAY = 4.0 / 3.0
+
+
+def with_the_short_dungeons(table: str, rows: list[dict]) -> list[dict]:
+    """That table's rows with `SHORT_DUNGEON_CELLS`, and the Enemy Drops' counts times `SHORT_DUNGEON_PAY`."""
+    by_name = {row["Name"]: row for row in rows}
+    for (of_table, name, column), (workbook, today) in SHORT_DUNGEON_CELLS.items():
+        if of_table != table:
+            continue
+        if name not in by_name or by_name[name][column] != workbook:
+            held = by_name[name][column] if name in by_name else "no such row"
+            raise DataError(f"SHORT_DUNGEON_CELLS: {table} {name} {column} should be {workbook!r} in the workbook and "
+                            f"is {held!r}. Read the rule again and correct the entry.")
+        by_name[name][column] = today
+    if table == "EnemyDrops":
+        for row in rows:
+            if row["EnemyRarity"] != "Cataclysm Boss":
+                for column in ("GearDrops", "MaterialDrops", "GoldDrops", "GemDrops"):
+                    row[column] = round(row[column] * SHORT_DUNGEON_PAY, 6)
+    return rows
+
+
+# --------------------------------------------------------------------------
 # per-sheet handlers
 
 def dungeon_modifiers(book) -> list[dict]:
@@ -3519,6 +3569,13 @@ def parse_tier_one(effect: str, row: int) -> tuple[str, float, float]:
 CITY_UPGRADE_KEPT_ROW_NAMES = {
     "Increases the chance of dungeons on this city being Volatile dungeons by 25%.":
         "Explorer_Increases_the_chance_of_dungeons_on_thie",
+    # THE THREE WHOSE EFFECT CHANGED ON 2027-01-01 (the owner's new passives): the names say what the rows did before.
+    "Dungeons here wait 3 days longer before they hit.":
+        "Explorer_Dungeons_here_take_4_less_days_to_beat",
+    "Dungeons here have 10% more enemies. The Hollow's waves and the last boss stay as they are.":
+        "Explorer_Dungeons_here_have_5_more_floors",
+    "Enemies in dungeons here have 5% less health.":
+        "Explorer_Dungeons_here_have_5_fewer_floors_to_a",
 }
 
 
@@ -5994,7 +6051,6 @@ EMPIRE_TREE_SYSTEMS = {
     "crafted-affix mark": "a mark on each affix the forge crafted, which the game does not have (issue #2741)",
     "held-over residue": "residue held over between crafts, which the game does not have (issue #2741)",
     "loot chest": "a loot chest on a dungeon floor, which the game does not have",
-    "stash": "a stash inside dungeons, which the game does not have",
     "modifier reroll": "dungeon modifier rerolls, which the game does not have",
     "destroy upgrade": ("a city screen action that destroys a city upgrade, "
                         "which the game does not have"),
@@ -6028,8 +6084,7 @@ EMPIRE_TREE_SYSTEMS = {
 EMPIRE_TREE_BUILT = {
     # The four tier-milestone capstones' options.
     "The Aegis of Hope": 3, "The Sentinel": 3, "The Flood Barrier": 3,
-    "The Delver": 4, "The Collector's Decree": 4, "The Warlord": 4,
-    "The Last Stand": 4,
+    "The Delver": 4, "The Warlord": 4, "The Last Stand": 4,
     "The Hoarder": 5,
     # #47 slice F6: the two crafting options, ruled by the coordinating session
     # on 2026-11-22 (R1 to R8). Numbered 10, the slice after slice 9.
@@ -6089,23 +6144,28 @@ EMPIRE_TREE_BUILT = {
     # point (V11, 2026-11-22).
     "Civic Pride": 9,
     # Explorer.
-    "Pacing": 4, "Fleet Footed": 4, "Hunting Grounds": 4, "Collapsed Passages": 4,
-    "Opportunist": 4, "Tactical Entry": 4,
-    "Rapid Descent": 4, "Deep Boring": 4, "Architect of Greed": 4,
-    "Infinite Depths": 4, "Architectural Insight": 4,
-    "Veteran's Edge": 4,
+    "Pacing": 4, "Fleet Footed": 4, "Hunting Grounds": 4,
+    "Rapid Descent": 4, "Veteran's Edge": 4,
+    # The owner's new passives of 2027-01-01, numbered 16, the slice after C6's
+    # 15: thirteen nodes and The Collector's Decree, whose old texts were about
+    # floors added, floors removed or a stash in a dungeon.
+    "Crowded Halls": 16, "Architectural Insight": 16, "Opportunist": 16,
+    "Double Time": 16, "Marked Prey": 16, "Lessons of War": 16,
+    "Quality over Quantity": 16, "Clean Sweep": 16, "Architect of Greed": 16,
+    "The High Roller": 16, "Surveyor's Map": 16, "Lords of the Deep": 16,
+    "Endless Ranks": 16, "The Collector's Decree": 16,
     # Slice 9: Scout Parties, a bonus dungeon that threatens nothing (V15 to V19,
     # 2026-11-22).
     "Scout Parties": 9,
     "Eyes of the Empire": 5, "Opportunistic Looting": 5, "Pathfinding": 5,
     "Bounty": 5, "Dungeon Mastery": 5, "Efficiency Premium": 5,
-    "Quality over Quantity": 5, "Relentless Pursuit": 5, "Dungeon Expertise": 5,
-    "Spoils of War": 5, "Temporal Efficiency": 5, "The High Roller": 5,
+    "Relentless Pursuit": 5, "Dungeon Expertise": 5,
+    "Spoils of War": 5, "Temporal Efficiency": 5,
     "Manifest Wealth": 5, "Speed Runner": 5, "Dungeon Legend": 5,
     "Plunderer's Eye": 5, "One-Day Specialist": 5,
     "The Cartographer's Blessing": 5,
     # The owner's edit of 2026-12-17: the character's experience inside a dungeon.
-    "Exclusionary Mapping": 5, "Sovereign's Haste": 5,
+    "Sovereign's Haste": 5,
     # Treasury: the one node about people rather than gold.
     "Golden Age": 3,
     # Treasury, slice 6a: the gold a kill drops (G1 to G3) and a city upgrade's
@@ -6158,18 +6218,12 @@ EMPIRE_TREE_BUILT = {
 
 #: EVERY NODE AND OPTION THAT CANNOT BE BOUGHT YET, by name, with the key of the
 #: system it waits for in `EMPIRE_TREE_SYSTEMS`.
-#:
-#: FIELD DEPOT I, II AND III ARE RANKS, "each replacing the one before", and the
-#: file puts them on three separate paths. Ruled 2026-11-18 (Q4): II will require
-#: I held and III will require II, beside their own edges -- built with the
-#: stash, not now, because none of the three can be bought until then.
 EMPIRE_TREE_REFUSED = {
     # The four tier-milestone capstones' options: none waits since #47 slice F6.
     # Architect.
     "Scorched Earth": "destroy upgrade",
     # Explorer.
-    "Supply Caches": "loot chest", "Field Depot I": "stash",
-    "Field Depot II": "stash", "Field Depot III": "stash",
+    "Supply Caches": "loot chest",
     "Gamble": "modifier reroll",
     # Treasury. Slice 6 built every node its gold rules reach (6a eleven, 6b
     # five, 6c five, 6d two, 6e two, 2026-11-20) and slice 7 the four that read a
@@ -6540,16 +6594,12 @@ EMPIRE_TREE_EFFECT_KINDS = (
     "DamageTakenPerClearThisSurge", "DamageTakenPerCityReclaimed",
     "SanctuarySurvivesAt", "UpgradeEffectAfterDays",
     # Slice 4: a dungeon's walk and depth, and what a clear brings.
-    "WalkTimeCompounded", "FloorsHalvedFrom", "WalkDaysFewer",
-    "WalkDaysFewerWhenAlone", "WalkDaysFewerPerActiveType",
-    "WalkDaysFewerOnFallenCities",
-    "WalkOneDayWithinDaysOfFalling", "FloorsAdded", "FloorsAddedPerActiveType",
-    "FloorsPerBranchStep", "RemoveAnotherDungeonChance", "EmpirePointsFromClears",
+    "RunTimeRemoved", "RunTimeRemovedOnFallenCities",
+    "WalkOneDayWithinDaysOfFalling", "RemoveAnotherDungeonChance", "EmpirePointsFromClears",
     # Slice 5a: the player's magic find, loot quantity, movement speed and
     # damage, inside a dungeon.
     "MagicFindAdded", "LootQuantityIncreased", "MovementSpeedInDungeons",
-    "LootQuantityPerActiveType", "LootQuantityPerTwoDaysRemoved",
-    "LootQuantityPerDayRemoved", "MagicFindPerFloorAdded",
+    "LootQuantityPerActiveType", "LootQuantityPerPercentRunTimeRemoved",
     "MagicFindPerModifierActive", "MagicFindPerFloorCleared",
     "MagicFindPerFiveClears", "LootQuantityPerExplorerCity",
     "MagicFindPerExplorerCity", "LootQuantityPerBranchStep",
@@ -6557,7 +6607,7 @@ EMPIRE_TREE_EFFECT_KINDS = (
     # Slice 5b: Relentless Pursuit's clears in a row, and the four chances a
     # kill rolls for an extra drop.
     "LootQuantityPerCleanClear", "EliteExtraItemChance", "ExtraMaterialChance",
-    "LowTierMaterialExtraChance", "BossLegendaryChancePerTenFloorsAdded",
+    "LowTierMaterialExtraChance",
     # Slice 6a: the gold a kill drops, and a city upgrade's price.
     "GoldIncreased", "GoldMore", "GoldPerStandingCity", "GoldPerActiveType",
     "GoldPerFallenCity", "GoldPerTenThousandCitizens", "GoldPerFiveCityUpgrades",
@@ -6604,14 +6654,19 @@ EMPIRE_TREE_EFFECT_KINDS = (
     "CraftDaysOffOnFullItems", "WornResidueIgnored",
     # The owner's edit of the tree, 2026-12-17, slice 3: Treasury Guard.
     "LowestDefenceRestoredEveryThirtyDays",
-    # Slice 5: Exclusionary Mapping and Sovereign's Haste, the character's experience.
-    "ExperiencePerFloorAdded", "ExperiencePerActiveType",
+    # Slice 5: Sovereign's Haste, the character's experience.
+    "ExperiencePerActiveType",
     # Empire tree slices 6 and 7: Flawless Production and Residue Mastery, the chance a craft makes the piece Exalted.
     "ExaltedChance", "ExaltedChancePerResidueStep",
     # #2846 slice LF3: Auto-Loot's Auto-Seller and Auto-Shatter.
     "HiddenDropsSold", "HiddenDropsDismantled",
     # Hunting Grounds, the owner, 2026-12-30: the share of a dungeon's Commons rolled as a higher rank.
     "CommonEnemiesRaised",
+    # The owner's new passives, 2027-01-01.
+    "EnemiesMore", "EnemiesFewer", "LootQuantityPerCityUpgrade", "DaysTheOthersWaitAtAClear", "LootQuantityPerQuickFloor",
+    "MarkedPreyItems", "ExperiencePerEnemyModifier", "EnemyExperienceMore", "EnemyLootMore", "CleanSweepShare",
+    "ModifiersMore", "LastBossItemsTimes", "DungeonsStrongerByTierShare", "BossDropsGambled", "StairsShown",
+    "FloorBossChance", "RisesAgainPerActiveType",
 )
 
 #: WHAT EACH BUILT NODE OR OPTION OF THE EMPIRE TREE DOES, by name. Issue
@@ -6622,20 +6677,19 @@ EMPIRE_TREE_EFFECT_KINDS = (
 #:
 #: EACH EFFECT IS (effect, per point) or (effect, per point, step points, step
 #: branch, cap). Per point is a fraction for a percentage and days for days; a
-#: reduction is the share it takes off, written positive. Every value is the
+#: reduction is the share it takes off, written positive (Quality over Quantity's
+#: 25% fewer enemies is 0.25, taken off after Crowded Halls' more). Every value is the
 #: node's own words, and `test_empire_tree_effects_match_their_texts.py` finds
-#: each one in its text. SIX OF THE TEN CAPS ARE NOT IN ANY TEXT: Golden
+#: each one in its text. FOUR OF THE CAPS ARE NOT IN ANY TEXT: Golden
 #: Age's and Bastion Spirit's are the owner's ruling 2 of 2026-11-18, "Cap each
 #: one", chosen in slice 3a from the simulation (S3, S4); Reclaimer's
 #: Resolve's is the coordinating session's Q2 of 2026-11-19, the 15% Global
-#: Vigilance's own text states; Architectural Insight's +10 floors is its
-#: W4 of 2026-11-19, under ruling 2; and Temporal Efficiency's +50% is its D3
+#: Vigilance's own text states; and Temporal Efficiency's +50% is its D3
 #: of 2026-11-19, under ruling 2, the cap Efficiency Premium's text states;
 #: and Relentless Pursuit's +100% is its D5 of 2026-11-19, under ruling Q9,
-#: sized as #1390 sized Speed Runner's; and Exclusionary Mapping's +100% is the
-#: coordinating session's F4 of 2026-12-17.
-#: Global Vigilance's 15%, Speed Runner's 100% and Efficiency Premium's 50% are
-#: in their texts (Sovereign's Haste's 30 was, until the owner's edit of
+#: sized as #1390 sized Speed Runner's.
+#: Global Vigilance's 15%, Speed Runner's 100%, Efficiency Premium's 50%, Double
+#: Time's 100% and Endless Ranks' 30% are in their texts (Sovereign's Haste's 30 was, until the owner's edit of
 #: 2026-12-17). Each is recorded as a judgement.
 #:
 #: READINGS, each a judgement of 2026-11-18 (S5): "Max Health" and "Defense" of
@@ -6697,22 +6751,14 @@ EMPIRE_TREE_EFFECTS = {
     "Enduring Foundations": [("UpgradeEffectAfterDays", 0.02)],
     # Slice 4: a dungeon's walk and depth, each reading a judgement of the
     # coordinating session's W1 to W9 of 2026-11-19 (`docs/DECISIONS.md`).
-    # The walk: a share off compounded per point; flat days off; Tactical
-    # Entry's threshold in floors; The Last Stand option's days.
-    # Pacing's 1% is the owner's text of 2026-12-17 (2.5% until then), with the half-floors minimum every walk obeys.
-    "Pacing": [("WalkTimeCompounded", 0.01)],
-    "Fleet Footed": [("WalkTimeCompounded", 0.12)],
-    "Tactical Entry": [("FloorsHalvedFrom", 50.0)],
-    "The Delver": [("WalkDaysFewer", 5.0)],
-    "Opportunist": [("WalkDaysFewerWhenAlone", 1.0)],
-    "Imperial Roads": [("WalkDaysFewerOnFallenCities", 1.0)],
-    "Rapid Descent": [("WalkTimeCompounded", 0.025)],
+    # THE RUN TIME NODES ADD UP, since 2027-01-01 (the owner's "Yes, build it" on short dungeons): 10, 10, 20 and 10
+    # percent, exactly the half `UCataclysmDayClock::MostRunTimeRemoved` allows, and Imperial Roads inside it.
+    "Pacing": [("RunTimeRemoved", 0.01)],
+    "Fleet Footed": [("RunTimeRemoved", 0.10)],
+    "The Delver": [("RunTimeRemoved", 0.10)],
+    "Imperial Roads": [("RunTimeRemovedOnFallenCities", 0.02)],
+    "Rapid Descent": [("RunTimeRemoved", 0.02)],
     "The Last Stand": [("WalkOneDayWithinDaysOfFalling", 7.0)],
-    # The depth: floors per point, added when a dungeon is made (W3).
-    "Deep Boring": [("FloorsAdded", 1.0)],
-    "Architect of Greed": [("FloorsAdded", 1.0)],
-    # Overclock and Temporal Mastery until 2026-12-06, run time nodes: the owner, "I think we need a few more floor
-    # reduction nodes in the explorer passive tree. Maybe replace a couple of the run time nodes."
     # HUNTING GROUNDS stands where Charted Shortcuts stood until 2026-12-30, on a new
     # row key (`basic_expl_t3h`), so no saved floor point becomes a rarity point
     # without the player choosing it. The owner: "increasing enemy rarities? So the
@@ -6720,10 +6766,29 @@ EMPIRE_TREE_EFFECTS = {
     # 2.5% a point of a dungeon's Commons are rolled as a higher rank, in the rarity
     # table's own proportion (`UCataclysmEnemyRarity::SpawnWeightsWithCommonsRaised`).
     "Hunting Grounds": [("CommonEnemiesRaised", 0.025)],
-    "Collapsed Passages": [("FloorsAdded", -1.0)],
-    "The Collector's Decree": [("FloorsAdded", 10.0)],
-    "Infinite Depths": [("FloorsAddedPerActiveType", 2.0)],
-    "Architectural Insight": [("FloorsPerBranchStep", 1.0, 10, "Architect", 10.0)],
+    # THE OWNER'S NEW PASSIVES, 2027-01-01 (`docs/DECISIONS.md`). Each one's
+    # figures are its text's; what the text says in words and the steps it counts
+    # in are in C++ (`UCataclysmEmpireTree`).
+    # The number of enemies on a floor: the more is one sum with the city's, and the fewer a factor after it.
+    "Crowded Halls": [("EnemiesMore", 0.02)],
+    "Quality over Quantity": [("EnemiesFewer", 0.25), ("EnemyExperienceMore", 0.60), ("EnemyLootMore", 0.60)],
+    # A dungeon's strength: a share of the width of the run's tier.
+    "Architect of Greed": [("DungeonsStrongerByTierShare", 0.02), ("EnemyLootMore", 0.03)],
+    # Loot and experience.
+    "Architectural Insight": [("LootQuantityPerCityUpgrade", 0.01)],
+    "Double Time": [("LootQuantityPerQuickFloor", 0.10, 0, "", 1.00)],
+    "Lessons of War": [("ExperiencePerEnemyModifier", 0.03)],
+    # The map's marks, and what the marked are worth.
+    "Marked Prey": [("MarkedPreyItems", 2.0)],
+    "Clean Sweep": [("CleanSweepShare", 0.80)],
+    "Surveyor's Map": [("StairsShown", 1.0)],
+    # Bosses.
+    "The High Roller": [("BossDropsGambled", 1.0)],
+    "Lords of the Deep": [("FloorBossChance", 0.02)],
+    "The Collector's Decree": [("ModifiersMore", 1.0), ("LastBossItemsTimes", 2.0)],
+    # An enemy that rises again, and the days the others on a city wait.
+    "Endless Ranks": [("RisesAgainPerActiveType", 0.005, 0, "", 0.30)],
+    "Opportunist": [("DaysTheOthersWaitAtAClear", 1.0)],
     # A clear.
     "The Warlord": [("RemoveAnotherDungeonChance", 0.15)],
     # #47 slice F6: the forge. "15% chance to increase its level by 2 instead of
@@ -6808,17 +6873,15 @@ EMPIRE_TREE_EFFECTS = {
     "The Hoarder": [("MagicFindAdded", 0.25), ("LootQuantityIncreased", 1.00)],
     "Pathfinding": [("MovementSpeedInDungeons", 0.02)],
     "Spoils of War": [("LootQuantityPerActiveType", 0.02)],
-    # Days removed from the walk: whole steps of two days, and whole days (C3).
-    "Speed Runner": [("LootQuantityPerTwoDaysRemoved", 0.05, 0, "", 1.00)],
-    "Efficiency Premium": [("LootQuantityPerDayRemoved", 0.05, 0, "", 0.50)],
-    "Quality over Quantity": [("MagicFindPerFloorAdded", 0.02)],
-    # The owner's edit of 2026-12-17: the character's experience, as `experience_gain`. Exclusionary Mapping counts
-    # the floors added to the dungeon being walked, as Quality over Quantity does, to the +100% cap ruled for it (F4);
-    # Sovereign's Haste counts the active Cataclysms, with no cap, as its text names none.
-    "Exclusionary Mapping": [("ExperiencePerFloorAdded", 0.05, 0, "", 1.00)],
+    # For each percent of the run time removed, of which there are fifty at the most, so the caps their texts state are
+    # what fifty percent gives: 2% at ten points and 1%. 2027-01-01; for each two days and each day until then.
+    "Speed Runner": [("LootQuantityPerPercentRunTimeRemoved", 0.002)],
+    "Efficiency Premium": [("LootQuantityPerPercentRunTimeRemoved", 0.01)],
+    # The owner's edit of 2026-12-17: the character's experience, as `experience_gain`. Sovereign's Haste counts the
+    # active Cataclysms, with no cap, as its text names none.
     "Sovereign's Haste": [("ExperiencePerActiveType", 0.02)],
     "Dungeon Expertise": [("MagicFindPerModifierActive", 0.04)],
-    "Manifest Wealth": [("MagicFindPerFloorCleared", 0.01)],
+    "Manifest Wealth": [("MagicFindPerFloorCleared", 0.03)],
     "Dungeon Legend": [("MagicFindPerFiveClears", 0.01)],
     "The Cartographer's Blessing": [("LootQuantityPerExplorerCity", 0.05),
                                     ("MagicFindPerExplorerCity", 0.05)],
@@ -6828,14 +6891,12 @@ EMPIRE_TREE_EFFECTS = {
     "Dungeon Mastery": [("DamagePerKindDefeated", 0.03)],
     # Slice 5b, each reading a judgement of the coordinating session's D5, D6
     # and E1 to E4 of 2026-11-19 (`docs/DECISIONS.md`). Relentless Pursuit
-    # counts the clears since the last death, to a cap (D5); the four drop
+    # counts the clears since the last death, to a cap (D5); the three drop
     # rules are chances a kill rolls, each held at 100% in C++.
     "Relentless Pursuit": [("LootQuantityPerCleanClear", 0.05, 0, "", 1.00)],
     "Opportunistic Looting": [("EliteExtraItemChance", 0.03)],
     "Plunderer's Eye": [("ExtraMaterialChance", 0.02)],
     "Scavenger": [("LowTierMaterialExtraChance", 0.05)],
-    # Per whole 10 floors added to the dungeon; the step is in C++.
-    "The High Roller": [("BossLegendaryChancePerTenFloorsAdded", 0.05)],
     # Slice 6a, the coordinating session's rulings of 2026-11-20. THE GOLD A KILL
     # DROPS (G1, the design's pipeline): every "+X% Gold" adds into one increase
     # and The Midas Touch's "50% more" is its own multiplier; each reaches the
@@ -6860,12 +6921,12 @@ EMPIRE_TREE_EFFECTS = {
     # reads a city's saved mark of Surge damage (B1); STIMULUS PACKAGE doubles a
     # kill's gold while the run's population has fallen below half (B2, its own
     # "more"); CLEANUP CREW pays a tenth of the walk's gold left lying at a clear
-    # (B3); SALVAGE RIGHTS pays 50 tier 1 gold a point for every floor at a clear,
+    # (B3); SALVAGE RIGHTS pays 150 tier 1 gold a point for every floor at a clear,
     # scaled to the tier (B4, R10); INVESTMENT FUNDS raises that payout (B5).
     "Price Controls": [("SurgeDamagedCityUpgradePriceReduced", 0.04)],
     "Stimulus Package": [("GoldDoubledBelowHalfPopulation", 1.0)],
     "Cleanup Crew": [("UnpickedGoldShareAtClear", 0.10)],
-    "Salvage Rights": [("GoldPerFloorAtClear", 50.0)],
+    "Salvage Rights": [("GoldPerFloorAtClear", 150.0)],
     "Investment Funds": [("ClearPayoutIncreased", 0.10)],
     # Slice 6c, the coordinating session's B6 to B8 of 2026-11-20, every gold
     # figure a tier 1 one scaled to the tier (R10). THE GILDED PATH and VENTURE
@@ -23438,7 +23499,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         book = openpyxl.load_workbook(args.workbook, data_only=True)
-        tables = {name: builder(book) for name, builder in TABLES.items()}
+        tables = {name: with_the_short_dungeons(name, builder(book)) for name, builder in TABLES.items()}
         tables.update({name: builder()
                        for name, builder in MODEL_TABLES.items()})
         tables.update({name: builder()

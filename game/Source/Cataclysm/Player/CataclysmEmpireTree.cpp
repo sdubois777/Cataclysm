@@ -341,37 +341,25 @@ FCataclysmEmpireTreeBonuses UCataclysmEmpireTree::CityBonusesFor(const UDataTabl
 			Bonuses.UpgradeStrengthAfterDays += Total;
 			break;
 
-		// SLICE 4, a dungeon's walk and depth. A per-type figure's cap is on its days times the active types, so the
-		// figure and the cap are held apart (Sovereign's Haste's until 2026-12-17); Architectural Insight's steps and cap
-		// are in `Total` (W4, C3).
-		case ECataclysmEmpireTreeEffect::WalkTimeCompounded:
-			Bonuses.WalkTimeFactor *= Kept;
+		// SLICE 4, a dungeon's walk: shares of the whole, added up. Half is the most, held where the walk is read.
+		case ECataclysmEmpireTreeEffect::RunTimeRemoved:
+			Bonuses.RunTimeRemoved += Total;
 			break;
-		case ECataclysmEmpireTreeEffect::FloorsHalvedFrom:
-			Bonuses.HalveFloorsFrom = FMath::RoundToInt(Row->PerPoint);
+		case ECataclysmEmpireTreeEffect::RunTimeRemovedOnFallenCities:
+			Bonuses.RunTimeRemovedOnFallenCities += Total;
 			break;
-		case ECataclysmEmpireTreeEffect::WalkDaysFewer:
-			Bonuses.WalkDaysFewer += Total;
+		// THE OWNER'S NEW PASSIVES, 2027-01-01: the three the run reads.
+		case ECataclysmEmpireTreeEffect::DaysTheOthersWaitAtAClear:
+			Bonuses.DaysTheOthersWaitAtAClear += Total;
 			break;
-		case ECataclysmEmpireTreeEffect::WalkDaysFewerWhenAlone:
-			Bonuses.WalkDaysFewerWhenAlone += Total;
+		case ECataclysmEmpireTreeEffect::DungeonsStrongerByTierShare:
+			Bonuses.DungeonsStrongerByTierShare += Total;
 			break;
-		case ECataclysmEmpireTreeEffect::WalkDaysFewerPerActiveType:
-			Bonuses.WalkDaysFewerPerActiveType += Row->PerPoint * static_cast<float>(Points);
-			Bonuses.WalkDaysFewerPerActiveTypeCap = Row->Cap;
-			break;
-		case ECataclysmEmpireTreeEffect::WalkDaysFewerOnFallenCities:
-			Bonuses.WalkDaysFewerOnFallenCities += Total;
+		case ECataclysmEmpireTreeEffect::ModifiersMore:
+			Bonuses.ModifiersMore += FMath::RoundToInt(Total);
 			break;
 		case ECataclysmEmpireTreeEffect::WalkOneDayWithinDaysOfFalling:
 			Bonuses.OneDayWalkWithinDaysOfFalling = FMath::RoundToInt(Row->PerPoint);
-			break;
-		case ECataclysmEmpireTreeEffect::FloorsAdded:
-		case ECataclysmEmpireTreeEffect::FloorsPerBranchStep:
-			Bonuses.FloorsAdded += FMath::RoundToInt(Total);
-			break;
-		case ECataclysmEmpireTreeEffect::FloorsAddedPerActiveType:
-			Bonuses.FloorsAddedPerActiveType += FMath::RoundToInt(Total);
 			break;
 		case ECataclysmEmpireTreeEffect::RemoveAnotherDungeonChance:
 			Bonuses.RemoveAnotherDungeonChance = FMath::Max(Bonuses.RemoveAnotherDungeonChance, Row->PerPoint);
@@ -430,26 +418,11 @@ FCataclysmEmpireTreePlayerBonuses UCataclysmEmpireTree::PlayerBonusesFor(const U
 			Bonuses.LootQuantityPerActiveType += Total;
 			break;
 
-		// THE CAP IS ON WHAT THE DAYS BRING, so the figure a step is held without it and the cap beside it.
-		case ECataclysmEmpireTreeEffect::LootQuantityPerTwoDaysRemoved:
-			Bonuses.LootQuantityPerTwoDaysRemoved += Row->PerPoint * static_cast<float>(Points);
-			Bonuses.TwoDaysRemovedCap = Row->Cap;
-			break;
-		case ECataclysmEmpireTreeEffect::LootQuantityPerDayRemoved:
-			Bonuses.LootQuantityPerDayRemoved += Row->PerPoint * static_cast<float>(Points);
-			Bonuses.DayRemovedCap = Row->Cap;
+		case ECataclysmEmpireTreeEffect::LootQuantityPerPercentRunTimeRemoved:
+			Bonuses.LootQuantityPerPercentRunTimeRemoved += Total;
 			break;
 
-		case ECataclysmEmpireTreeEffect::MagicFindPerFloorAdded:
-			Bonuses.MagicFindPerFloorAdded += Total;
-			break;
-
-		// THE CHARACTER'S EXPERIENCE (the owner's texts of 2026-12-17). The cap is on the floors' total, so the figure a
-		// floor is held without it and the cap beside it, as Speed Runner's are.
-		case ECataclysmEmpireTreeEffect::ExperiencePerFloorAdded:
-			Bonuses.ExperiencePerFloorAdded += Row->PerPoint * static_cast<float>(Points);
-			Bonuses.FloorAddedExperienceCap = Row->Cap;
-			break;
+		// THE CHARACTER'S EXPERIENCE (the owner's text of 2026-12-17).
 		case ECataclysmEmpireTreeEffect::ExperiencePerActiveType:
 			Bonuses.ExperiencePerActiveType += Total;
 			break;
@@ -500,8 +473,52 @@ FCataclysmEmpireTreePlayerBonuses UCataclysmEmpireTree::PlayerBonusesFor(const U
 		case ECataclysmEmpireTreeEffect::LowTierMaterialExtraChance:
 			Bonuses.LowTierMaterialExtraChance += Total;
 			break;
-		case ECataclysmEmpireTreeEffect::BossLegendaryChancePerTenFloorsAdded:
-			Bonuses.BossLegendaryChancePerTenFloorsAdded += Total;
+
+		// THE OWNER'S NEW PASSIVES, 2027-01-01. A cap is on what the floors or the types bring, so it is held beside the
+		// figure, as Speed Runner's is.
+		case ECataclysmEmpireTreeEffect::EnemiesMore:
+			Bonuses.EnemiesMore += Total;
+			break;
+		case ECataclysmEmpireTreeEffect::EnemiesFewer:
+			Bonuses.EnemiesTimes *= 1.0f - Total;
+			break;
+		case ECataclysmEmpireTreeEffect::LootQuantityPerCityUpgrade:
+			Bonuses.LootQuantityPerCityUpgrade += Total;
+			break;
+		case ECataclysmEmpireTreeEffect::LootQuantityPerQuickFloor:
+			Bonuses.LootQuantityPerQuickFloor += Row->PerPoint * static_cast<float>(Points);
+			Bonuses.QuickFloorCap = Row->Cap;
+			break;
+		case ECataclysmEmpireTreeEffect::MarkedPreyItems:
+			Bonuses.MarkedPreyItems += FMath::RoundToInt(Total);
+			break;
+		case ECataclysmEmpireTreeEffect::ExperiencePerEnemyModifier:
+			Bonuses.ExperiencePerEnemyModifier += Total;
+			break;
+		case ECataclysmEmpireTreeEffect::EnemyExperienceMore:
+			Bonuses.EnemyExperienceMore += Total;
+			break;
+		case ECataclysmEmpireTreeEffect::EnemyLootMore:
+			Bonuses.EnemyLootMore += Total;
+			break;
+		case ECataclysmEmpireTreeEffect::CleanSweepShare:
+			Bonuses.CleanSweepShare = Total;
+			break;
+		case ECataclysmEmpireTreeEffect::LastBossItemsTimes:
+			Bonuses.LastBossItemsTimes = FMath::Max(1, FMath::RoundToInt(Total));
+			break;
+		case ECataclysmEmpireTreeEffect::BossDropsGambled:
+			Bonuses.bBossDropsGambled = true;
+			break;
+		case ECataclysmEmpireTreeEffect::StairsShown:
+			Bonuses.bStairsShown = true;
+			break;
+		case ECataclysmEmpireTreeEffect::FloorBossChance:
+			Bonuses.FloorBossChance += Total;
+			break;
+		case ECataclysmEmpireTreeEffect::RisesAgainPerActiveType:
+			Bonuses.RisesAgainPerActiveType += Row->PerPoint * static_cast<float>(Points);
+			Bonuses.RisesAgainCap = Row->Cap;
 			break;
 
 		// SLICE 6A. The gold a kill drops (G1 to G3) and a city upgrade's price (P1, P2).
@@ -643,7 +660,7 @@ FCataclysmEmpireTreePlayerBonuses UCataclysmEmpireTree::PlayerBonusesFor(const U
 			Bonuses.HighResidueMaterialsReturnedChance += Total;
 			break;
 		// #2741's CRAFTING GROUP, SLICES C1 AND C2: a forge craft's residue and days. The three "(multiplicative)" nodes
-		// compound per point, as `WalkTimeCompounded` does.
+		// compound per point: what is left is multiplied by one less the share, once for each point.
 		case ECataclysmEmpireTreeEffect::CraftResidueKept:
 			Bonuses.CraftResidueFactor *= FMath::Pow(FMath::Max(0.0f, 1.0f - Row->PerPoint), static_cast<float>(Points));
 			break;
@@ -731,33 +748,14 @@ FCataclysmEmpireTreeDungeonState UCataclysmEmpireTree::DungeonStateFor(const UCa
 	// THE RUN-WIDE PART FIRST: the active types, slice 6a's counts and slice 6b's flag (`EmpireStateFor`).
 	FCataclysmEmpireTreeDungeonState State = EmpireStateFor(Run);
 
-	// THE DEFAULT WALK IS THE STARTING RATE, ONE FLOOR A DAY, OVER THE FLOORS THE DUNGEON HAS -- the city's and the
-	// tree's included, as the #1390 analysis counted "days under default run time" -- and a Cow Level's double, which
-	// the surge scheduler sets and nothing reduces. The walk is what the game charges.
+	// THE DEFAULT WALK IS THE STARTING RATE, ONE FLOOR A DAY, and a Cow Level's double, which nothing reduces. The walk is
+	// what the game charges. A HORDE'S FLOORS, two waves each, not its waves.
 	const bool bCowLevel = Dungeon.SubType == ECataclysmDungeonSubType::CowLevel;
 	State.DefaultWalkDays = static_cast<float>(FMath::Max(1, Dungeon.Floors))
 		* (bCowLevel ? UCataclysmSurgeScheduler::CowLevelWalkMultiplier : 1.0f);
 	State.WalkDays = Run.EffectiveWalkDaysFor(Dungeon);
+	State.RunTimeRemoved = Run.RunTimeRemovedFrom(Dungeon);
 	State.MinimumWalkDays = Dungeon.MinimumWalkDays();
-
-	// THE DEFAULT DEPTH IS THE DEPTH BEFORE CITY UPGRADES AND THE TREE, from fields every kind already saves: the base
-	// depth, after Tactical Entry's halving (the owner, 2026-12-17). A FALLEN CITY'S TOO SINCE THEN: it was worked out
-	// from its bosses and its spec, because nothing kept what the tree added to it; `MakeFallenCityDungeon` keeps that
-	// in `UpgradeFloors` now, and a halved Fallen City would have counted its halving as floors removed. One made before
-	// then, with tree floors, counts them in its default depth.
-	int32 DefaultFloors = Dungeon.Floors - Dungeon.UpgradeFloors;
-	if (Dungeon.Type == ECataclysmDungeonType::Cataclysm)
-	{
-		// ITS OWN FLOORS SINCE 2026-12-09: a boss dungeon is as deep as its arena is paid, and no city upgrade or tree
-		// node reaches it, so it has no floors removed or added. Until then its default was its roll plus one floor for
-		// every ordinary dungeon defeated, which a fixed 125 would have counted as that many removed.
-		DefaultFloors = Dungeon.Floors;
-	}
-	State.FloorsRemoved = FMath::Max(0, DefaultFloors - Dungeon.Floors);
-
-	// AND THE FLOORS ADDED, THE OTHER SIDE OF THE SAME DEFAULT, which The High Roller counts (slice 5b, D6): the city's
-	// and the tree's floors beyond the default depth, net, as `UpgradeFloors` records them.
-	State.FloorsAdded = FMath::Max(0, Dungeon.Floors - DefaultFloors);
 
 	TSet<FName> Distinct;
 	Distinct.Append(FloorModifiers);
@@ -799,6 +797,10 @@ FCataclysmEmpireTreeDungeonState UCataclysmEmpireTree::DungeonStateFor(const UCa
 		// Zones raises the gold of a dungeon standing on one. A fallen city is none (X1).
 		const FCataclysmCity* DungeonCity = Run.Map->Find(Dungeon.CityId);
 		State.bDungeonCityIsTreasurer = DungeonCity != nullptr && IsTreasurerCity(*DungeonCity);
+
+		// AND HOW MANY FINISHED UPGRADES IT HOLDS, each once whatever its level; one still being built is in `Building`,
+		// not here. A fallen city's give nothing (X1). Architectural Insight, 2027-01-01.
+		State.DungeonCityUpgrades = DungeonCity != nullptr && !DungeonCity->bFallen ? DungeonCity->Upgrades.Num() : 0;
 	}
 	return State;
 }
@@ -807,7 +809,7 @@ bool UCataclysmEmpireTree::DoublesExplorerLoot(const FCataclysmEmpireTreePlayerB
 											   const FCataclysmEmpireTreeDungeonState& State)
 {
 	// "IF RUN TIME REDUCED TO HALF OF THE DUNGEONS FLOORS" (the owner's text of 2026-12-17; "1-Day minimum" until then):
-	// the walk at its minimum, half the base depth, from a default that was longer. A dungeon whose walk is already
+	// the walk at its minimum, half the dungeon's floors in days, rounded up, from a default that was longer. A dungeon whose walk is already
 	// its minimum with no reduction at all has not had its run time reduced.
 	const float Minimum = State.MinimumWalkDays;
 	return Bonuses.ExplorerLootDoubledAtMinimumWalk > 0
@@ -819,7 +821,6 @@ float UCataclysmEmpireTree::MagicFindFor(const FCataclysmEmpireTreePlayerBonuses
 										 const FCataclysmEmpireTreeDungeonState& State)
 {
 	const float Explorer = Bonuses.ExplorerMagicFind
-		+ Bonuses.MagicFindPerFloorAdded * static_cast<float>(State.FloorsAdded)
 		+ Bonuses.MagicFindPerModifierActive * static_cast<float>(State.ModifiersActive)
 		+ Bonuses.MagicFindPerFloorCleared * static_cast<float>(State.FloorsCleared)
 		+ Bonuses.MagicFindPerFiveClears * static_cast<float>(State.DungeonsCleared / DungeonLegendClearsAStep)
@@ -833,18 +834,10 @@ float UCataclysmEmpireTree::MagicFindFor(const FCataclysmEmpireTreePlayerBonuses
 float UCataclysmEmpireTree::LootQuantityFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses,
 											const FCataclysmEmpireTreeDungeonState& State)
 {
-	// WHOLE DAYS AND WHOLE STEPS OF TWO DAYS (C3), never fewer than none.
-	const int32 DaysRemoved = FMath::Max(0, FMath::FloorToInt(State.DefaultWalkDays - State.WalkDays + KINDA_SMALL_NUMBER));
-	float SpeedRunner = Bonuses.LootQuantityPerTwoDaysRemoved * static_cast<float>(DaysRemoved / SpeedRunnerDaysAStep);
-	if (Bonuses.TwoDaysRemovedCap > 0.0f)
-	{
-		SpeedRunner = FMath::Min(SpeedRunner, Bonuses.TwoDaysRemovedCap);
-	}
-	float EfficiencyPremium = Bonuses.LootQuantityPerDayRemoved * static_cast<float>(DaysRemoved);
-	if (Bonuses.DayRemovedCap > 0.0f)
-	{
-		EfficiencyPremium = FMath::Min(EfficiencyPremium, Bonuses.DayRemovedCap);
-	}
+	// SPEED RUNNER AND EFFICIENCY PREMIUM PAY FOR EACH PERCENT OF THE RUN TIME REMOVED, which is half at the most: so +100%
+	// at the most for the one and +50% for the other. FOR THE SHARE, AND NOT FOR THE WHOLE DAYS IT COMES TO, so that it does
+	// not hang on the dungeon's roll for the part of a day left over. The Last Stand's one-day walk counts as the half.
+	const float QuickerWalks = Bonuses.LootQuantityPerPercentRunTimeRemoved * 100.0f * State.RunTimeRemoved;
 
 	// RELENTLESS PURSUIT, per clear since the last death, to its cap (slice 5b, D5). An Explorer figure, so it is doubled
 	// below after its cap, as Speed Runner is.
@@ -856,27 +849,39 @@ float UCataclysmEmpireTree::LootQuantityFor(const FCataclysmEmpireTreePlayerBonu
 
 	const float Explorer = Bonuses.ExplorerLootQuantity
 		+ Bonuses.LootQuantityPerActiveType * static_cast<float>(State.ActiveTypes)
-		+ SpeedRunner + EfficiencyPremium
+		+ QuickerWalks
 		+ Bonuses.LootQuantityPerExplorerCity * static_cast<float>(State.ExplorerCities)
-		+ RelentlessPursuit;
+		+ RelentlessPursuit
+		+ Bonuses.LootQuantityPerCityUpgrade * static_cast<float>(State.DungeonCityUpgrades);
 	const float Doubled = DoublesExplorerLoot(Bonuses, State) ? OneDaySpecialistFactor : 1.0f;
-	return 100.0f * (Bonuses.LootQuantity + Explorer * Doubled);
+	return 100.0f * (Bonuses.LootQuantity + Explorer * Doubled) + DoubleTimeFor(Bonuses, State);
+}
+
+float UCataclysmEmpireTree::DoubleTimeFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses,
+										   const FCataclysmEmpireTreeDungeonState& State)
+{
+	// PER FLOOR OF THIS DUNGEON LEFT IN TIME, TO ITS CAP, and then doubled as the branch's other loot is. 2027-01-01.
+	const float Share =
+		FMath::Min(Bonuses.LootQuantityPerQuickFloor * static_cast<float>(State.QuickFloors), Bonuses.QuickFloorCap);
+	return 100.0f * Share * (DoublesExplorerLoot(Bonuses, State) ? OneDaySpecialistFactor : 1.0f);
 }
 
 FCataclysmEmpireTreeDropRules UCataclysmEmpireTree::DropRulesFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses,
 																 const FCataclysmEmpireTreeDungeonState& State)
 {
-	// THE THREE EXPLORER CHANCES ARE THE BRANCH'S LOOT FIGURES, so One-Day Specialist doubles them where it doubles the
-	// rest (D6); Scavenger is an Artisan node and is not doubled. THE HIGH ROLLER COUNTS WHOLE STEPS OF TEN FLOORS (C3).
+	// THE TWO EXPLORER CHANCES ARE THE BRANCH'S LOOT FIGURES, so One-Day Specialist doubles them where it doubles the
+	// rest (D6); Scavenger is an Artisan node and is not doubled.
 	const float Doubled = DoublesExplorerLoot(Bonuses, State) ? OneDaySpecialistFactor : 1.0f;
-	const float Steps = static_cast<float>(State.FloorsAdded / HighRollerFloorsAStep);
 
 	// EVERY CHANCE HELD AT ONE: a chance is a share of kills, and no node says a kill drops two.
 	FCataclysmEmpireTreeDropRules Rules;
 	Rules.EliteExtraItemChance = FMath::Clamp(Bonuses.EliteExtraItemChance * Doubled, 0.0f, 1.0f);
 	Rules.ExtraMaterialChance = FMath::Clamp(Bonuses.ExtraMaterialChance * Doubled, 0.0f, 1.0f);
 	Rules.LowTierMaterialExtraChance = FMath::Clamp(Bonuses.LowTierMaterialExtraChance, 0.0f, 1.0f);
-	Rules.BossLegendaryChance = FMath::Clamp(Bonuses.BossLegendaryChancePerTenFloorsAdded * Steps * Doubled, 0.0f, 1.0f);
+
+	// AND WHAT EVERY ENEMY'S LOOT IS MULTIPLIED BY: Quality over Quantity and Architect of Greed, added and then doubled as
+	// the branch's other loot is. 2027-01-01.
+	Rules.LootMore = 1.0f + FMath::Max(0.0f, Bonuses.EnemyLootMore) * Doubled;
 
 	// AND WHAT THE KILL'S GOLD PILES ARE MULTIPLIED BY (slice 6a), which draws nothing.
 	Rules.GoldMultiplier = GoldMultiplierFor(Bonuses, State);
@@ -1244,17 +1249,27 @@ float UCataclysmEmpireTree::MovementSpeedFor(const FCataclysmEmpireTreePlayerBon
 float UCataclysmEmpireTree::ExperienceFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses,
 										  const FCataclysmEmpireTreeDungeonState& State)
 {
-	// "FOR EVERY FLOOR ADDED TO DUNGEONS": the floors added to the dungeon being walked, as Quality over Quantity counts
-	// them (Q1), to Exclusionary Mapping's own cap of +100% (F4), which Sovereign's Haste's figure is not under (Q3).
-	float PerFloor = Bonuses.ExperiencePerFloorAdded * static_cast<float>(FMath::Max(0, State.FloorsAdded));
-	if (Bonuses.FloorAddedExperienceCap > 0.0f)
-	{
-		PerFloor = FMath::Min(PerFloor, Bonuses.FloorAddedExperienceCap);
-	}
-
 	// "PER ACTIVE CATACLYSM", with no cap: its text names none (Q2).
-	const float PerType = Bonuses.ExperiencePerActiveType * static_cast<float>(FMath::Max(0, State.ActiveTypes));
-	return 100.0f * (PerFloor + PerType);
+	return 100.0f * Bonuses.ExperiencePerActiveType * static_cast<float>(FMath::Max(0, State.ActiveTypes));
+}
+
+float UCataclysmEmpireTree::EnemiesTimesFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses, float CityEnemiesMore)
+{
+	return FMath::Clamp((1.0f + Bonuses.EnemiesMore + CityEnemiesMore) * Bonuses.EnemiesTimes, FewestEnemiesTimes,
+						MostEnemiesTimes);
+}
+
+float UCataclysmEmpireTree::EnemyExperienceTimes(const FCataclysmEmpireTreePlayerBonuses& Bonuses,
+												 int32 ModifiersCarried)
+{
+	return 1.0f + Bonuses.EnemyExperienceMore
+		+ Bonuses.ExperiencePerEnemyModifier * static_cast<float>(FMath::Max(0, ModifiersCarried));
+}
+
+float UCataclysmEmpireTree::RisesAgainChanceFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses, int32 ActiveTypes)
+{
+	return FMath::Clamp(Bonuses.RisesAgainPerActiveType * static_cast<float>(FMath::Max(0, ActiveTypes)), 0.0f,
+						FMath::Min(1.0f, Bonuses.RisesAgainCap));
 }
 
 float UCataclysmEmpireTree::DamageFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses,
@@ -1935,4 +1950,15 @@ int32 UCataclysmEmpireTree::ReturnPointsOfRetiredNodes(const UDataTable* NodeTab
 	}
 	Bank += static_cast<double>(Returned) * PointCost;
 	return Returned;
+}
+
+bool UCataclysmEmpireTree::GiveAFreeRespecForOlderNodes(int32& NodesMade, int32& FreeRespecs)
+{
+	if (NodesMade >= NodesMadeNow)
+	{
+		return false;
+	}
+	NodesMade = NodesMadeNow;
+	FreeRespecs = FMath::Max(FreeRespecs, 1);
+	return true;
 }

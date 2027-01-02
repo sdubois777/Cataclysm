@@ -240,6 +240,7 @@ void ACataclysmHUD::DrawHUD()
 		DrawDoubleWarning();
 		DrawTimedClock();
 		DrawTheHollowsSeals();
+		DrawTheSiege();
 
 		// A RESUMED WALK WAITING FOR ITS FIRST PRESS. Issue #2970.
 		DrawResumeHoldLine();
@@ -775,7 +776,7 @@ void ACataclysmHUD::DrawTimedClock()
 										 Left <= FCataclysmTimedClock::SecondsThatWarn ? FLinearColor::Red
 																					   : FLinearColor::White,
 										 Canvas->SizeX * 0.5f, Canvas->SizeY * TimedClockTopShare, TimedClockScale);
-	const int32 Items = FCataclysmTimedClock::LastBossItems(Mode->ChooseTotalFloors()) + Mode->ItemsMoreForTheTimeLeft();
+	const int32 Items = FCataclysmTimedClock::LastBossItems(Mode->FloorsDown(Mode->ChooseTotalFloors())) + Mode->ItemsMoreForTheTimeLeft();
 	DrawTextCentred(FCataclysmTimedClock::LootLine(Items), FLinearColor::White, Canvas->SizeX * 0.5f, Clock.Max.Y,
 					TimedLootLineScale);
 }
@@ -810,6 +811,33 @@ void ACataclysmHUD::DrawTheHollowsSeals()
 		Top += Height * 3.5f;
 	}
 	const FString Help = Mode->HollowHelpLine();
+	if (!Help.IsEmpty())
+	{
+		DrawTextCentred(Help, FLinearColor::White, Middle, Top, TimedLootLineScale);
+	}
+}
+
+void ACataclysmHUD::DrawTheSiege()
+{
+	const ACataclysmDungeonGameMode* Mode = ACataclysmDungeonGameMode::InWorld(GetWorld());
+	const FString Goal = Mode ? Mode->SiegeGoalLine() : FString();
+	if (Canvas == nullptr || Goal.IsEmpty())
+	{
+		return;
+	}
+	// WHERE A HOLLOW SAYS WHAT IT ASKS FOR: no dungeon is both.
+	const float Middle = Canvas->SizeX * 0.5f;
+	float Top = static_cast<float>(DrawTextCentred(Goal, FLinearColor::White, Middle, Canvas->SizeY * TimedClockTopShare,
+												   TimedLootLineScale).Max.Y);
+	if (const float Share = Mode->SiegeBarShare(); Share >= 0.0f)
+	{
+		const float Width = Canvas->SizeX * 0.12f;
+		const float Height = FMath::Max(3.0f, Canvas->SizeY * 0.006f);
+		DrawRect(FLinearColor(0.0f, 0.0f, 0.0f, 0.6f), Middle - Width * 0.5f, Top + Height, Width, Height);
+		DrawRect(FLinearColor(0.42f, 0.045f, 0.03f), Middle - Width * 0.5f, Top + Height, Width * FMath::Min(Share, 1.0f), Height);
+		Top += Height * 3.5f;
+	}
+	const FString Help = Mode->SiegeHelpLine();
 	if (!Help.IsEmpty())
 	{
 		DrawTextCentred(Help, FLinearColor::White, Middle, Top, TimedLootLineScale);
@@ -1161,6 +1189,30 @@ void ACataclysmHUD::DrawFloorMap()
 		EdgeChevron(At, bOnTheEdge, Size, ExitColour);
 	}
 
+	// WHO IS LEFT, by the empire tree's Clean Sweep, and its MARKED PREY, over them. Both 2027-01-01.
+	const FLinearColor RestColour = UCataclysmCombatOverlay::ColourFromHex(Map::TheRestHex);
+	for (const FVector2D& Where : UCataclysmFloorMap::TheRestToMark(*Mode))
+	{
+		bool bOnTheEdge = false;
+		const FVector2D At = Map::MarkerAt(Where, PlayerCell, Layout, bOnTheEdge);
+		const float Size = Map::TheRestMarkerPxAt1080 * Scale;
+		Square(At, Size, true, RestColour);
+		EdgeChevron(At, bOnTheEdge, Size, RestColour);
+	}
+	FVector2D PreyCell;
+	if (UCataclysmFloorMap::MarkedPreyToMark(*Mode, PreyCell))
+	{
+		const FLinearColor PreyColour = UCataclysmCombatOverlay::ColourFromHex(Map::MarkedPreyHex);
+		bool bOnTheEdge = false;
+		const FVector2D At = Map::MarkerAt(PreyCell, PlayerCell, Layout, bOnTheEdge);
+		const float Size = Map::MarkedPreyMarkerPxAt1080 * Scale;
+		FVector2D Ends[8];
+		Map::GunsightEnds(At, Size, Ends);
+		Lines(MakeArrayView(Ends), PreyColour);
+		Square(At, Map::MarkedPreyMiddlePxAt1080 * Scale, true, PreyColour);
+		EdgeChevron(At, bOnTheEdge, Size, PreyColour);
+	}
+
 	// WHAT STILL HOLDS THE STAIRS, the owner's request of 2026-12-16: an X where each named thing stands, and the arrow
 	// towards the nearest counted creature once few are left, with how many.
 	const FLinearColor ObjectiveColour = UCataclysmCombatOverlay::ColourFromHex(Map::ObjectiveHex);
@@ -1172,6 +1224,23 @@ void ACataclysmHUD::DrawFloorMap()
 		const float Size = Map::ObjectiveMarkerPxAt1080 * Scale;
 		Cross(At, Size, ObjectiveColour);
 		EdgeChevron(At, bOnTheEdge, Size, ObjectiveColour);
+	}
+	for (const FCataclysmFloorMapObjectives::FWeapon& Weapon : Objectives.Weapons)
+	{
+		// A SQUARE FOR EACH WEAPON OF WAR'S SIEGE: full while it stands, and crossed out and pale once it is destroyed.
+		const FLinearColor Colour = Weapon.bDestroyed ? FLinearColor(0.45f, 0.45f, 0.45f, 0.9f) : ObjectiveColour;
+		bool bOnTheEdge = false;
+		const FVector2D At = Map::MarkerAt(Weapon.Where, PlayerCell, Layout, bOnTheEdge);
+		const float Size = Map::ObjectiveMarkerPxAt1080 * Scale;
+		Square(At, Size, !Weapon.bDestroyed, Colour);
+		if (Weapon.bDestroyed)
+		{
+			Cross(At, Size * 1.3f, Colour);
+		}
+		else
+		{
+			EdgeChevron(At, bOnTheEdge, Size, Colour);
+		}
 	}
 	if (Objectives.bArrow)
 	{

@@ -835,6 +835,15 @@ protected:
 	 */
 	virtual bool LogsItsClipsAndBlows() const { return false; }
 
+	/** Whether it has somebody to fight and may. */
+	bool FightsSomebody() const;
+
+	/**
+	 * Keeps the camera of a boss that has one (`FightCameraDistanceCm`) while it fights and a living player is near, and gives
+	 * it back. The Watcher's and the Cursed Abomination's.
+	 */
+	void StepTheFightsCamera();
+
 public:
 	/**
 	 * What this boss's two attacks ARE, as gameplay tags.

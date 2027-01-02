@@ -1545,13 +1545,11 @@ bool FCataclysmSaveWriterWritesTheDungeons::RunTest(const FString&)
 /**
  * The floors a city upgrade moved on a dungeon survive the run record. Written 2026-10-16.
  *
- * WHY A NUMBER IS WRITTEN BY HAND. `FCataclysmDungeon::UpgradeFloors` is set in play in one place,
- * `CataclysmSurge.cpp` where a dungeon is made, and only on a city that bought one of the two upgrades that move
- * floors. A run in which nobody bought one has nought on every dungeon, so
+ * WHY A NUMBER IS WRITTEN BY HAND. nothing sets `FCataclysmDungeon::UpgradeFloors` since 2027-01-01, when
+ * the last rule that moved floors was taken out. A run saved before then can hold it, and the change to today's depths
+ * reads it once. A new run has nought on every dungeon, so
  * `Cataclysm.SaveWriter.AWrittenRunRecordCarriesTheStandingDungeons`, which compares the saved figure with the
- * live one, compares nought with nought and would pass with a file that dropped the field. Since 2026-10-13 a
- * dungeon's hit is sized by `Floors` less `UpgradeFloors`, so a restored run that lost the field would hit harder
- * than the run that was saved.
+ * live one, compares nought with nought and would pass with a file that dropped the field.
  *
  * ONE DAY IS ADVANCED, which lands the opening wave; nothing more is needed for a dungeon to stand. Seven is not a
  * figure any rule gives: it is not nought and it is not a dungeon's whole depth.
@@ -1791,9 +1789,18 @@ bool FCataclysmSaveWriterScheduleRollsTheSameWave::RunTest(const FString&)
 	// THE WAVE THE LIVE RUN ROLLS, from its own stream. Taken from the genuine
 	// article rather than from a copy of the saved number, so that what follows
 	// compares the record against the run and not the record against itself.
+	//
+	// THE WAVE A CITY'S FALL BRINGS, since 2027-01-01, for every schedule below. The clock's own wave no longer tells how
+	// far a Heretic run has escalated: 24 x 1.25 is the 30 that is the most one surge brings already at the first. A
+	// fall's starts from 12, so it is 15 at the first and grows until the eighth.
 	const int32 FirstDungeonId = 5000;
-	const TArray<FCataclysmDungeon> FromLive = Live->Surges->RollWave(
-		*Live->Map, Live->Day(), FirstDungeonId, Live->Stream);
+	const auto AFallsWave = [Live, FirstDungeonId](const UCataclysmSurgeScheduler& Schedule, FRandomStream& Stream)
+	{
+		return Schedule.RollWave(*Live->Map, Live->Day(), FirstDungeonId, Stream, TArray<int32>(), TArray<int32>(),
+								 TFunction<ECataclysmType()>(), /*bFromEmptyBoard=*/false, /*RiftSeed=*/0,
+								 /*QuestSiegesAlreadyToday=*/0, /*bFromCityFall=*/true);
+	};
+	const TArray<FCataclysmDungeon> FromLive = AFallsWave(*Live->Surges, Live->Stream);
 
 	if (!TestTrue(TEXT("the wave is not empty, or nothing is being compared"),
 				  FromLive.Num() > 0))
@@ -1805,7 +1812,7 @@ bool FCataclysmSaveWriterScheduleRollsTheSameWave::RunTest(const FString&)
 			TEXT("day %d, %d cities on the frontier, %d dungeons due in the "
 				 "next surge"),
 			Live->Day(), Live->Map->ExposedCities().Num(),
-			Live->Surges->DungeonsInNextSurge()));
+			Live->Surges->DungeonsInNextSurge(/*bFromEmptyBoard=*/false, /*bFromCityFall=*/true)));
 		return false;
 	}
 
@@ -1836,8 +1843,7 @@ bool FCataclysmSaveWriterScheduleRollsTheSameWave::RunTest(const FString&)
 	FRandomStream RestoredStream;
 	RestoredStream.Initialize(Record->RandomStreamSeed);
 
-	const TArray<FCataclysmDungeon> FromRestored = Restored->RollWave(
-		*Live->Map, Live->Day(), FirstDungeonId, RestoredStream);
+	const TArray<FCataclysmDungeon> FromRestored = AFallsWave(*Restored, RestoredStream);
 
 	if (!TestEqual(TEXT("the restored schedule rolls a wave of the same size"),
 				   FromRestored.Num(), FromLive.Num()))
@@ -1871,8 +1877,7 @@ bool FCataclysmSaveWriterScheduleRollsTheSameWave::RunTest(const FString&)
 	FRandomStream Rewound;
 	Rewound.Initialize(StartingSeed);
 
-	const TArray<FCataclysmDungeon> FromRewound = Restored->RollWave(
-		*Live->Map, Live->Day(), FirstDungeonId, Rewound);
+	const TArray<FCataclysmDungeon> FromRewound = AFallsWave(*Restored, Rewound);
 
 	bool bRewoundDiffers = FromRewound.Num() != FromLive.Num();
 	for (int32 Index = 0; !bRewoundDiffers && Index < FromLive.Num(); ++Index)
@@ -1902,8 +1907,7 @@ bool FCataclysmSaveWriterScheduleRollsTheSameWave::RunTest(const FString&)
 	FRandomStream ForgetfulStream;
 	ForgetfulStream.Initialize(Record->RandomStreamSeed);
 
-	const TArray<FCataclysmDungeon> FromForgetful = Forgetful->RollWave(
-		*Live->Map, Live->Day(), FirstDungeonId, ForgetfulStream);
+	const TArray<FCataclysmDungeon> FromForgetful = AFallsWave(*Forgetful, ForgetfulStream);
 
 	TestNotEqual(TEXT("a schedule that forgot how far it had escalated rolls a "
 					  "wave of a different size"),

@@ -203,6 +203,12 @@ bool FCataclysmEmpireTreeOwnRecordTest::RunTest(const FString&)
 	FString Why;
 	const bool bRestored = ReadBack != nullptr
 		&& FCataclysmSaveApply::CharacterInto(*ReadBack, *Solo.Character, SkillsRefused, Why);
+	// A CHARACTER OF BEFORE 2027-01-01, whose file does not say which nodes its tree was saved with, has one free respec again.
+	const int32 FreeNow = Solo.State->GetOwnFreeEmpireTreeRespecs();
+	SoloRecord->PrivateEmpireTreeNodesMade = GetDefault<UCataclysmCharacterSave>()->PrivateEmpireTreeNodesMade;
+	const bool bOlderRestored = FCataclysmSaveApply::CharacterInto(*SoloRecord, *Solo.Character, SkillsRefused, Why);
+	TestEqual(TEXT("CONTROL: a character saved today has no free respec"), FreeNow, 0);
+	TestTrue(TEXT("**one saved before the nodes changed has one**"), bOlderRestored && Solo.State->GetOwnFreeEmpireTreeRespecs() == 1);
 
 	AddInfo(FString::Printf(TEXT("OWN TREE: gathered %s, the Solo Self-Found record %g and %s, the ordinary record %g "
 								 "and %s; written %s, read back %g and %s (%s); restored %s (%s), the state %g and %s"),

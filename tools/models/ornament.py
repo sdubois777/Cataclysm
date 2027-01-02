@@ -393,6 +393,22 @@ def band(long: float, wide: float, seed: int, axis: bool = False, fill: float = 
     return f
 
 
+def etched(long: float, wide: float, seed: int, step: float = STEP, like: float = 3.7, **more) -> Field:
+    """A smith's real border: a gilded strip 12 to 20 mm wide that stands `STANDS` mm over the plate, its filigree CUT INTO it: `band` drawn
+    `like` cm wide and made as small as `wide`, its leaves level with the strip's edges and its ground cut half a millimetre down."""
+    small = wide / like
+    if "point" in more:
+        more["point"] = more["point"] / small
+    f = band(long / small, like, seed, step=step / small, **more)
+    f.wide, f.tall, f.step = long, wide, step
+    lies = (f.gold > 0.02) | (f.ground > 0.02)
+    f.h = np.where(lies, STANDS * (0.62 + 0.38 * np.clip(f.h / 1.4, -1.0, 1.0)), 0.0).astype(np.float32)
+    return f
+
+
+STANDS = 1.0          # how far a gilded border stands over the iron, mm (`real_surfaces.md`, part 3)
+
+
 def lay(sheet: Field, strip: Field, line, inner: float = 1.0, start: float = 0.0, inset: float = 0.0) -> None:
     """Bend a band along a line of the sheet (cm): its x runs along the line, its y from the line to the side `inner`
     (+1 is left of the way the line runs). Where something already lies, it stays."""
@@ -506,7 +522,7 @@ def worn(f: Field, seed: int, inside=None, dents: int = 9, scratches: int = 140,
         rough, metal = rough * (1 - mask) + r * mask, metal * (1 - mask) + m * mask
     colour = colour * (1.0 - 0.45 * deep)[..., None]
     return {"colour": np.clip(colour, 0, 1), "metal": np.clip(metal, 0, 1), "rough": np.clip(rough, 0.05, 1), "height": h + 0.06 * rusty * fine,
-            "gold": gold, "rust": rusty, "rubbed": rubbed * f.gold, "inside": inside}
+            "gold": gold, "rust": rusty, "rubbed": rubbed * f.gold, "inside": inside, "form": f.h, "gilt": f.gold, "ground": f.ground, "per": 1.0 / f.step}
 
 
 LEATHER = np.array((0.030, 0.017, 0.010), np.float32)
@@ -536,7 +552,8 @@ def leathern(f: Field, seed: int, colour=LEATHER, creases: int = 30) -> dict:
     tint = tint * (1 - holes) + BLACK * holes
     rough = np.clip(0.66 + 0.06 * fine - 0.16 * rubbed + 0.15 * thread[..., 0], 0.05, 1)
     zero = np.zeros(shape, np.float32)
-    return {"colour": np.clip(tint, 0, 1), "metal": zero, "rough": rough, "height": h, "gold": zero, "rust": zero, "rubbed": zero, "inside": np.ones(shape, bool)}
+    return {"colour": np.clip(tint, 0, 1), "metal": zero, "rough": rough, "height": h, "gold": zero, "rust": zero, "rubbed": zero, "inside": np.ones(shape, bool),
+            "form": f.h, "gilt": f.gold, "ground": f.ground, "per": 1.0 / f.step}
 
 
 def seen(colour):
@@ -545,10 +562,23 @@ def seen(colour):
     return (np.where(c < 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055) * 255 + 0.5).astype(np.uint8)
 
 
+CHASED, CHASED_ROUND = 1.2, 0.10        # `pictures`: mm that the blue of `_marks` stands for, and the cm round a point it is compared with
+
+
 def pictures(layers: dict, folder, name: str, low: float = -3.0, high: float = 21.0) -> dict:
     """Write what a material reads: <name>_colour.png, <name>_surface.png (red metal, green roughness) and
-    <name>_height.png (16 bits; `low` to `high` mm). Row 0 of a field is its lower edge, so the pictures are turned over."""
+    <name>_height.png (16 bits; `low` to `high` mm). Row 0 of a field is its lower edge, so the pictures are turned over.
+    AND WHAT THE SMITH MADE, WITHOUT ANY WEAR, for a surface of photographed material (`player_iron_real.py`): <name>_form.png, the
+    height as it was cut (16 bits, the same scale), and <name>_marks.png: red gilding (on leather: thread), green the blackened ground,
+    blue how far a point lies over (above a half) or under what is round it, `CHASED` mm in all."""
     from PIL import Image
+
+    form = np.clip((layers["form"] - low) / (high - low), 0, 1)
+    Image.fromarray((form[::-1] * 65535 + 0.5).astype(np.uint16)).save(folder / f"{name}_form.png")
+    per = max(1.0, CHASED_ROUND * layers["per"]) if "per" in layers else 4.0
+    stands = np.clip(0.5 + (layers["form"] - blur(layers["form"], per)) / CHASED, 0, 1)
+    marks = np.stack((np.clip(layers["gilt"], 0, 1), np.clip(layers["ground"], 0, 1), stands), -1)
+    Image.fromarray((marks[::-1] * 255 + 0.5).astype(np.uint8)).save(folder / f"{name}_marks.png")
 
     Image.fromarray(seen(layers["colour"])[::-1]).save(folder / f"{name}_colour.png")
     surface = np.stack((layers["metal"], layers["rough"], layers["gold"]), -1)

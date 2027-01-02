@@ -146,10 +146,8 @@ FString UCataclysmCityScreenLayout::StatusTextFor(const UCataclysmEmpireRun* Run
 	const FName Left = City->EdictCarriedOn(Run->Day());
 	if (!Left.IsNone())
 	{
-		const int32 DaysLeft = City->EdictDaysLeftOn(Run->Day());
-		Parts.Add(FString::Printf(TEXT("%s, %d %s left"),
-								  *UCataclysmDungeonModifierRules::EdictName(Left),
-								  DaysLeft, DaysLeft == 1 ? TEXT("day") : TEXT("days")));
+		Parts.Add(FString::Printf(TEXT("%s, %s left"), *UCataclysmDungeonModifierRules::EdictName(Left),
+								  *UCataclysmEmpireMapLayout::DaysShown(static_cast<float>(City->EdictDaysLeftOn(Run->Day())))));
 	}
 
 	// AND ECONOMIC BAILOUT, ONCE IT HAS SAVED THE CITY, which it does once a run (issue #2741 slice 9): the player is told
@@ -290,9 +288,9 @@ TArray<FString> UCataclysmCityScreenLayout::DungeonLinesFor(
 		// adds. Every other dungeon's line is as it was.
 		if (const int32 Adds = UCataclysmEmpireMapLayout::VoidStacksItsHitAdds(Run, DungeonId); Adds > 0)
 		{
-			Lines.Add(FString::Printf(TEXT("%s%d floors, %s, %.0f days until it adds %d Void stack%s%s"),
+			Lines.Add(FString::Printf(TEXT("%s%d floors, %s, %s until it adds %d Void stack%s%s"),
 									  *Marked, Dungeon->Floors, *Walk,
-									  Run->Clock->DaysUntilResolveFor(DungeonId), Adds, Adds == 1 ? TEXT("") : TEXT("s"),
+									  *UCataclysmEmpireMapLayout::DaysLeftShown(Run, DungeonId), Adds, Adds == 1 ? TEXT("") : TEXT("s"),
 									  *Removes));
 			continue;
 		}
@@ -303,21 +301,20 @@ TArray<FString> UCataclysmCityScreenLayout::DungeonLinesFor(
 		if (Dungeon->IsAscendant())
 		{
 			const int32 Edicts = UCataclysmDungeonModifierRules::EdictsOnFloor(
-				Dungeon->WalkSeed(Run->WalkSeedMask), Dungeon->Modifiers, Dungeon->Floors).Num();
+				Dungeon->WalkSeed(Run->WalkSeedMask), Run->ModifiersCarriedBy(DungeonId), Dungeon->Floors).Num();
 			const FString Held = Edicts == 1
 				? FString(TEXT("1 Edict"))
 				: FString::Printf(TEXT("%d Edicts"), Edicts);
 
 			Lines.Add(FString::Printf(
-				TEXT("%s%d floors, %s by its last floor and a Heavenly Core, %s, %.0f days until it bites%s"),
+				TEXT("%s%d floors, %s by its last floor and a Heavenly Core, %s, %s until it bites%s"),
 				*Marked, Dungeon->Floors, *Held, *Walk,
-				Run->Clock->DaysUntilResolveFor(DungeonId), *Removes));
+				*UCataclysmEmpireMapLayout::DaysLeftShown(Run, DungeonId), *Removes));
 			continue;
 		}
 
-		Lines.Add(FString::Printf(TEXT("%s%d floors, %s, %.0f days until it bites%s"),
-								  *Marked, Dungeon->Floors, *Walk,
-								  Run->Clock->DaysUntilResolveFor(DungeonId), *Removes));
+		Lines.Add(FString::Printf(TEXT("%s%d floors, %s, %s until it bites%s"), *Marked, Dungeon->Floors, *Walk,
+								  *UCataclysmEmpireMapLayout::DaysLeftShown(Run, DungeonId), *Removes));
 	}
 
 	return Lines;
@@ -367,8 +364,7 @@ FString UCataclysmCityScreenLayout::BuildLineFor(const UCataclysmEmpireRun* Run,
 
 	const FString Effect = UCataclysmCityUpgradeMapping::EffectTextFor(Build->RowName);
 	const FString Name = Effect.IsEmpty() ? Build->RowName.ToString() : Effect;
-	const FString Left = Build->BuildDaysLeft == 1 ? FString(TEXT("1 day left"))
-												   : FString::Printf(TEXT("%d days left"), Build->BuildDaysLeft);
+	const FString Left = UCataclysmEmpireMapLayout::DaysShown(static_cast<float>(Build->BuildDaysLeft)) + TEXT(" left");
 
 	// PAUSED, AND WHY: a fallen city builds nothing and neither does a besieged one (ruled 2026-11-21).
 	if (City->bFallen)
@@ -686,14 +682,12 @@ FString UCataclysmCityScreenLayout::RaiseWhatFor(ECataclysmCityUpgradeEffect Eff
 		return FString::Printf(TEXT("a dungeon cleared here restores %d%% of this city's defence"), Percent);
 	case ECataclysmCityUpgradeEffect::DungeonCap:
 		return FString::Printf(TEXT("no more than %d dungeons on this city"), Count);
-	case ECataclysmCityUpgradeEffect::DungeonWalkDaysFewer:
-		return FString::Printf(TEXT("dungeons here take %d fewer days to beat, to a minimum of half their floors"), Count);
-	case ECataclysmCityUpgradeEffect::DungeonFloorsMore:
-		return FString::Printf(TEXT("dungeons here have %d more floors"), Count);
-	case ECataclysmCityUpgradeEffect::DungeonFloorsFewer:
-		return FString::Printf(TEXT("dungeons here have %d fewer floors, to a minimum of half the dungeon's starting "
-									"floors; a Cow Level keeps its floors"),
-							   Count);
+	case ECataclysmCityUpgradeEffect::DungeonsWaitLonger:
+		return FString::Printf(TEXT("dungeons here wait %d days longer before they hit"), Count);
+	case ECataclysmCityUpgradeEffect::DungeonEnemiesMore:
+		return FString::Printf(TEXT("dungeons here have %d%% more enemies"), Percent);
+	case ECataclysmCityUpgradeEffect::DungeonEnemyHealthLess:
+		return FString::Printf(TEXT("enemies in dungeons here have %d%% less health"), Percent);
 	case ECataclysmCityUpgradeEffect::DungeonExperience:
 		return FString::Printf(TEXT("dungeons here give %dx the experience"), Count);
 	case ECataclysmCityUpgradeEffect::DungeonMagicFind:

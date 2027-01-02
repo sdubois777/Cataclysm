@@ -141,8 +141,12 @@ public:
 	 * Lays over what plays, once, how `Clip` moves away from its own first moment: only on `FromBone` and what hangs from it, and
 	 * only the turning of the bones. The loop runs on under it, so one that walks walks on. For a flinch. How long it lasts, or 0
 	 * on a mesh without this instance.
+	 *
+	 * `FromItsFirstMoment`: how it moves away from the first moment of that clip instead, for a movement in parts -- it opens,
+	 * is held open (`bLoops`, until it is told otherwise) and closes. For the Cursed Abomination's chest.
 	 */
-	static float JoltOver(USkeletalMeshComponent* Mesh, UAnimSequence* Clip, FName FromBone);
+	static float JoltOver(USkeletalMeshComponent* Mesh, UAnimSequence* Clip, FName FromBone,
+						  UAnimSequence* FromItsFirstMoment = nullptr, bool bLoops = false);
 
 	/** Lets what `JoltOver` laid over it go, within `JoltStopsInSeconds`. */
 	static void StopJolt(USkeletalMeshComponent* Mesh);
@@ -216,6 +220,9 @@ private:
 	/** See `JoltOver`. The requests are counted as those of the loop are. */
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequence> JoltClip;
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> JoltFirstClip;
+	bool bJoltLoops = false;
 
 	FName JoltFromBone;
 	int32 JoltRequests = 0;

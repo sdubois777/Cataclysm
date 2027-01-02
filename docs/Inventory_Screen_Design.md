@@ -162,6 +162,7 @@ written over a picture. **A piece is one picture over all its cells**, in one fr
   with a cool edge.
 - **A ring, a necklace or a relic is seen only as its picture**, so `tools/models/small_pieces.py` builds it for the picture alone. It is
   known by its outline: a ring seen from a steep angle with its head up, a necklace with the first links of its chain, a relic upright.
+  Its surfaces are the weapons' own real materials, and its wires, claws and borders are as thin as in life (2027-01-02).
 - **The picture is found by the name alone** (`FCataclysmItemPictures`): a picture that is added is shown, and no table lists it.
 - **A piece that is not square has a second picture in its own shape**, `T_Grid_<the base's row name>`, upright and point up. The bag, the
   gear slots and the cursor show it; the merchant and the forge keep the square one. `tools/inventory_pictures.py` makes them from the

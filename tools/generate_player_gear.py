@@ -181,7 +181,7 @@ def solid_lacks(fx, look, first: dict | None = None) -> list:
     """What the parent of the hard parts must have and has not. `first` {kind: picture}: what its places must read where a look says nothing."""
     lacks = [flag for flag in ("used_with_skeletal_mesh", "used_with_morph_targets", "two_sided") if not look.get_editor_property(flag)]
     have = [str(name) for name in fx.LIBRARY.get_texture_parameter_names(look)]
-    lacks += [f"the picture {kind}" for kind in PICTURES if kind not in have] + gear_wear.lacks(fx, look)
+    lacks += [f"the picture {kind}" for kind in PICTURES if kind not in have] + gear_wear.lacks(fx, look, False)
     for kind, wanted in {**(first or {}), **({gear_wear.WEAR: first["Masks"]} if first else {})}.items():
         if kind in have and fx.LIBRARY.get_material_default_texture_parameter_value(look, kind) != wanted:
             lacks.append(f"{wanted.get_name()} as its {kind} where a look names none")
